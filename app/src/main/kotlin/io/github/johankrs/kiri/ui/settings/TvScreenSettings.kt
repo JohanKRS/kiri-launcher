@@ -38,6 +38,7 @@ import io.github.johankrs.kiri.core.look.LiveColor
 import io.github.johankrs.kiri.core.look.LiveMotion
 import io.github.johankrs.kiri.core.tv.TvAlign
 import io.github.johankrs.kiri.core.tv.TvArrangement
+import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvLook
 import io.github.johankrs.kiri.core.tv.TvNameShow
 import io.github.johankrs.kiri.core.tv.TvWallpaper
@@ -197,6 +198,13 @@ private fun TvLookControls(
                 modifier = Modifier.fillMaxWidth(),
             )
             Named(
+                label = stringResource(R.string.tv_look_corners),
+                values = TvCorners.entries,
+                value = look.corners,
+                name = { cornersName(it) },
+                onPick = { change(look.copy(corners = it)) },
+            )
+            Named(
                 label = stringResource(R.string.tv_look_names),
                 values = TvNameShow.entries,
                 value = look.names,
@@ -311,6 +319,15 @@ private fun namesName(value: TvNameShow): String = stringResource(
         TvNameShow.ALWAYS -> R.string.tv_names_always
         TvNameShow.FOCUS -> R.string.tv_names_focus
         TvNameShow.NEVER -> R.string.tv_names_never
+    },
+)
+
+@Composable
+private fun cornersName(value: TvCorners): String = stringResource(
+    when (value) {
+        TvCorners.SQUARE -> R.string.tv_corners_square
+        TvCorners.SOFT -> R.string.tv_corners_soft
+        TvCorners.ROUND -> R.string.tv_corners_round
     },
 )
 

@@ -574,7 +574,11 @@ fun TvHome(
             }
         }
 
-        CompositionLocalProvider(LocalTvUnits provides units, LocalTvInk provides tvInk(look)) {
+        CompositionLocalProvider(
+            LocalTvUnits provides units,
+            LocalTvInk provides tvInk(look),
+            LocalBannerRound provides look.corners.round,
+        ) {
             TvWindow(showsSystem = look.wallpaper == TvWallpaper.SYSTEM)
             TvBackdrop(look, running = active)
             // "All apps" covers the home screen, which fades out under it.
@@ -767,7 +771,7 @@ fun TvHome(
                         open = openMenu,
                         title = item.name,
                         subtitle = subtitle,
-                        badge = { TvBannerFace(item.art, units.dp(64f), repository, corner = units.dp(7f)) },
+                        badge = { TvBannerFace(item.art, units.dp(64f), repository, corner = likeBanners(units.dp(7f))) },
                         entries = entries,
                         quick = quick,
                         screenH = screenH,
@@ -885,6 +889,7 @@ private fun BannerSlot(
     val bw = units.dp(width)
     val bh = TvArrange.heightOf(width)
     val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White.copy(alpha = 0.92f)
+    val round = LocalBannerRound.current
     Box(
         Modifier
             .offset { IntOffset(units.px(x.value).roundToInt(), units.px(y.value).roundToInt()) }
@@ -905,7 +910,7 @@ private fun BannerSlot(
                     clip = false
                 }
                 .drawWithCache {
-                    val corner = size.width * (12f / 148f)
+                    val corner = size.width * round
                     // A close shadow, and a wider one that comes in with the focus, as if lifted.
                     // Only around the banner (hollow): glass banners would show it under them.
                     val near = if (shadow > 0f) SoftShadow(units.px(BANNER_SHADOW_BLUR), hollow = true) else null
@@ -922,7 +927,8 @@ private fun BannerSlot(
                                 color = ringColor.copy(alpha = ringColor.alpha * r),
                                 topLeft = Offset(-line / 2f, -line / 2f),
                                 size = Size(size.width + line, size.height + line),
-                                cornerRadius = CornerRadius(corner + line),
+                                // Square banners get a square ring.
+                                cornerRadius = CornerRadius(if (corner > 0f) corner + line else 0f),
                                 style = Stroke(line),
                             )
                         }
@@ -1311,13 +1317,13 @@ private fun AllTile(item: TvShown, tile: TvBox, focused: Boolean, onHome: Boolea
                 scaleX = grow
                 scaleY = grow
             }
-            .focusLight(focused, RoundedCornerShape(units.dp(14f))),
+            .focusLight(focused, RoundedCornerShape(likeBanners(units.dp(14f)))),
     ) {
         TvBannerFace(
             item.art,
             units.dp(bannerW),
             repository,
-            corner = units.dp(9f),
+            corner = likeBanners(units.dp(9f)),
             modifier = Modifier.offset(units.dp(pad), units.dp(pad)).kept(!focused),
         )
         BasicText(
@@ -1381,7 +1387,11 @@ fun TvHomePreview(
             TvArrange.place(shown.size, tv.look, screenH, 0, 0f, withWidgets = widgets.isNotEmpty())
         }
         val widgetBoxes = remember(widgets, tv.look) { TvArrange.widgets(widgets.map { it.width }, tv.look.align, tv.look.arrangement) }
-        CompositionLocalProvider(LocalTvUnits provides units, LocalTvInk provides tvInk(tv.look)) {
+        CompositionLocalProvider(
+            LocalTvUnits provides units,
+            LocalTvInk provides tvInk(tv.look),
+            LocalBannerRound provides tv.look.corners.round,
+        ) {
             TvBackdrop(tv.look, running = false, small = true)
             TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository)
             TvWidgetsBand(widgets, widgetBoxes, focused = null, moving = null, marketRows = marketRows, shadow = tv.look.shadowAmount)
