@@ -9,6 +9,13 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Nomes dos apps
+- Os nomes debaixo dos ícones podem ser escritos numa fonte condensada, a Sofia Sans Condensed,
+  em Configurações > Tipografia > Fonte dos nomes. A Figtree continua como padrão e em todo o
+  resto do Kiri. Com letras mais estreitas, um nome longo cabe melhor nas duas linhas e quase
+  nunca precisa diminuir. A fonte foi cortada para as letras e os pesos que o Kiri usa e
+  acrescenta cerca de 110 KB ao app.
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV

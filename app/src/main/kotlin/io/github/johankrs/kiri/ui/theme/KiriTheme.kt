@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.look.GlassBevel
+import io.github.johankrs.kiri.core.look.LabelFont
 import io.github.johankrs.kiri.core.look.LabelLook
 
 @Immutable
@@ -107,20 +108,38 @@ object KiriTheme {
 }
 
 /**
- * The typeface of Kiri: settings, menus, widgets and the names of apps. One file holds every
- * weight, so a weight is asked for by its number.
+ * The typefaces of Kiri. Figtree writes everything: settings, menus, widgets and the names of
+ * apps. Those names can instead be in a narrower one, [condensed], if the person likes. Each
+ * file holds every weight, so a weight is asked for by its number.
  */
 object KiriFonts {
+    val figtree: FontFamily = variable(
+        R.font.figtree,
+        listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold),
+    )
+
+    /** Sofia Sans Condensed, cut down to the letters and the weights (300 to 500) the names use. */
+    val condensed: FontFamily = variable(
+        R.font.sofia_sans_condensed,
+        listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium),
+    )
+
     @OptIn(ExperimentalTextApi::class)
-    val figtree: FontFamily = FontFamily(
-        listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->
+    private fun variable(resId: Int, weights: List<FontWeight>): FontFamily = FontFamily(
+        weights.map { weight ->
             Font(
-                resId = R.font.figtree,
+                resId = resId,
                 weight = weight,
                 variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
             )
         },
     )
+}
+
+/** The typeface [font] stands for. */
+fun LabelFont.family(): FontFamily = when (this) {
+    LabelFont.FIGTREE -> KiriFonts.figtree
+    LabelFont.CONDENSED -> KiriFonts.condensed
 }
 
 /** How the names of apps are written, as the person chose. */
@@ -138,6 +157,7 @@ private const val LABEL_LINE = 1.14f
 fun appLabelStyle(): TextStyle {
     val look = LocalLabelLook.current
     return KiriType.appLabel.copy(
+        fontFamily = look.font.family(),
         fontSize = look.sizeSp.sp,
         lineHeight = (look.sizeSp * LABEL_LINE).sp,
         fontWeight = FontWeight(look.weight.weight),
