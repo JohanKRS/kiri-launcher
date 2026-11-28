@@ -13,31 +13,31 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 - Na TV, "Imagem sua" virou "Suas imagens": várias imagens que se revezam no papel de parede da
   tela inicial. Em Tela da TV, a linha "Suas imagens" abre a lista delas: a primeira peça
   adiciona mais, a que está na tela tem "Agora", e OK numa delas oferece "Mostrar agora" e
-  "Tirar" (#PR).
+  "Tirar" (#30).
 - "Escolher imagens" agora lista as imagens da TV e dos pendrives no próprio Kiri, separadas por
   lugar: Downloads, Imagens, Câmera, Capturas, outras pastas pelo nome e cada pendrive pelo nome
   dele. OK marca quantas quiser, e "Adicionar" guarda uma cópia de cada. Antes a TV dizia que não
   havia app para procurar a imagem: o Google TV não tem galeria nem seletor de arquivos. "Outro
-  app" só aparece quando a TV tem uma galeria ou um gerenciador de arquivos de verdade (#PR).
+  app" só aparece quando a TV tem uma galeria ou um gerenciador de arquivos de verdade (#30).
 - "Do celular": a TV mostra um código QR; a câmera do celular abre uma página da própria TV, na
   mesma rede Wi-Fi, e as fotos escolhidas lá chegam direto em "Suas imagens", sem instalar nada
   em nenhum dos dois. A página só existe enquanto essa tela está aberta, tem uma parte do
   endereço sorteada, só responde a aparelhos da rede da casa e só recebe imagens de até 40 MB.
   Na versão da Google Play com Android 13 ou mais, é assim que as imagens chegam à TV: a Play não
-  aceita a permissão de fotos num launcher (#PR).
+  aceita a permissão de fotos num launcher (#30).
 - Rodízio, na TV e no celular: "Trocar a cada" (de 1 minuto a 1 semana, 1 hora de início),
   "Ordem" (Aleatória, todas passam antes de alguma repetir, ou Em sequência) e "Transição"
   (Nenhuma, Rápida, Suave ou Lenta). A troca só acontece com o papel de parede à vista: nada roda
   com a tela apagada ou com um app aberto, e uma imagem que venceu nesse meio tempo troca logo que
-  a tela inicial volta, com a transição à vista (#PR).
+  a tela inicial volta, com a transição à vista (#30).
 - Leve na TV: cada imagem é desenhada uma vez numa camada guardada, como o papel parado do #25.
   Durante a transição há duas camadas, e só a opacidade da nova muda a cada quadro; no fim fica
-  uma só (#PR).
+  uma só (#30).
 - No celular e no tablet, "Rodízio de imagens" em Papel de parede: as imagens entram pelo
   seletor de fotos do Android e passam a ser o papel animado do Kiri, que dissolve uma na outra
   numa linha de desenho só dele, sem esperar a tela inicial. Escurecer, Desfocar a imagem e Rolar
   com as páginas valem para todas; "Tela de bloqueio" Acompanha (recebe a mesma imagem, parada)
-  ou Fica como está. O vidro da tela inicial acompanha a imagem da vez (#PR).
+  ou Fica como está. O vidro da tela inicial acompanha a imagem da vez (#30).
 
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
