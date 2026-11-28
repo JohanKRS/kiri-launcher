@@ -127,6 +127,9 @@ class HomeDropZone {
     internal var gapXPx = 0f
     internal var gapYPx = 0f
 
+    /** How wide an app is drawn in its cell: its icon's cell and the room beside it for its name. */
+    internal var appWidthPx = 0
+
     /** The page currently shown under the finger, kept live while pages turn. */
     var currentPage = 0
         internal set
@@ -226,7 +229,9 @@ private fun <T> glide(visibilityThreshold: T): SpringSpec<T> = spring(
  *
  * Something carried in from outside (an app dragged out of the drawer) is announced by
  * [incomingPointer], which tells where the finger is: the pages then turn at the edges for it
- * too, and [dropZone] tells its owner which cell is under the finger.
+ * too, and [dropZone] tells its owner which cell is under the finger. Once it is let go, the app
+ * [arrivingApp] is on its way to its cell, drawn by whoever carried it (see [CarriedAppFace]): it
+ * is not shown on the home screen until that picture has landed, so it is never seen twice.
  *
  * [onPagePosition] is told where the pages are while they turn, fractions included.
  *
@@ -263,6 +268,7 @@ fun HomeSurface(
     widgets: KiriWidgets? = null,
     dropZone: HomeDropZone? = null,
     incomingPointer: (() -> Offset)? = null,
+    arrivingApp: String? = null,
     onPagePosition: ((position: Float, pages: Int) -> Unit)? = null,
     onMergeItem: ((liftedId: Long, targetId: Long) -> HomeLayout?)? = null,
     jumpToPage: () -> Boolean = { false },
@@ -592,6 +598,7 @@ fun HomeSurface(
                     labelStyle = labelStyle,
                     interactive = true,
                     hiddenItemId = if (dragging) lift?.item?.id else settling?.lift?.item?.id,
+                    hiddenAppKey = arrivingApp,
                     mergeTargetId = mergeTarget,
                     onLaunch = onLaunch,
                     onItemLift = { item, cellBounds, anchor ->
@@ -646,12 +653,13 @@ fun HomeSurface(
                     }
                     .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })
                     .graphicsLayer {
-                        // On its way into a folder it gets smaller and fainter as it arrives.
+                        // On its way into a folder it gets smaller and fainter as it arrives,
+                        // until nothing is left of it: it never vanishes all at once.
                         val inside = settling?.takeIf { it.into }?.travelled ?: 0f
                         val scale = raise.value * (1f - 0.55f * inside)
                         scaleX = scale
                         scaleY = scale
-                        alpha = 1f - 0.7f * smoothStep(0.5f, 1f, inside)
+                        alpha = 1f - smoothStep(INTO_FADE_FROM, 1f, inside)
                     },
             ) {
                 ItemFace(
@@ -681,6 +689,66 @@ fun HomeSurface(
         }
     }
 }
+
+/**
+ * An app carried in from outside (out of the drawer or a folder), drawn as its cell on the home
+ * screen draws it: as wide, with the same room for names and its name fitted the same way, its
+ * middle at [center] (root coordinates). So when it lands, the real one can take its place
+ * without a pixel moving. [layout] is the home screen it is carried over; its name counts too,
+ * as it will once it is there. [modifier] goes on the picture, at its size.
+ */
+@Composable
+internal fun CarriedAppFace(
+    app: AppEntry,
+    layout: HomeLayout,
+    appsByKey: Map<String, AppEntry>,
+    spec: GridSpec,
+    repository: AppRepository,
+    zone: HomeDropZone,
+    center: () -> Offset,
+    modifier: Modifier = Modifier,
+) {
+    val labelStyle = homeLabelStyle()
+    val folderLook = LocalFolderLook.current
+    val folderDefault = stringResource(R.string.folder_default)
+    val names = remember(layout, appsByKey, folderLook.showName, folderDefault, app.label) {
+        val onHome = labelsOf(layout, appsByKey, folderLook.showName, folderDefault)
+        if (app.label in onHome) onHome else onHome + app.label
+    }
+    val cell = zone.cellSize
+    val width = zone.appWidthPx.takeIf { it > 0 } ?: cell.width.roundToInt()
+    val height = cell.height.roundToInt()
+    val labels = rememberLabelMetricsOf(names, width, labelStyle, spec.showLabels)
+    val density = LocalDensity.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .offset {
+                val at = center()
+                IntOffset((at.x - width / 2f).roundToInt(), (at.y - height / 2f).roundToInt())
+            }
+            .size(with(density) { width.toDp() }, with(density) { height.toDp() })
+            .then(modifier),
+    ) {
+        AppCell(
+            app = app,
+            spec = spec,
+            labelStyle = labelStyle,
+            labelHeight = labels.height,
+            repository = repository,
+            interactive = false,
+            onClick = {},
+            modifier = Modifier.wrapContentHeight(unbounded = true),
+            fittedLabelStyle = labels.styleFor(app.label),
+        )
+    }
+}
+
+/**
+ * How far along its way into a folder something carried starts to fade: from there it fades
+ * out entirely by the time it arrives.
+ */
+internal const val INTO_FADE_FROM = 0.45f
 
 /** The names shown on the home screen, so that every page reserves the same height for them. */
 private fun labelsOf(
@@ -794,6 +862,7 @@ private fun HomePage(
     onLaunch: (app: AppEntry, iconBounds: Rect?) -> Unit,
     onItemLift: (item: HomeItem, cellBounds: Rect, anchor: Rect) -> Unit,
     dropZone: HomeDropZone?,
+    hiddenAppKey: String? = null,
     mergeTargetId: Long? = null,
     onRoom: ((HomeRoom) -> Unit)? = null,
 ) {
@@ -839,6 +908,7 @@ private fun HomePage(
                     zone.cellPx = Size(geometry.cellWidthDp.dp.toPx(), geometry.cellHeightDp.dp.toPx())
                     zone.gapXPx = geometry.gapXDp.dp.toPx()
                     zone.gapYPx = geometry.gapYDp.dp.toPx()
+                    zone.appWidthPx = labelWidthPx
                 }
             }
         }
@@ -856,7 +926,10 @@ private fun HomePage(
             key(item.id) {
                 // Where this cell is on screen, kept for the moment the item is picked up.
                 val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
-                val hidden = item.id == hiddenItemId
+                // Hidden while its own picture is still on its way here: the one that was
+                // carried, or an app let go here from the drawer or a folder.
+                val hidden = item.id == hiddenItemId ||
+                    (hiddenAppKey != null && (item.content as? ItemContent.App)?.appKey == hiddenAppKey)
                 // An app takes the room beside its icon too, for its name. A widget goes from the
                 // top of the first row's icons to the bottom of the last row's names.
                 val appLike = item.content is ItemContent.App || item.content is ItemContent.Folder
