@@ -15,7 +15,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   enquanto a cópia arrastada ainda estava onde foi solta, e ela sumia de repente. A cópia agora
   também é desenhada igual à da tela inicial (mesmo espaço para o nome), então não dá um pulo na
   troca. Solto em cima de um app ou de uma pasta, ele some aos poucos até entrar, sem piscar no
-  fim; vale também para os itens arrastados dentro da própria tela inicial.
+  fim; vale também para os itens arrastados dentro da própria tela inicial (#27).
 
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
