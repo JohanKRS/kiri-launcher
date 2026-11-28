@@ -884,9 +884,9 @@ class StepperKeys {
 }
 
 /**
- * The row of a stepper as a remote or a keyboard sees it: the one place it has the focus, with
- * the ring of the focus around the whole row, and left and right changing its value through
- * [keys] (see [StepperKeys]). [focus] lets a screen start there.
+ * The row of a stepper as a remote or a keyboard sees it: the one place it has the focus, the
+ * whole row tinted while it has it, and left and right changing its value through [keys] (see
+ * [StepperKeys]). [focus] lets a screen start there.
  */
 @Composable
 fun Modifier.stepperRow(
