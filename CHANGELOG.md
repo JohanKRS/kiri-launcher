@@ -24,7 +24,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   baixo do Kiri a cada quadro, o que numa TV 4K ela fazia com a mesma placa de vídeo (#25).
 - Cantos dos banners em Configurações › Tela da TV: Arredondados (como sempre foi), Pouco
   arredondados ou Retos. O contorno do foco, a sombra, o banner do menu e os de "Todos os apps"
-  seguem o formato escolhido. Vai no backup com o resto da tela da TV (#27).
+  seguem o formato escolhido. Vai no backup com o resto da tela da TV (#28).
 
 ## [0.4.1] - 2026-11-27
 
