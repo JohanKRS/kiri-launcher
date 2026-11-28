@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pictures_title">Suas imagens</string>
+    <string name="pictures_add">Adicionar</string>
+    <string name="pictures_now">Agora</string>
+    <string name="pictures_show_now">Mostrar agora</string>
+    <string name="pictures_remove">Tirar</string>
+    <plurals name="pictures_count">
+        <item quantity="one">1 imagem</item>
+        <item quantity="other">%d imagens</item>
+    </plurals>
+    <string name="pictures_empty">Ainda não há imagens. Adicione da TV, de um pendrive ou do celular.</string>
+    <string name="pictures_empty_phone">Ainda não há imagens. Adicione das suas fotos.</string>
+    <string name="pictures_turns">Com duas ou mais, elas se revezam no papel de parede.</string>
+    <string name="pictures_row_none">Da TV, de um pendrive ou do celular</string>
+    <string name="pictures_row_summary">%1$s. Adicionar, tirar ou mostrar uma agora</string>
+
+    <string name="pick_title">Escolher imagens</string>
+    <string name="pick_all">Todas</string>
+    <string name="pick_downloads">Downloads</string>
+    <string name="pick_pictures">Imagens</string>
+    <string name="pick_camera">Câmera</string>
+    <string name="pick_screenshots">Capturas</string>
+    <string name="pick_drive">Pendrive</string>
+    <string name="pick_from_phone">Do celular</string>
+    <string name="pick_other_app">Outro app</string>
+    <plurals name="pick_add">
+        <item quantity="one">Adicionar 1 imagem</item>
+        <item quantity="other">Adicionar %d imagens</item>
+    </plurals>
+    <string name="pick_adding">Adicionando…</string>
+    <string name="pick_hint">OK marca uma imagem. Marque quantas quiser.</string>
+    <string name="pick_none_here">Nenhuma imagem aqui.</string>
+    <string name="pick_none">Ainda não há imagens na TV. Mande do celular ou ligue um pendrive.</string>
+    <string name="pick_allow">Deixar o Kiri ver as imagens</string>
+    <string name="pick_allow_summary">Imagens da TV e de pendrives</string>
+    <string name="pick_not_here">Esta versão do Kiri não lê as imagens da TV. Mande do celular: não precisa instalar nada.</string>
+    <string name="pick_failed">Algumas imagens não puderam ser lidas.</string>
+
+    <string name="send_title">Mandar do celular</string>
+    <string name="send_step_camera">Abra a câmera do celular e aponte para o código.</string>
+    <string name="send_step_network">O celular precisa estar no mesmo Wi-Fi da TV.</string>
+    <string name="send_step_choose">Escolha as imagens e mande. Elas aparecem aqui.</string>
+    <string name="send_or_type">Ou digite este endereço no navegador do celular:</string>
+    <string name="send_waiting">Esperando as imagens…</string>
+    <plurals name="send_arrived">
+        <item quantity="one">Chegou 1 imagem</item>
+        <item quantity="other">Chegaram %d imagens</item>
+    </plurals>
+    <string name="send_no_network">A TV não está numa rede que o celular alcance. Ligue no Wi-Fi ou no cabo e volte aqui.</string>
+    <string name="send_done">Pronto</string>
+    <string name="send_closes">O endereço fecha quando você sair desta tela.</string>
+    <string name="send_page_title">Mandar fotos para a TV</string>
+    <string name="send_page_intro">Escolha imagens deste celular. Elas vão direto para a TV, sem instalar nada.</string>
+    <string name="send_page_choose">Escolher fotos</string>
+    <string name="send_page_sending">Enviando…</string>
+    <string name="send_page_done">%1$d enviadas. Dá para mandar mais.</string>
+    <string name="send_page_failed">não foi</string>
+
+    <string name="rotation_every">Trocar a cada</string>
+    <string name="rotation_order">Ordem</string>
+    <string name="rotation_order_in_turn">Em sequência</string>
+    <string name="rotation_order_shuffled">Aleatória</string>
+    <string name="rotation_fade">Transição</string>
+    <string name="rotation_fade_none">Nenhuma</string>
+    <string name="rotation_fade_quick">Rápida</string>
+    <string name="rotation_fade_soft">Suave</string>
+    <string name="rotation_fade_slow">Lenta</string>
+    <string name="rotation_minutes">%1$d min</string>
+    <string name="rotation_hours">%1$d h</string>
+    <plurals name="rotation_days">
+        <item quantity="one">1 dia</item>
+        <item quantity="other">%d dias</item>
+    </plurals>
+    <string name="rotation_week">1 semana</string>
+
+    <string name="rotation_title">Rodízio de imagens</string>
+    <string name="rotation_row_off">Suas imagens se revezam no papel de parede</string>
+    <string name="rotation_row_on">Ligado. %1$s, a cada %2$s</string>
+    <string name="rotation_add_photos">Adicionar das fotos</string>
+    <string name="rotation_lock">Tela de bloqueio</string>
+    <string name="rotation_lock_follows">Acompanha</string>
+    <string name="rotation_lock_stays">Fica como está</string>
+    <string name="rotation_use">Usar o rodízio</string>
+    <string name="rotation_on">O rodízio já é o seu papel de parede. As mudanças aparecem nele na hora.</string>
+    <string name="rotation_stop">Voltar para uma cena</string>
+    <string name="rotation_note">O Android mostra o papel de parede antes e pede para confirmar. As imagens só trocam enquanto o papel de parede aparece, então o rodízio não gasta nada com a tela apagada.</string>
+    <string name="rotation_failed">Não deu para adicionar as imagens.</string>
+</resources>

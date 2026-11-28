@@ -89,17 +89,8 @@
     <string name="tv_wallpaper_grafite">Graphite</string>
     <string name="tv_wallpaper_por_do_sol">Sunset</string>
     <string name="tv_wallpaper_system">The TV\'s</string>
-    <string name="tv_wallpaper_own">Your picture</string>
+    <string name="tv_wallpaper_own">Your pictures</string>
     <string name="tv_look_widgets">Widgets</string>
-    <string name="tv_wallpaper_pick">Choose picture</string>
-    <string name="tv_wallpaper_pick_summary">From the TV, a USB drive or another app</string>
-    <string name="tv_picker_title">Your picture</string>
-    <string name="tv_picker_other_app">Open with another app</string>
-    <string name="tv_picker_other_app_summary">A gallery or file manager on the TV</string>
-    <string name="tv_picker_allow">Let Kiri see the pictures</string>
-    <string name="tv_picker_allow_summary">Pictures on the TV and on USB drives</string>
-    <string name="tv_picker_none">No pictures on the TV yet. Copy some to a USB drive or the TV\'s Pictures folder.</string>
-    <string name="tv_picker_failed">That picture could not be read</string>
     <string name="tv_settings_caption">Hold OK on a banner on the TV’s home screen to move it, change its banner and name, or remove it.</string>
 
     <!-- Animations, on a TV: no drawer, and apps open from their banner -->

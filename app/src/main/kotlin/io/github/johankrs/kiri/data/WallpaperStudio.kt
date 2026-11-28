@@ -319,43 +319,14 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         return turned
     }
 
-    /** [source] framed, blurred and darkened as [setup] says, [width] by [height] pixels. */
-    private fun draw(setup: WallpaperSetup, source: Bitmap, width: Int, height: Int, blurPx: Float): Bitmap {
-        val frame = WallpaperFraming.frame(source.width, source.height, width, height, setup.zoomPercent, setup.panX, setup.panY)
-        val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        val whole = Rect(0, 0, width, height)
-        canvas.drawBitmap(
-            source,
-            Rect(frame.left.roundToInt(), frame.top.roundToInt(), frame.right.roundToInt(), frame.bottom.roundToInt()),
-            whole,
-            paint,
-        )
-        if (blurPx >= 1f) {
-            // A blur hides detail anyway, so a smaller copy is blurred and stretched back.
-            val shrink = (blurPx / 4f).coerceIn(1f, MAX_SHRINK)
-            val smallWidth = (width / shrink).roundToInt().coerceAtLeast(1)
-            val smallHeight = (height / shrink).roundToInt().coerceAtLeast(1)
-            val small = Bitmap.createScaledBitmap(out, smallWidth, smallHeight, true)
-            val pixels = IntArray(smallWidth * smallHeight)
-            small.getPixels(pixels, 0, smallWidth, 0, 0, smallWidth, smallHeight)
-            if (small !== out) small.recycle()
-            BoxBlur.blur(pixels, smallWidth, smallHeight, radius = (blurPx / shrink / 2f).roundToInt().coerceAtLeast(1))
-            val soft = Bitmap.createBitmap(pixels, smallWidth, smallHeight, Bitmap.Config.ARGB_8888)
-            canvas.drawBitmap(soft, null, whole, paint)
-            soft.recycle()
-        }
-        if (setup.dimPercent > 0) canvas.drawColor(Color.argb(setup.dimPercent * 255 / 100, 0, 0, 0))
-        return out
-    }
+    private fun draw(setup: WallpaperSetup, source: Bitmap, width: Int, height: Int, blurPx: Float): Bitmap =
+        drawWallpaper(setup, source, width, height, blurPx)
 
     companion object {
         /** The settings draw their previews from a copy of the picture at most this large. */
         private const val PREVIEW_SIDE = 1024
         /** The most pixels a picture is read with to make the wallpaper: 64 MB at 4 bytes each. */
         private const val MAX_APPLY_PIXELS = 4096L * 4096L
-        private const val MAX_SHRINK = 8f
         private const val KEY_APPLIED_ID = "appliedId"
         private const val NO_ID = Int.MIN_VALUE
 
@@ -366,4 +337,41 @@ class WallpaperStudio private constructor(private val appContext: Context) {
             instance ?: WallpaperStudio(context.applicationContext).also { instance = it }
         }
     }
+}
+
+/** A blur is made on a copy at most this many times smaller, then stretched back. */
+private const val MAX_SHRINK = 8f
+
+/**
+ * [source] framed, blurred and darkened as [setup] says, [width] by [height] pixels: the
+ * wallpaper Kiri makes from a picture, as the studio and the rotation of pictures draw it.
+ */
+internal fun drawWallpaper(setup: WallpaperSetup, source: Bitmap, width: Int, height: Int, blurPx: Float): Bitmap {
+    val frame = WallpaperFraming.frame(source.width, source.height, width, height, setup.zoomPercent, setup.panX, setup.panY)
+    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    val whole = Rect(0, 0, width, height)
+    canvas.drawBitmap(
+        source,
+        Rect(frame.left.roundToInt(), frame.top.roundToInt(), frame.right.roundToInt(), frame.bottom.roundToInt()),
+        whole,
+        paint,
+    )
+    if (blurPx >= 1f) {
+        // A blur hides detail anyway, so a smaller copy is blurred and stretched back.
+        val shrink = (blurPx / 4f).coerceIn(1f, MAX_SHRINK)
+        val smallWidth = (width / shrink).roundToInt().coerceAtLeast(1)
+        val smallHeight = (height / shrink).roundToInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(out, smallWidth, smallHeight, true)
+        val pixels = IntArray(smallWidth * smallHeight)
+        small.getPixels(pixels, 0, smallWidth, 0, 0, smallWidth, smallHeight)
+        if (small !== out) small.recycle()
+        BoxBlur.blur(pixels, smallWidth, smallHeight, radius = (blurPx / shrink / 2f).roundToInt().coerceAtLeast(1))
+        val soft = Bitmap.createBitmap(pixels, smallWidth, smallHeight, Bitmap.Config.ARGB_8888)
+        canvas.drawBitmap(soft, null, whole, paint)
+        soft.recycle()
+    }
+    if (setup.dimPercent > 0) canvas.drawColor(Color.argb(setup.dimPercent * 255 / 100, 0, 0, 0))
+    return out
 }

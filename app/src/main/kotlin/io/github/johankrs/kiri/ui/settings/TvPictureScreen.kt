@@ -1,185 +1,337 @@
 package io.github.johankrs.kiri.ui.settings
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.R
+import io.github.johankrs.kiri.core.look.PicturePlace
+import io.github.johankrs.kiri.core.look.PicturePlaceKind
+import io.github.johankrs.kiri.core.look.PicturePlaces
+import io.github.johankrs.kiri.data.DevicePicture
 import io.github.johankrs.kiri.data.MediaPictures
-import io.github.johankrs.kiri.data.TvPicture
+import io.github.johankrs.kiri.data.PictureAlbum
 import io.github.johankrs.kiri.data.TvPictureSource
+import io.github.johankrs.kiri.data.pictureAppIntent
+import io.github.johankrs.kiri.data.pictures
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.launch
 
 /**
- * Choosing the picture behind the TV's home screen. Many TVs have no gallery and no screen to
- * pick a file from, so Kiri shows the pictures on the TV and its USB drives itself, once it is
- * allowed to see them; a gallery or file manager on the TV is offered too, when there is one.
- * [onPicked] comes once the picture is kept.
+ * Choosing pictures for the TV's wallpapers. Many TVs have no gallery and no screen to pick a
+ * file from, so Kiri lists the pictures of the TV and its USB drives itself, by where they are
+ * (Downloads, the camera, a drive...), once it is allowed to see them. OK marks as many as the
+ * person likes, and "Add" keeps a copy of each among the person's pictures ([PictureAlbum]);
+ * [onAdded] comes once some were kept.
+ *
+ * Beside the places: sending from a phone ([onSend]), which needs nothing on either side, and
+ * a gallery or file manager of the TV, where there is a real one.
  */
 @Composable
 fun TvPictureScreen(
-    onPicked: () -> Unit,
+    onAdded: () -> Unit,
+    onSend: () -> Unit,
     onBack: () -> Unit,
     source: TvPictureSource? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pictures = source ?: remember(context) { MediaPictures(context) }
-    val kept = remember(context) { TvPicture.of(context) }
+    val album = remember(context) { PictureAlbum.of(context) }
     var failed by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     // Goes up when the permission comes back, to read the pictures again.
     var asked by remember { mutableIntStateOf(0) }
 
-    val take: (Uri?) -> Unit = { uri ->
-        if (uri != null) {
+    val keep: (List<Uri>) -> Unit = { uris ->
+        if (uris.isNotEmpty() && !adding) {
+            adding = true
+            failed = false
             scope.launch {
-                if (kept.keep(uri)) onPicked() else failed = true
+                val kept = album.addAll(uris)
+                adding = false
+                if (kept > 0) onAdded() else failed = true
             }
         }
     }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), take)
-    val contentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), take)
+    val otherApp = remember(context) { context.pictureAppIntent() }
+    val fromApp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        keep(result.data.pictures())
+    }
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked++ }
 
-    // Android's own photo picker where it has one; otherwise whatever app opens pictures.
-    val otherApp: (() -> Unit)? = remember(context) {
-        when {
-            ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context) -> {
-                { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            }
-            Intent(Intent.ACTION_GET_CONTENT).setType("image/*").resolveActivity(context.packageManager) != null -> {
-                { runCatching { contentPicker.launch("image/*") } }
-            }
-            else -> null
-        }
-    }
     val allowed by produceState(pictures.allowed(), asked) { value = pictures.allowed() }
-    val found by produceState<List<Uri>?>(null, allowed, asked) { value = pictures.list() }
+    val found by produceState<List<DevicePicture>?>(null, allowed, asked) { value = pictures.list() }
+    val places = remember(found) { PicturePlaces.sorted(found.orEmpty().map { it.place }) }
+    var place by remember { mutableStateOf<String?>(null) }
+    val marked = remember { mutableStateListOf<Uri>() }
+    var focused by remember { mutableStateOf<DevicePicture?>(null) }
 
-    SettingsScaffold(title = stringResource(R.string.tv_picker_title), onBack = onBack, focusFirst = true) {
-        val colors = KiriTheme.colors
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            val canAsk = !allowed && pictures.canAsk
-            if (otherApp != null || canAsk) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    SettingsGroup {
-                        if (canAsk) {
-                            SettingsLinkRow(
-                                title = stringResource(R.string.tv_picker_allow),
-                                summary = stringResource(R.string.tv_picker_allow_summary),
-                                onClick = { runCatching { askPermission.launch(pictures.permission) } },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (otherApp != null) {
-                            SettingsLinkRow(
-                                title = stringResource(R.string.tv_picker_other_app),
-                                summary = stringResource(R.string.tv_picker_other_app_summary),
-                                onClick = otherApp,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+    val configuration = LocalConfiguration.current
+    val wide = configuration.screenWidthDp >= 720
+
+    SettingsScaffold(title = stringResource(R.string.pick_title), onBack = onBack, focusFirst = true) {
+        val rail: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (allowed) {
+                    RailItem(Glyph.GRID, stringResource(R.string.pick_all), found?.size, place == null) { place = null }
+                    for (one in places) {
+                        RailItem(
+                            glyph = placeGlyph(one.kind),
+                            label = placeName(one),
+                            count = found.orEmpty().count { it.place == one },
+                            selected = place == one.key,
+                        ) { place = one.key }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+                RailItem(Glyph.PHONE, stringResource(R.string.pick_from_phone), null, selected = false, selectOnFocus = false, onSelect = onSend)
+                if (otherApp != null) {
+                    RailItem(Glyph.FOLDER, stringResource(R.string.pick_other_app), null, selected = false, selectOnFocus = false) {
+                        runCatching { fromApp.launch(otherApp) }
                     }
                 }
             }
-            if (failed) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    BasicText(
-                        stringResource(R.string.tv_picker_failed),
-                        style = KiriType.body.copy(color = colors.onSurface),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
+        }
+        val shown = found.orEmpty().filter { place == null || it.place.key == place }
+        val content: @Composable ColumnScope.() -> Unit = {
+            if (!allowed) {
+                NotAllowed(
+                    canAsk = pictures.canAsk,
+                    onAsk = { runCatching { askPermission.launch(pictures.permission) } },
+                    onSend = onSend,
+                )
+            } else {
+                Pictures(
+                    found = found,
+                    shown = shown,
+                    marked = marked,
+                    failed = failed,
+                    adding = adding,
+                    wide = wide,
+                    source = pictures,
+                    focused = focused,
+                    onFocused = { focused = it },
+                    onMark = { picture ->
+                        failed = false
+                        if (!marked.remove(picture.uri)) marked += picture.uri
+                    },
+                    onAdd = { keep(marked.toList()) },
+                )
             }
-            val list = found
-            if (allowed && list != null && list.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    BasicText(
-                        stringResource(R.string.tv_picker_none),
-                        style = KiriType.caption.copy(color = colors.onSurfaceMuted),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
+        }
+        if (wide) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                rail(Modifier.width(230.dp).fillMaxHeight().verticalScroll(rememberScrollState()))
+                Column(Modifier.weight(1f).fillMaxHeight(), content = content)
             }
-            items(list.orEmpty(), key = { it.toString() }) { uri ->
-                PictureTile(uri, pictures) {
-                    failed = false
-                    take(uri)
-                }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                rail(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth().weight(1f), content = content)
             }
         }
     }
 }
 
-/** One picture, small, 16:9 like the screen it would cover. */
+/** The pictures of the place chosen, to mark, with "Add" above them and what the one with the focus is below. */
 @Composable
-private fun PictureTile(uri: Uri, pictures: TvPictureSource, onPick: () -> Unit) {
-    val colors = KiriTheme.colors
-    val thumbnail by produceState<ImageBitmap?>(null, uri) { value = pictures.thumbnail(uri, 320, 180) }
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val grow by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.05f else 1f, label = "pictureGrow")
-    val shape = RoundedCornerShape(14.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .graphicsLayer {
-                scaleX = grow
-                scaleY = grow
+private fun ColumnScope.Pictures(
+    found: List<DevicePicture>?,
+    shown: List<DevicePicture>,
+    marked: List<Uri>,
+    failed: Boolean,
+    adding: Boolean,
+    wide: Boolean,
+    source: TvPictureSource,
+    focused: DevicePicture?,
+    onFocused: (DevicePicture) -> Unit,
+    onMark: (DevicePicture) -> Unit,
+    onAdd: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        BasicText(
+            text = stringResource(if (failed) R.string.pick_failed else R.string.pick_hint),
+            style = KiriType.caption.copy(color = KiriTheme.colors.onSurfaceMuted),
+            modifier = Modifier.weight(1f).padding(start = 4.dp, end = 12.dp),
+        )
+        PillButton(
+            text = if (adding) stringResource(R.string.pick_adding) else pluralStringResource(R.plurals.pick_add, marked.size, marked.size),
+            enabled = marked.isNotEmpty() && !adding,
+            onClick = onAdd,
+        )
+    }
+    val list = found
+    when {
+        list == null -> Spacer(Modifier.weight(1f))
+        list.isEmpty() || shown.isEmpty() -> {
+            BasicText(
+                text = stringResource(if (list.isEmpty()) R.string.pick_none else R.string.pick_none_here),
+                style = KiriType.body.copy(color = KiriTheme.colors.onSurfaceMuted),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp).weight(1f),
+            )
+        }
+        else -> LazyVerticalGrid(
+            columns = if (wide) GridCells.Fixed(4) else GridCells.Adaptive(150.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            // Room for a tile that grows with the focus.
+            contentPadding = PaddingValues(6.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            items(shown, key = { it.uri.toString() }) { picture ->
+                PictureTile(
+                    key = picture.uri,
+                    load = { source.thumbnail(picture.uri, 320, 180) },
+                    marked = picture.uri in marked,
+                    description = picture.name,
+                    onFocused = { onFocused(picture) },
+                    onClick = { onMark(picture) },
+                )
             }
-            .clip(shape)
-            .background(colors.onSurface.copy(alpha = 0.08f))
-            .then(if (focused) Modifier.border(3.dp, colors.onSurface, shape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Image, onClick = onPick),
-    ) {
-        thumbnail?.let {
-            Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+    // What the picture with the focus is, under the grid.
+    val about = focused?.takeIf { it in shown }
+    BasicText(
+        text = about?.let { "${it.name} · ${dateOf(it.modified)} · ${placeName(it.place)}" }.orEmpty(),
+        style = KiriType.caption.copy(color = KiriTheme.colors.onSurfaceMuted),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+    )
+}
+
+/** Kiri may not see the pictures: asked for where it can be, sending from a phone where not. */
+@Composable
+private fun NotAllowed(canAsk: Boolean, onAsk: () -> Unit, onSend: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        if (canAsk) {
+            SettingsLinkRow(
+                title = stringResource(R.string.pick_allow),
+                summary = stringResource(R.string.pick_allow_summary),
+                onClick = onAsk,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            BasicText(
+                text = stringResource(R.string.pick_not_here),
+                style = KiriType.body.copy(color = KiriTheme.colors.onSurface),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            PillButton(text = stringResource(R.string.send_title), onClick = onSend)
         }
     }
 }
+
+/**
+ * One place in the list on the side. With [selectOnFocus], the remote only has to rest on it
+ * for its pictures to show, as tabs of a TV do; the others are opened with OK.
+ */
+@Composable
+private fun RailItem(
+    glyph: Glyph,
+    label: String,
+    count: Int?,
+    selected: Boolean,
+    selectOnFocus: Boolean = true,
+    onSelect: () -> Unit,
+) {
+    val colors = KiriTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .then(if (selected) Modifier.background(colors.card) else Modifier)
+            .onFocusChanged { if (it.isFocused && selectOnFocus && !selected) onSelect() }
+            .selectable(selected = selected, role = Role.Tab, onClick = onSelect)
+            .heightIn(min = 46.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        GlyphIcon(glyph, if (selected) colors.onSurface else colors.onSurfaceMuted, Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        BasicText(
+            text = label,
+            style = KiriType.body.copy(color = if (selected) colors.onSurface else colors.onSurfaceMuted),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (count != null) {
+            Spacer(Modifier.width(8.dp))
+            BasicText(text = count.toString(), style = KiriType.caption.copy(color = colors.onSurfaceMuted))
+        }
+    }
+}
+
+private fun placeGlyph(kind: PicturePlaceKind): Glyph = when (kind) {
+    PicturePlaceKind.DOWNLOADS -> Glyph.DOWNLOAD
+    PicturePlaceKind.PICTURES -> Glyph.FOLDER
+    PicturePlaceKind.CAMERA -> Glyph.CAMERA
+    PicturePlaceKind.SCREENSHOTS -> Glyph.SCREENSHOT
+    PicturePlaceKind.FOLDER -> Glyph.FOLDER
+    PicturePlaceKind.DRIVE -> Glyph.DRIVE
+}
+
+@Composable
+private fun placeName(place: PicturePlace): String = when (place.kind) {
+    PicturePlaceKind.DOWNLOADS -> stringResource(R.string.pick_downloads)
+    PicturePlaceKind.PICTURES -> stringResource(R.string.pick_pictures)
+    PicturePlaceKind.CAMERA -> stringResource(R.string.pick_camera)
+    PicturePlaceKind.SCREENSHOTS -> stringResource(R.string.pick_screenshots)
+    PicturePlaceKind.FOLDER -> place.name
+    PicturePlaceKind.DRIVE -> place.name.ifBlank { stringResource(R.string.pick_drive) }
+}
+
+private fun dateOf(millis: Long): String =
+    if (millis <= 0L) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))

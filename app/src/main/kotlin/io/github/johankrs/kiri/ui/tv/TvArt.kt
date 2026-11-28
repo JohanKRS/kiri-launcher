@@ -79,7 +79,6 @@ import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvGlyph
 import io.github.johankrs.kiri.core.tv.TvLook
 import io.github.johankrs.kiri.data.AppRepository
-import io.github.johankrs.kiri.data.TvPicture
 import io.github.johankrs.kiri.ui.live.LiveCanvas
 import io.github.johankrs.kiri.ui.live.LiveSurface
 import kotlin.math.abs
@@ -803,6 +802,10 @@ internal fun tvInk(look: TvLook): Color = if (look.live?.color?.light == true) C
 @Composable
 internal fun TvBackdrop(look: TvLook, running: Boolean, small: Boolean = false) {
     val live = look.live
+    if (look.wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.OWN) {
+        TvPictures(running = running, small = small)
+        return
+    }
     if (live == null) {
         TvWallpaperArt(look.wallpaper)
         return
@@ -814,19 +817,11 @@ internal fun TvBackdrop(look: TvLook, running: Boolean, small: Boolean = false) 
 }
 
 /**
- * The wallpapers Kiri draws for the TV, or the picture the person chose, and the light shade
- * over them that keeps text readable.
+ * The wallpapers Kiri draws for the TV, and the light shade over them that keeps text readable.
+ * The person's pictures are drawn by [TvPictures]; here, only what shows while there is none.
  */
 @Composable
 internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpaper, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val own = if (wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.OWN) {
-        val picture = remember(context) { TvPicture.of(context) }
-        val version = picture.version
-        produceState<ImageBitmap?>(null, version) { value = picture.load() }.value
-    } else {
-        null
-    }
     // The TV's own wallpaper shows through the window: only the shade is drawn over it.
     val drawn = wallpaper != io.github.johankrs.kiri.core.tv.TvWallpaper.SYSTEM
     Box(
@@ -868,22 +863,7 @@ internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpap
                         io.github.johankrs.kiri.core.tv.TvWallpaper.LIVE_SERRA,
                         io.github.johankrs.kiri.core.tv.TvWallpaper.LIVE_FLORES,
                         -> Unit
-                        io.github.johankrs.kiri.core.tv.TvWallpaper.OWN -> if (own != null) {
-                            // The whole screen covered, the middle of the picture kept.
-                            val scale = maxOf(w / own.width, h / own.height)
-                            val sw = (w / scale).toInt().coerceIn(1, own.width)
-                            val sh = (h / scale).toInt().coerceIn(1, own.height)
-                            drawImage(
-                                own,
-                                srcOffset = IntOffset((own.width - sw) / 2, (own.height - sh) / 2),
-                                srcSize = IntSize(sw, sh),
-                                dstSize = IntSize(w.toInt(), h.toInt()),
-                                filterQuality = FilterQuality.Medium,
-                            )
-                            drawRect(Color(0x1F000000))
-                        } else {
-                            drawRect(cssLinear(150f, size, 0f to Color(0xFF1A1D22), 1f to Color(0xFF111316)))
-                        }
+                        io.github.johankrs.kiri.core.tv.TvWallpaper.OWN -> ownFallback()
                     }
                     if (drawn) drawRect(STILL_SHADE) else wallpaperShade()
                 }
@@ -891,8 +871,13 @@ internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpap
     )
 }
 
+/** Behind the person's pictures while there is none yet: a plain dark one. */
+internal fun DrawScope.ownFallback() {
+    drawRect(cssLinear(150f, size, 0f to Color(0xFF1A1D22), 1f to Color(0xFF111316)))
+}
+
 /** The shade over a still wallpaper, whole: it is drawn once, with the wallpaper. */
-private val STILL_SHADE = Brush.verticalGradient(
+internal val STILL_SHADE = Brush.verticalGradient(
     0f to Color(0x47040A0E),
     0.26f to Color(0x00040A0E),
     0.7f to Color(0x00040A0E),

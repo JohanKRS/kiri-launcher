@@ -52,7 +52,8 @@ private val PreviewHeight = 260.dp
  * colors of Kiri's icon, moving at the chosen pace. A change is saved at once and shows at once
  * on the wallpaper when it is already the device's; until then, "set as wallpaper" hands it to
  * Android, which shows it and asks to confirm. [screen] is the size of the screen in pixels,
- * for the preview to have its shape.
+ * for the preview to have its shape. While it [showsPictures] (the rotation of the person's
+ * pictures), the scene is what [onUse] puts back.
  */
 @Composable
 fun LiveWallpaperScreen(
@@ -60,17 +61,20 @@ fun LiveWallpaperScreen(
     screen: IntSize,
     onChange: (LiveLook) -> Unit,
     onBack: () -> Unit,
+    showsPictures: Boolean = false,
+    onUse: () -> Unit = {},
 ) {
     val colors = KiriTheme.colors
     val context = LocalContext.current
     val muted = KiriType.caption.copy(color = colors.onSurfaceMuted)
-    var on by remember { mutableStateOf(KiriLiveWallpaper.isOn(context)) }
+    var live by remember { mutableStateOf(KiriLiveWallpaper.isOn(context)) }
+    val on = live && !showsPictures
     var failed by remember { mutableStateOf(false) }
     // Back from Android's screen, it may be the wallpaper now.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) on = KiriLiveWallpaper.isOn(context)
+            if (event == Lifecycle.Event.ON_RESUME) live = KiriLiveWallpaper.isOn(context)
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -135,6 +139,9 @@ fun LiveWallpaperScreen(
                         .clip(RoundedCornerShape(22.dp))
                         .background(colors.accent)
                         .clickable(role = Role.Button) {
+                            onUse()
+                            // Already Kiri's: the scene comes back in place of the pictures.
+                            if (live) return@clickable
                             val chosen = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
                                 .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, KiriLiveWallpaper.component(context))
                             // Some devices only have the list of every live wallpaper.

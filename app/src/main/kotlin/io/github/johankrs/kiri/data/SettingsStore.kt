@@ -46,6 +46,8 @@ import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.core.look.LabelLook
 import io.github.johankrs.kiri.core.look.LiveLook
 import io.github.johankrs.kiri.core.look.MotionSettings
+import io.github.johankrs.kiri.core.look.PictureWallpaper
+import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.core.look.WidgetLook
@@ -98,6 +100,23 @@ data class LauncherSettings(
     val theme: Theme? = null,
     /** Kiri's own live wallpaper on a phone or tablet. */
     val liveLook: LiveLook = LiveLook(),
+    /**
+     * The person's pictures as the wallpaper: how they take turns, on the TV and on a phone or
+     * tablet, and how Kiri's live wallpaper shows them on a phone or tablet.
+     */
+    val pictures: PictureLook = PictureLook(),
+)
+
+/**
+ * The person's pictures as the wallpaper: how they take turns ([rotation]), on the TV as on a
+ * phone or tablet, and on a phone or tablet whether Kiri's live wallpaper shows them instead of
+ * a scene ([on]) and how it draws them ([setup]).
+ */
+@Immutable
+data class PictureLook(
+    val on: Boolean = false,
+    val setup: WallpaperSetup = PictureWallpaper.DEFAULT_SETUP,
+    val rotation: RotationLook = RotationLook(),
 )
 
 /** The launcher's saved settings. Which keys exist and what they mean is decided in `core`. */
@@ -147,6 +166,7 @@ class SettingsStore private constructor(context: Context) {
                 tv = preferences.readTvSettings(),
                 theme = Theme.fromKey(preferences[strKey(Theme.KEY)]),
                 liveLook = LiveLook.fromStored(preferences[KEY_LIVE_LOOK]),
+                pictures = preferences.readPictureLook(),
             )
         }
         .distinctUntilChanged()
@@ -379,6 +399,31 @@ class SettingsStore private constructor(context: Context) {
 
     suspend fun setLiveLook(look: LiveLook) {
         store.edit { preferences -> preferences[KEY_LIVE_LOOK] = look.stored }
+    }
+
+    /** The person's pictures as Kiri's live wallpaper, for the wallpaper itself to follow. */
+    fun pictureLook(): Flow<PictureLook> = store.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences -> preferences.readPictureLook() }
+        .distinctUntilChanged()
+
+    private fun Preferences.readPictureLook() = PictureLook(
+        on = this[KEY_PICTURES_ON] ?: false,
+        setup = PictureWallpaper.setupFromStored(this[KEY_PICTURES_SETUP]),
+        rotation = RotationLook.fromStored(this[KEY_ROTATION]),
+    )
+
+    suspend fun setRotation(look: RotationLook) {
+        store.edit { preferences -> preferences[KEY_ROTATION] = look.stored }
+    }
+
+    /** Whether Kiri's live wallpaper shows the person's pictures ([on]) or a scene. */
+    suspend fun setPicturesOn(on: Boolean) {
+        store.edit { preferences -> preferences[KEY_PICTURES_ON] = on }
+    }
+
+    suspend fun setPicturesSetup(setup: WallpaperSetup) {
+        store.edit { preferences -> preferences[KEY_PICTURES_SETUP] = setup.stored }
     }
 
     suspend fun setWallpaperSetup(setup: WallpaperSetup) {
@@ -765,6 +810,9 @@ class SettingsStore private constructor(context: Context) {
 
         private val KEY_WALLPAPER_SETUP = stringPreferencesKey(WallpaperSetup.KEY)
         private val KEY_LIVE_LOOK = stringPreferencesKey(LiveLook.KEY)
+        private val KEY_ROTATION = stringPreferencesKey(RotationLook.KEY)
+        private val KEY_PICTURES_ON = booleanPreferencesKey(PictureWallpaper.KEY_ON)
+        private val KEY_PICTURES_SETUP = stringPreferencesKey(PictureWallpaper.KEY_SETUP)
 
         private val KEY_TV_HOME = stringPreferencesKey(TvHomeItems.KEY)
         private val KEY_TV_WIDGETS = stringPreferencesKey(TvWidgets.KEY)

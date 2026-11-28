@@ -7,7 +7,9 @@
     - all files: the glass blurs only a wallpaper chosen in Kiri, of which it keeps its own copy;
     - every app: apps with an icon, widgets and icon packs are still seen (the queries in the
       main manifest), but not the widgets of an app that has no icon of its own;
-    - photos: a TV picks its picture with another app, where it has one.
+    - photos: a TV gets its pictures from a phone, sent over the home network with nothing to
+      install (TvSendScreen), or from another app where it has one; up to Android 12 it still
+      lists them itself, with READ_EXTERNAL_STORAGE.
     The accessibility service stays: Play takes it for locking the screen once it is declared in
     the Play Console, with the disclosure Kiri shows before it (LockDisclosureScreen) and a video.
     The APK of a release, from GitHub, keeps everything.
