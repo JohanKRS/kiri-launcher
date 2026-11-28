@@ -178,7 +178,7 @@
     <string name="settings_typography_summary">Font, size and weight of app names</string>
     <string name="typography_label_font">Name font</string>
     <string name="typography_font_figtree" translatable="false">Figtree</string>
-    <string name="typography_font_condensed">Condensed</string>
+    <string name="typography_font_sofia" translatable="false">Sofia</string>
     <string name="typography_label_size">Name size</string>
     <string name="typography_label_weight">Name weight</string>
     <string name="typography_weight_light">Light</string>

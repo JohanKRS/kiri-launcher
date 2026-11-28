@@ -103,7 +103,7 @@ fun TypographyScreen(
 
 private fun LabelFont.labelRes(): Int = when (this) {
     LabelFont.FIGTREE -> R.string.typography_font_figtree
-    LabelFont.CONDENSED -> R.string.typography_font_condensed
+    LabelFont.CONDENSED -> R.string.typography_font_sofia
 }
 
 private fun LabelWeight.labelRes(): Int = when (this) {

@@ -11,7 +11,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ### Nomes dos apps
 - Os nomes debaixo dos ícones podem ser escritos numa fonte condensada, a Sofia Sans Condensed,
-  em Configurações > Tipografia > Fonte dos nomes. A Figtree continua como padrão e em todo o
+  em Configurações > Tipografia > Fonte dos nomes (Figtree ou Sofia). A Figtree continua como padrão e em todo o
   resto do Kiri. Com letras mais estreitas, um nome longo cabe melhor nas duas linhas e quase
   nunca precisa diminuir. A fonte foi cortada para as letras e os pesos que o Kiri usa e
   acrescenta cerca de 110 KB ao app.
