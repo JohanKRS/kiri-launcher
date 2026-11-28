@@ -235,37 +235,17 @@ class GlassBevelTest {
     }
 
     @Test
-    fun theBrighterCornerOfBlackIconsCanBeMadeLighterOrTurnedOff() {
+    fun theCornerOfABlackIconFollowsTheEdgeGlowLikeAnyOther() {
         val shape = IconShape.SQUIRCLE
         val black = plain(shape, 0xFF000000.toInt())
         fun corner(level: GlassLevel): Int {
-            val tile = GlassBevel.Tile.of(IconLook(darkGlint = level))
+            val tile = GlassBevel.Tile.of(IconLook(edgeLight = level))
             val dressed = GlassBevel.dress(black, size, shape, light, bend = true, under = false, tile = tile)
             return (8..20).maxOf { brightness(at(dressed, it, it)) }
         }
         val off = corner(GlassLevel.OFF)
         val lighter = corner(GlassLevel.LIGHT)
-        val normal = corner(GlassLevel.MEDIUM)
-        assertTrue(off < lighter && lighter < normal, "off $off, light $lighter, normal $normal")
-        // Off, a black icon is dressed as it was before the brighter corners.
-        assertTrue(off < 70, "off $off")
-        // Coloured icons are the same at every level.
-        val coloured = tile(shape)
-        val atOff = GlassBevel.dress(coloured, size, shape, light, bend = true, under = false, tile = GlassBevel.Tile.of(IconLook(darkGlint = GlassLevel.OFF)))
-        val atNormal = GlassBevel.dress(coloured, size, shape, light, bend = true, under = false, tile = GlassBevel.Tile.of(IconLook()))
-        assertTrue(atOff.contentEquals(atNormal))
-    }
-
-    @Test
-    fun theGlowOnDarkIconsIsStoredAndOnlyItsLevelsAreTaken() {
-        fun stored(value: String?) = IconLook.fromStored(
-            string = { if (it == IconLook.KEY_DARK_GLINT) value else null },
-            int = { null },
-            boolean = { null },
-        ).darkGlint
-        assertEquals(GlassLevel.MEDIUM, stored(null))
-        assertEquals(GlassLevel.OFF, stored("off"))
-        assertEquals(GlassLevel.LIGHT, stored("light"))
-        assertEquals(GlassLevel.MEDIUM, stored("strong"))
+        val usual = corner(GlassLevel.MEDIUM)
+        assertTrue(off < lighter && lighter < usual, "off $off, light $lighter, medium $usual")
     }
 }

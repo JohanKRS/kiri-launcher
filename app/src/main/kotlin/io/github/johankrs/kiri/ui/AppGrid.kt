@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -48,13 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
@@ -74,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.GridSpec
-import io.github.johankrs.kiri.core.look.GlassShine
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.IconPicture
@@ -114,62 +108,48 @@ fun AppGrid(
             (constraints.maxWidth - spec.marginHorizontalDp.dp.roundToPx() * 2) / spec.columns
         }
         val labels = rememberLabelMetrics(apps, cellWidthPx, labelStyle, spec.showLabels)
-        // The icons are told how they are scrolled, to lean and catch the light as they go.
-        val glass = rememberGlassMotion(horizontal = false)
-        val scrolled = remember(glass) {
-            object : NestedScrollConnection {
-                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    glass.moved(-consumed.y)
-                    return Offset.Zero
-                }
-            }
-        }
-
         // How each app moves as the drawer or an app comes and goes, when it moves on its own.
         val move = LocalItemMove.current
-        CompositionLocalProvider(LocalGlassMotion provides if (interactive) glass else null) {
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Fixed(spec.columns),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrolled)
-                    // Whole where the apps rest, and gone before they are far under a bar.
-                    .softEnds(
-                        top = SoftEnd(
-                            gone = topRoom * GONE_UNDER_BAR,
-                            whole = topRoom + minOf(spec.marginTopDp.dp, SOFT_END),
-                        ),
-                        bottom = SoftEnd(
-                            gone = bottomRoom * GONE_UNDER_BAR,
-                            whole = bottomRoom + minOf(spec.marginBottomDp.dp, SOFT_END),
-                        ),
-                        fadeTop = { gridState.canScrollBackward },
-                        fadeBottom = { gridState.canScrollForward },
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(spec.columns),
+            modifier = Modifier
+                .fillMaxSize()
+                // Whole where the apps rest, and gone before they are far under a bar.
+                .softEnds(
+                    top = SoftEnd(
+                        gone = topRoom * GONE_UNDER_BAR,
+                        whole = topRoom + minOf(spec.marginTopDp.dp, SOFT_END),
                     ),
-                contentPadding = PaddingValues(
-                    start = spec.marginHorizontalDp.dp,
-                    end = spec.marginHorizontalDp.dp,
-                    top = topRoom + spec.marginTopDp.dp,
-                    bottom = bottomRoom + spec.marginBottomDp.dp,
+                    bottom = SoftEnd(
+                        gone = bottomRoom * GONE_UNDER_BAR,
+                        whole = bottomRoom + minOf(spec.marginBottomDp.dp, SOFT_END),
+                    ),
+                    fadeTop = { gridState.canScrollBackward },
+                    fadeBottom = { gridState.canScrollForward },
                 ),
-                verticalArrangement = Arrangement.spacedBy(spec.gapDp.dp),
-                userScrollEnabled = interactive,
-            ) {
-                items(apps, key = { it.key }) { app ->
-                    AppCell(
-                        app = app,
-                        spec = spec,
-                        labelStyle = labelStyle,
-                        labelHeight = labels.height,
-                        repository = repository,
-                        interactive = interactive,
-                        onClick = { bounds -> onLaunch(app, bounds) },
-                        onLongClick = if (onLongPress != null) { { bounds: Rect -> onLongPress(app, bounds) } } else null,
-                        fittedLabelStyle = labels.styleFor(app.label),
-                        modifier = Modifier.itemMove(move),
-                    )
-                }
+            contentPadding = PaddingValues(
+                start = spec.marginHorizontalDp.dp,
+                end = spec.marginHorizontalDp.dp,
+                top = topRoom + spec.marginTopDp.dp,
+                bottom = bottomRoom + spec.marginBottomDp.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(spec.gapDp.dp),
+            userScrollEnabled = interactive,
+        ) {
+            items(apps, key = { it.key }) { app ->
+                AppCell(
+                    app = app,
+                    spec = spec,
+                    labelStyle = labelStyle,
+                    labelHeight = labels.height,
+                    repository = repository,
+                    interactive = interactive,
+                    onClick = { bounds -> onLaunch(app, bounds) },
+                    onLongClick = if (onLongPress != null) { { bounds: Rect -> onLongPress(app, bounds) } } else null,
+                    fittedLabelStyle = labels.styleFor(app.label),
+                    modifier = Modifier.itemMove(move),
+                )
             }
         }
     }
@@ -352,12 +332,9 @@ internal fun rememberAppIcon(app: AppEntry, repository: AppRepository, sizePx: I
  */
 @Composable
 internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier) {
-    // While the icons are scrolled they answer like tiles of glass, where that was asked for.
-    val motion = LocalGlassMotion.current?.takeIf { picture != null && picture.shine != GlassShine.OFF }
-    val placed = if (motion != null && picture != null) modifier.glassTilt(motion, picture.shine) else modifier
     val shadow = picture?.shadow
     val shaded = if (picture != null && shadow != null && picture.bitmap.width > 0) {
-        placed.drawBehind {
+        modifier.drawBehind {
             // The picture was made for a size; it is shown at whatever this element is.
             val scale = size.width / picture.bitmap.width
             val pad = (picture.shadowPad * scale).roundToInt()
@@ -369,7 +346,7 @@ internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier) {
             )
         }
     } else {
-        placed
+        modifier
     }
     val dressed = when {
         picture == null -> shaded
@@ -379,12 +356,7 @@ internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier) {
     if (picture == null) {
         Box(dressed)
     } else {
-        val imageModifier = if (motion != null && picture.shaped) {
-            dressed.glassSheen(motion, picture.shine, picture.shape.outline())
-        } else {
-            dressed
-        }
-        Image(bitmap = picture.bitmap, contentDescription = null, modifier = imageModifier)
+        Image(bitmap = picture.bitmap, contentDescription = null, modifier = dressed)
     }
 }
 

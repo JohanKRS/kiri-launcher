@@ -222,8 +222,8 @@ class AppRepository private constructor(context: Context) {
     private fun cacheKey(app: AppEntry, sizePx: Int, settings: IconSettings): String {
         val look = settings.look
         return "${app.key}@$sizePx@${settings.choices[app.key]?.stored.orEmpty()}" +
-            "@${look.shape.key}.${look.glassUse.key}.${look.glass.key}.${look.glassOpacity}.${look.artPercent}.${look.shine.key}" +
-            "@${look.relief.key}.${look.edgeLight.key}.${look.edgeWidth}.${look.shadow.key}.${look.darkGlint.key}" +
+            "@${look.shape.key}.${look.glassUse.key}.${look.glass.key}.${look.glassOpacity}.${look.artPercent}" +
+            "@${look.relief.key}.${look.edgeLight.key}.${look.edgeWidth}.${look.shadow.key}" +
             "@${settings.artPercents[app.key] ?: ""}@${settings.grounds[app.key]?.key.orEmpty()}"
     }
 

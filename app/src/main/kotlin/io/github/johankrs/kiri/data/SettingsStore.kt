@@ -395,8 +395,6 @@ class SettingsStore private constructor(context: Context) {
             preferences[KEY_ICON_EDGE_WIDTH] = look.edgeWidth
             preferences[KEY_ICON_SHADOW] = look.shadow.key
             preferences[KEY_ICON_ART] = look.artPercent
-            preferences[KEY_ICON_SHINE] = look.shine.key
-            preferences[KEY_ICON_DARK_GLINT] = look.darkGlint.key
         }
     }
 
@@ -779,8 +777,6 @@ class SettingsStore private constructor(context: Context) {
         private val KEY_ICON_EDGE_WIDTH = intPreferencesKey(IconLook.KEY_EDGE_WIDTH)
         private val KEY_ICON_SHADOW = stringPreferencesKey(IconLook.KEY_SHADOW)
         private val KEY_ICON_ART = intPreferencesKey(IconLook.KEY_ART)
-        private val KEY_ICON_SHINE = stringPreferencesKey(IconLook.KEY_SHINE)
-        private val KEY_ICON_DARK_GLINT = stringPreferencesKey(IconLook.KEY_DARK_GLINT)
 
         @Volatile
         private var instance: SettingsStore? = null

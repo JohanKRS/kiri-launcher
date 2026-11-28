@@ -11,9 +11,12 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ### Apps e ícones
 - Ícones de fundo todo preto agora mostram o brilho dos cantos do vidro: a luz da borda volta
-  inteira e branca, em vez de escurecer junto com a cor, e o canto aceso brilha mais. Em
-  Aparência > Ícones, "Brilho em ícones escuros" deixa isso Normal, Leve ou Desligado. Os outros
-  ícones ficam como estavam (#33).
+  inteira e branca, em vez de escurecer junto com a cor, e o canto aceso brilha mais. Como nos
+  outros ícones, segue o "Brilho da borda" (Leve, Médio, Forte ou Desligado). Os outros ícones
+  ficam como estavam (#33).
+- O reflexo ao rolar saiu do Kiri: os ícones não inclinam mais nem ganham a faixa de brilho
+  quando a gaveta ou as páginas rolam, e o ajuste "Reflexo ao rolar" saiu de Aparência > Ícones
+  (#33).
 
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram

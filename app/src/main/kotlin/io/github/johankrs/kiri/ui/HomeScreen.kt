@@ -36,7 +36,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
@@ -366,24 +365,6 @@ fun HomeSurface(
             (current + pagerState.currentPageOffsetFraction) to realPages
         }.collect { (position, pages) -> pagePosition?.invoke(position, pages) }
     }
-    // The icons are told how the pages are turned, to lean and catch the light as they go.
-    val glass = rememberGlassMotion(horizontal = true)
-    LaunchedEffect(pagerState, glass) {
-        var last = Float.NaN
-        snapshotFlow {
-            val pageSize = pagerState.layoutInfo.pageSize
-            if (pageSize <= 0) {
-                Float.NaN
-            } else {
-                (pagerState.currentPage + pagerState.currentPageOffsetFraction) * pageSize
-            }
-        }.collect { now ->
-            if (!now.isNaN()) {
-                if (!last.isNaN()) glass.moved(now - last)
-                last = now
-            }
-        }
-    }
     // Someone else asked for a page: Home was pressed, or an app was just added to that page.
     LaunchedEffect(page, pageCount) {
         if (page in 0 until pageCount && page != pagerState.currentPage) {
@@ -581,27 +562,25 @@ fun HomeSurface(
             beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize(),
         ) { index ->
-            CompositionLocalProvider(LocalGlassMotion provides glass) {
-                HomePage(
-                    items = itemsByPage[index].orEmpty(),
-                    appsByKey = appsByKey,
-                    labelsOnHome = labelsOnHome,
-                    spec = spec,
-                    widgets = widgets,
-                    repository = repository,
-                    labelStyle = labelStyle,
-                    interactive = true,
-                    hiddenItemId = if (dragging) lift?.item?.id else settling?.lift?.item?.id,
-                    mergeTargetId = mergeTarget,
-                    onLaunch = onLaunch,
-                    onItemLift = { item, cellBounds, anchor ->
-                        lift = Lift(item, cellBounds)
-                        onItemLongPress(item, anchor)
-                    },
-                    dropZone = cells,
-                    onRoom = onRoom,
-                )
-            }
+            HomePage(
+                items = itemsByPage[index].orEmpty(),
+                appsByKey = appsByKey,
+                labelsOnHome = labelsOnHome,
+                spec = spec,
+                widgets = widgets,
+                repository = repository,
+                labelStyle = labelStyle,
+                interactive = true,
+                hiddenItemId = if (dragging) lift?.item?.id else settling?.lift?.item?.id,
+                mergeTargetId = mergeTarget,
+                onLaunch = onLaunch,
+                onItemLift = { item, cellBounds, anchor ->
+                    lift = Lift(item, cellBounds)
+                    onItemLongPress(item, anchor)
+                },
+                dropZone = cells,
+                onRoom = onRoom,
+            )
         }
 
         // The dots come up while the pages turn and are gone a moment after they stop.

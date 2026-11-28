@@ -182,7 +182,6 @@
     <string name="typography_weight_regular">Regular</string>
     <string name="typography_weight_medium">Medium</string>
 
-    <string name="icons_shine">Shine while scrolling</string>
     <string name="icons_shine_off">None</string>
     <string name="icons_shine_light">Light</string>
     <string name="icons_shine_medium">Medium</string>
@@ -190,9 +189,6 @@
     <string name="icons_tile">Glass tile</string>
     <string name="icons_glass_opacity">Glass opacity</string>
     <string name="icons_edge_light">Edge glow</string>
-    <string name="icons_dark_glint">Glow on dark icons</string>
-    <string name="icons_dark_glint_off">Off</string>
-    <string name="icons_dark_glint_normal">Normal</string>
     <string name="icons_edge_width">Edge width</string>
     <string name="icons_shadow">Shadow</string>
     <string name="icons_shadow_off">None</string>

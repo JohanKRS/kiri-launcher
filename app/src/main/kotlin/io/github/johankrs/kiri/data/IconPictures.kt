@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.look.GlassBevel
 import io.github.johankrs.kiri.core.look.GlassLevel
-import io.github.johankrs.kiri.core.look.GlassShine
 import io.github.johankrs.kiri.core.look.IconGround
 import io.github.johankrs.kiri.core.look.IconLook
 import io.github.johankrs.kiri.core.look.IconPixels
@@ -50,10 +49,6 @@ class IconPicture(
      * where the zoom of this one app starts from when the person changes it.
      */
     val zoomPercent: Int,
-    /** The picture was cut to [shape], so light can cross it as it crosses a tile of glass. */
-    val shaped: Boolean,
-    /** The light the icon catches while it is scrolled. */
-    val shine: GlassShine,
     /**
      * The soft shadow the tile casts, larger than [bitmap] by [shadowPad] of its pixels on
      * every side. Null for an icon that is not a tile of glass.
@@ -299,8 +294,6 @@ internal object IconRenderer {
             glass = look.glass,
             glassOpacity = look.glassOpacity,
             zoomPercent = zoomPercent,
-            shaped = shaped,
-            shine = look.shine,
             shadow = shadow,
             shadowPad = pad,
         )

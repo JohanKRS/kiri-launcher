@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.look.GlassLevel
-import io.github.johankrs.kiri.core.look.GlassShine
 import io.github.johankrs.kiri.core.look.IconGlassUse
 import io.github.johankrs.kiri.core.look.IconLook
 import io.github.johankrs.kiri.core.look.IconShape
@@ -180,15 +179,6 @@ private fun IconLookControls(
                 Choice("edgeLight", stringResource(R.string.icons_edge_light), levels, look.edgeLight, levelName) {
                     onChange(look.copy(edgeLight = it))
                 }
-                Choice(
-                    "darkGlint",
-                    stringResource(R.string.icons_dark_glint),
-                    IconLook.DARK_GLINT_LEVELS,
-                    look.darkGlint,
-                    { stringResource(it.darkGlintLabelRes()) },
-                ) {
-                    onChange(look.copy(darkGlint = it))
-                }
                 StepperCard(
                     label = stringResource(R.string.icons_edge_width),
                     valueText = "${look.edgeWidth}",
@@ -201,9 +191,6 @@ private fun IconLookControls(
                 Choice("shadow", stringResource(R.string.icons_shadow), levels, look.shadow, { stringResource(it.shadowLabelRes()) }) {
                     onChange(look.copy(shadow = it))
                 }
-            }
-            Choice("shine", stringResource(R.string.icons_shine), GlassShine.entries, look.shine, { stringResource(it.labelRes()) }) {
-                onChange(look.copy(shine = it))
             }
         }
 
@@ -240,24 +227,11 @@ private fun GlassLevel.labelRes(): Int = when (this) {
     GlassLevel.STRONG -> R.string.icons_shine_strong
 }
 
-private fun GlassLevel.darkGlintLabelRes(): Int = when (this) {
-    GlassLevel.OFF -> R.string.icons_dark_glint_off
-    GlassLevel.LIGHT -> R.string.icons_shine_light
-    GlassLevel.MEDIUM, GlassLevel.STRONG -> R.string.icons_dark_glint_normal
-}
-
 private fun GlassLevel.shadowLabelRes(): Int = when (this) {
     GlassLevel.OFF -> R.string.icons_shadow_off
     GlassLevel.LIGHT -> R.string.icons_shadow_light
     GlassLevel.MEDIUM -> R.string.icons_shadow_medium
     GlassLevel.STRONG -> R.string.icons_shadow_strong
-}
-
-private fun GlassShine.labelRes(): Int = when (this) {
-    GlassShine.OFF -> R.string.icons_shine_off
-    GlassShine.LIGHT -> R.string.icons_shine_light
-    GlassShine.MEDIUM -> R.string.icons_shine_medium
-    GlassShine.STRONG -> R.string.icons_shine_strong
 }
 
 private fun IconGlassUse.labelRes(): Int = when (this) {

@@ -90,8 +90,6 @@ object GlassBevel {
         val light: Float = 1f,
         val width: Float = BEVEL_SHARE,
         val shadow: Float = 1f,
-        /** How much more the corners of a nearly black picture shine, 0 for no more than on any other. */
-        val dark: Float = 1f,
     ) {
         companion object {
             /** The tile [look] asks for. */
@@ -115,11 +113,6 @@ object GlassBevel {
                     GlassLevel.LIGHT -> 0.42f
                     GlassLevel.MEDIUM -> 0.67f
                     GlassLevel.STRONG -> 1f
-                },
-                dark = when (look.darkGlint) {
-                    GlassLevel.OFF -> 0f
-                    GlassLevel.LIGHT -> 0.5f
-                    GlassLevel.MEDIUM, GlassLevel.STRONG -> 1f
                 },
             )
         }
@@ -356,7 +349,6 @@ object GlassBevel {
         val rimScale = field.rimScale
         val topFactor = field.topFactor
         val glint = field.glint
-        val darkGlint = tile.dark
         val rimBottom = light.rimBottom
         val rimDiff = light.rimTop - rimBottom
         val rimColor = light.rimColor
@@ -374,8 +366,8 @@ object GlassBevel {
             }
             // A nearly black picture hid the light of the glass: it was dimmed with the picture.
             // There the light comes back nearly whole and white, as off any glass, and the
-            // corners shine more, as much as [Tile.dark] says.
-            val dark = if (darkGlint > 0f) smooth(DARK_FROM, DARK_TO, lightness(colour)) * darkGlint else 0f
+            // corners shine more. Like all the light on the edge, it follows [Tile.light].
+            val dark = smooth(DARK_FROM, DARK_TO, lightness(colour))
             val sh = shaded[k]
             if (sh > 0f) colour = tint(colour, SHADE_COLOR, sh)
             // Light on glass takes the colour of what is under it, and a dark picture
