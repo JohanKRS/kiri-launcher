@@ -34,12 +34,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,6 +57,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -207,9 +206,12 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What is on screen. The last entry of the stack is visible; Back removes it. */
 private enum class Screen {
@@ -308,9 +310,35 @@ private class Carry(val app: AppEntry, private val iconCenter: Offset, private v
     /** It lands inside an app or a folder, so it gets small instead of settling in a cell. */
     var into by mutableStateOf(false)
 
+    /** How large it is drawn next to its size in a cell: a little larger in the hand, 1 once it lands. */
+    val raise = Animatable(1f)
+
+    /** Where it was let go and where it is going, once let go. Plain: read only while drawing. */
+    var landFrom = Offset.Zero
+    var landTo = Offset.Zero
+
+    /** How much of its way it has come since it was let go, from 0 to 1. Read while drawing. */
+    val travelled: Float
+        get() {
+            val whole = (landTo - landFrom).getDistance()
+            return if (whole < 1f) 1f else (1f - (landTo - landing.value).getDistance() / whole).coerceIn(0f, 1f)
+        }
+
     /** The middle of the carried app: it keeps the distance to the finger it was picked up with. */
     val center: Offset get() = if (landed) landing.value else iconCenter + (pointer - start)
 }
+
+/** How much larger an app carried out of the drawer or a folder is while in the hand. */
+private const val CARRY_RAISE = 1.1f
+
+/** How small an app carried in gets as it goes into an app or a folder. */
+private const val CARRY_INTO = 0.45f
+
+/**
+ * How long a carried app that landed in its cell waits at most for the home screen to show it
+ * there, as saved, before it makes way. It is usually there before it even lands.
+ */
+private const val HANDOVER_WAIT_MS = 800L
 
 /**
  * Root of the launcher.
@@ -751,6 +779,7 @@ fun KiriApp(
     )
     // The finger let go of it over the home screen: it lands on the cell underneath, or inside
     // the app or folder it was let go right on.
+    val currentHome by rememberUpdatedState(homeLayout)
     val dropCarry: (Carry, Offset) -> Unit by rememberUpdatedState(
         { active: Carry, at: Offset ->
             val key = active.app.key
@@ -784,34 +813,48 @@ fun KiriApp(
             }
             scope.launch {
                 val landOn = onto?.takeIf { inside }
-                if (landOn != null) {
-                    active.landing.snapTo(active.center)
-                    active.into = true
-                    active.landed = true
-                    active.landing.animateTo(
-                        targetValue = dropZone.centerOf(landOn.position),
-                        animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale,
-                            visibilityThreshold = Offset(0.5f, 0.5f),
-                        ),
-                    )
+                // Where it goes: into the app or folder it was let go on, or to its cell, also
+                // when it was there already and nothing changed.
+                val goal = landOn?.position ?: placed
+                val from = active.center
+                active.landing.snapTo(from)
+                active.into = landOn != null
+                active.landed = true
+                if (goal == null) {
                     if (carry === active) carry = null
                     return@launch
                 }
-                val from = active.center
-                active.landing.snapTo(from)
-                active.landed = true
-                if (placed != null && changed) {
-                    homePage = placed.page
+                val to = dropZone.centerOf(goal)
+                active.landFrom = from
+                active.landTo = to
+                // No finger is at an edge any more: no page turns under it while it lands.
+                active.pointer = to
+                if (landOn == null && changed) homePage = goal.page
+                val stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale
+                // It glides there and gets back to its size in the same stroke, both ending together.
+                coroutineScope {
+                    launch {
+                        active.raise.animateTo(
+                            targetValue = if (landOn != null) CARRY_INTO else 1f,
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = stiffness, visibilityThreshold = 0.001f),
+                        )
+                    }
                     active.landing.animateTo(
-                        targetValue = dropZone.centerOf(placed),
+                        targetValue = to,
                         animationSpec = spring(
                             dampingRatio = 0.86f,
-                            stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale,
+                            stiffness = stiffness,
                             visibilityThreshold = Offset(0.5f, 0.5f),
                         ),
                     )
+                }
+                // In its cell, it gives way only once the home screen shows the real one there,
+                // in the same frame: until then that one is kept out of sight (`arrivingApp`).
+                if (landOn == null) {
+                    withTimeoutOrNull(HANDOVER_WAIT_MS) {
+                        snapshotFlow { currentHome.items.any { it.content == content && it.position == goal } }
+                            .first { it }
+                    }
                 }
                 if (carry === active) carry = null
             }
@@ -1132,6 +1175,7 @@ fun KiriApp(
                             widgets = widgets,
                             dropZone = dropZone,
                             incomingPointer = incomingPointer,
+                            arrivingApp = carry?.takeIf { it.landed && !it.into }?.app?.key,
                             // A wallpaper that scrolls, or a live one that reacts, follows the pages.
                             // Glass is told too, to show the part of it that is now behind it.
                             onPagePosition = { position, pages ->
@@ -1271,44 +1315,27 @@ fun KiriApp(
                 }
             }
 
-            // The app carried out of the drawer or a folder, above everything it flies over.
+            // The app carried out of the drawer or a folder, above everything it flies over,
+            // drawn as it will be in its cell on the home screen.
             carry?.let { active ->
-                // As an app sits on the home screen: its cell, with the room beside it for its name.
-                val cell = dropZone.cellSize.let { Size(maxOf(it.width, it.width + dropZone.gapXPx - with(density) { HomeGridGeometry.LABEL_INSET_DP.dp.toPx() }), it.height) }
-                val raise = remember(active) { Animatable(1f) }
-                LaunchedEffect(active, active.landed) {
-                    val size = when {
-                        !active.landed -> 1.1f
-                        active.into -> 0.45f
-                        else -> 1f
-                    }
-                    raise.animateTo(size, spring(stiffness = Spring.StiffnessMediumLow))
+                LaunchedEffect(active) {
+                    if (!active.landed) active.raise.animateTo(CARRY_RAISE, spring(stiffness = Spring.StiffnessMediumLow))
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .offset {
-                            val center = active.center
-                            IntOffset(
-                                x = (center.x - cell.width / 2f).roundToInt(),
-                                y = (center.y - cell.height / 2f).roundToInt(),
-                            )
-                        }
-                        .size(with(density) { cell.width.toDp() }, with(density) { cell.height.toDp() })
-                        .graphicsLayer {
-                            scaleX = raise.value
-                            scaleY = raise.value
-                        },
-                ) {
-                    AppCell(
+                CompositionLocalProvider(LocalFolderLook provides loaded.folderLook) {
+                    CarriedAppFace(
                         app = active.app,
+                        layout = homeLayout,
+                        appsByKey = appsByKey,
                         spec = homeSpec,
-                        labelStyle = homeLabelStyle(),
-                        labelHeight = 0.dp,
                         repository = repository,
-                        interactive = false,
-                        onClick = {},
-                        modifier = Modifier.wrapContentHeight(unbounded = true),
+                        zone = dropZone,
+                        center = { active.center },
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = active.raise.value
+                            scaleY = active.raise.value
+                            // Going into an app or a folder, it fades out entirely as it arrives.
+                            if (active.into) alpha = 1f - smoothStep(INTO_FADE_FROM, 1f, active.travelled)
+                        },
                     )
                 }
             }

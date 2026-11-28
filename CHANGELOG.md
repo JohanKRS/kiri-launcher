@@ -16,6 +16,14 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   nunca precisa diminuir. A fonte foi cortada para as letras e os pesos que o Kiri usa e
   acrescenta cerca de 110 KB ao app.
 
+### Tela inicial
+- Soltar um app trazido da gaveta ou de uma pasta ficou suave: o ícone desliza até a célula e só
+  então vira o ícone de verdade, sem duas cópias na tela. Antes o ícone já aparecia no lugar final
+  enquanto a cópia arrastada ainda estava onde foi solta, e ela sumia de repente. A cópia agora
+  também é desenhada igual à da tela inicial (mesmo espaço para o nome), então não dá um pulo na
+  troca. Solto em cima de um app ou de uma pasta, ele some aos poucos até entrar, sem piscar no
+  fim; vale também para os itens arrastados dentro da própria tela inicial (#27).
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV
