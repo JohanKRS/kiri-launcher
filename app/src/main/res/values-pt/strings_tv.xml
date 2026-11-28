@@ -74,6 +74,10 @@
     <string name="tv_align_spread">Justificado</string>
     <string name="tv_look_size">Tamanho dos banners</string>
     <string name="tv_look_gap">Espaço entre os banners</string>
+    <string name="tv_look_corners">Cantos dos banners</string>
+    <string name="tv_corners_square">Retos</string>
+    <string name="tv_corners_soft">Pouco arredondados</string>
+    <string name="tv_corners_round">Arredondados</string>
     <string name="tv_look_names">Nomes</string>
     <string name="tv_names_always">Embaixo</string>
     <string name="tv_names_focus">Só no foco</string>

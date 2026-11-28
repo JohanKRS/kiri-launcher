@@ -75,6 +75,7 @@ import io.github.johankrs.kiri.core.tv.Console
 import io.github.johankrs.kiri.core.tv.ConsoleStyle
 import io.github.johankrs.kiri.core.tv.TvColor
 import io.github.johankrs.kiri.core.tv.TvConsoles
+import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvGlyph
 import io.github.johankrs.kiri.core.tv.TvLook
 import io.github.johankrs.kiri.data.AppRepository
@@ -176,8 +177,15 @@ internal sealed interface BannerArt {
     data class AllApps(val label: String) : BannerArt
 }
 
-/** How a banner is cut: its corners at the size of a banner of the home screen. */
-internal fun bannerShape(width: Dp): RoundedCornerShape = RoundedCornerShape(width * (12f / 148f))
+/** How round the corners of the banners are, as a share of a banner's width (see [TvCorners]). */
+internal val LocalBannerRound = staticCompositionLocalOf { TvCorners.ROUND.round }
+
+/**
+ * A rounding drawn for banners with the usual corners, as round as the corners chosen: the same
+ * with the usual ones, less with softer ones, none with square ones.
+ */
+@Composable
+internal fun likeBanners(usual: Dp): Dp = usual * (LocalBannerRound.current / TvCorners.ROUND.round)
 
 /**
  * Draws what this holds once, into a picture the graphics card keeps, and from then on only lays
@@ -220,7 +228,7 @@ internal fun TvBannerFace(
     width: Dp,
     repository: AppRepository?,
     modifier: Modifier = Modifier,
-    corner: Dp = width * (12f / 148f),
+    corner: Dp = width * LocalBannerRound.current,
 ) {
     val shape = RoundedCornerShape(corner)
     Box(

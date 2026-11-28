@@ -240,14 +240,16 @@ internal fun TvBannerEditor(
                 Spacer(Modifier.height(units.dp(4f)))
                 BasicText(input?.let { stringResource(R.string.tv_kind_input, it.ownName) } ?: stringResource(R.string.tv_kind_app), style = caption)
                 Spacer(Modifier.height(units.dp(22f)))
+                val round = LocalBannerRound.current
                 Box(
                     Modifier.drawBehind {
                         val line = units.px(2f)
+                        val corner = size.width * round
                         drawRoundRect(
                             Color.White.copy(alpha = 0.85f),
                             topLeft = Offset(-line / 2f, -line / 2f),
                             size = Size(size.width + line, size.height + line),
-                            cornerRadius = CornerRadius(size.width * (12f / 148f) + line),
+                            cornerRadius = CornerRadius(if (corner > 0f) corner + line else 0f),
                             style = Stroke(line),
                         )
                     },
@@ -497,7 +499,7 @@ private fun StyleTile(
             .chosenMark(chosen, units)
             .padding(start = units.dp(5f), end = units.dp(5f), top = units.dp(5f), bottom = units.dp(6f)),
     ) {
-        TvBannerFace(BannerArt.ConsoleArt(console, style), units.dp(width - 10f), repository, corner = units.dp(8f))
+        TvBannerFace(BannerArt.ConsoleArt(console, style), units.dp(width - 10f), repository, corner = likeBanners(units.dp(8f)))
         Spacer(Modifier.height(units.dp(4f)))
         BasicText(
             styleName(style),

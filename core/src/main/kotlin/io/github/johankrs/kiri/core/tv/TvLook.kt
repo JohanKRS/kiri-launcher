@@ -34,6 +34,20 @@ enum class TvAlign(val key: String) {
     }
 }
 
+/** How round the corners of the banners are, from square to the usual. */
+enum class TvCorners(val key: String, val round: Float) {
+    SQUARE("square", 0f),
+    SOFT("soft", 5f / 148f),
+
+    /** The usual, as the banners were drawn: a twelfth of a banner's width, near enough. */
+    ROUND("round", 12f / 148f),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): TvCorners? = entries.firstOrNull { it.key == key }
+    }
+}
+
 /** When the name of a banner shows under it. */
 enum class TvNameShow(val key: String) {
     ALWAYS("always"),
@@ -99,6 +113,8 @@ data class TvLook(
     val gap: Int = DEFAULT_GAP,
     /** How dark the soft shadow around the banners and the widgets is. */
     val shadow: GlassLevel = GlassLevel.MEDIUM,
+    /** How round the corners of the banners are. */
+    val corners: TvCorners = TvCorners.ROUND,
 ) {
     /** How wide a banner is, in dp, on a TV's usual 960 dp wide screen. They are 16:9. */
     val bannerWidthDp: Float get() = BANNER_WIDTHS[bannerSize.coerceIn(SIZES)]
@@ -138,6 +154,7 @@ data class TvLook(
         const val KEY_WALLPAPER = "tv.home.wallpaper"
         const val KEY_GAP = "tv.home.gap"
         const val KEY_SHADOW = "tv.home.shadow"
+        const val KEY_CORNERS = "tv.home.corners"
         const val KEY_LIVE_COLOR = "tv.home.live.color"
         const val KEY_LIVE_MOTION = "tv.home.live.motion"
 
@@ -151,6 +168,7 @@ data class TvLook(
                 wallpaper = TvWallpaper.fromKey(string(KEY_WALLPAPER)) ?: default.wallpaper,
                 gap = (int(KEY_GAP) ?: default.gap).coerceIn(GAPS),
                 shadow = GlassLevel.fromKey(string(KEY_SHADOW)) ?: default.shadow,
+                corners = TvCorners.fromKey(string(KEY_CORNERS)) ?: default.corners,
                 liveColor = LiveColor.fromKey(string(KEY_LIVE_COLOR)) ?: default.liveColor,
                 liveMotion = LiveMotion.fromKey(string(KEY_LIVE_MOTION)) ?: default.liveMotion,
             )
