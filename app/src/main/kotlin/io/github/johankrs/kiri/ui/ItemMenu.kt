@@ -4,9 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -57,6 +61,8 @@ import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.ui.settings.Glyph
 import io.github.johankrs.kiri.ui.settings.GlyphIcon
 import io.github.johankrs.kiri.ui.settings.StepValueRoom
+import io.github.johankrs.kiri.ui.settings.StepperKeys
+import io.github.johankrs.kiri.ui.settings.stepperRow
 import io.github.johankrs.kiri.ui.theme.GlassSpec
 import io.github.johankrs.kiri.ui.theme.KiriType
 import io.github.johankrs.kiri.ui.theme.VIVID_GLASS_OPACITY
@@ -297,11 +303,23 @@ private fun QuickAction(action: MenuAction, glass: GlassSpec, enabled: Boolean, 
  */
 @Composable
 private fun StepperRow(stepper: MenuStepper, glass: GlassSpec, valueWidth: Dp, enabled: Boolean) {
+    // As in settings, a remote or a keyboard has the whole row, and left and right step it.
+    val keys = remember { StepperKeys() }
+    val decrease = stepper.onDecrease.takeIf { enabled }
+    val increase = stepper.onIncrease.takeIf { enabled }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(ActionShape)
+            .stepperRow(
+                keys = keys,
+                canDecrease = decrease != null,
+                canIncrease = increase != null,
+                onDecrease = { decrease?.invoke() },
+                onIncrease = { increase?.invoke() },
+            )
             .padding(start = 8.dp, end = 0.dp, top = 2.dp, bottom = 2.dp),
     ) {
         BasicText(
@@ -316,7 +334,8 @@ private fun StepperRow(stepper: MenuStepper, glass: GlassSpec, valueWidth: Dp, e
                 stepper.label,
             ),
             glass = glass,
-            onStep = stepper.onDecrease.takeIf { enabled },
+            onStep = decrease,
+            lit = keys.lessLight,
         )
         BasicText(
             text = stepper.valueText,
@@ -331,19 +350,29 @@ private fun StepperRow(stepper: MenuStepper, glass: GlassSpec, valueWidth: Dp, e
                 stepper.label,
             ),
             glass = glass,
-            onStep = stepper.onIncrease.takeIf { enabled },
+            onStep = increase,
+            lit = keys.moreLight,
         )
     }
 }
 
+/** A button of a [StepperRow], for a finger: a key lights it up through [lit] as it steps. */
 @Composable
-private fun MenuStepButton(glyph: Glyph, description: String, glass: GlassSpec, onStep: (() -> Unit)?) {
+private fun MenuStepButton(
+    glyph: Glyph,
+    description: String,
+    glass: GlassSpec,
+    onStep: (() -> Unit)?,
+    lit: MutableInteractionSource,
+) {
     val step by rememberUpdatedState(onStep)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
+            .indication(lit, LocalIndication.current)
+            .focusProperties { canFocus = false }
             .clickable(enabled = onStep != null, role = Role.Button) { step?.invoke() }
             .semantics { contentDescription = description },
     ) {

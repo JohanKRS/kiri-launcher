@@ -189,7 +189,7 @@ private fun TvLookControls(
                 value = look.arrangement,
                 name = { arrangementName(it) },
                 onPick = { change(look.copy(arrangement = it)) },
-                firstButton = first,
+                focus = first,
             )
             Named(
                 label = stringResource(R.string.tv_look_align),
@@ -308,7 +308,7 @@ internal fun <T> Named(
     value: T,
     name: @Composable (T) -> String,
     onPick: (T) -> Unit,
-    firstButton: FocusRequester? = null,
+    focus: FocusRequester? = null,
 ) {
     val at = values.indexOf(value).coerceAtLeast(0)
     StepperCard(
@@ -321,7 +321,7 @@ internal fun <T> Named(
         values = values.map { name(it) },
         named = true,
         modifier = Modifier.fillMaxWidth(),
-        firstButton = firstButton,
+        focus = focus,
     )
 }
 

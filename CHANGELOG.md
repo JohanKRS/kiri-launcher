@@ -59,6 +59,17 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   com as páginas valem para todas; "Tela de bloqueio" Acompanha (recebe a mesma imagem, parada)
   ou Fica como está. O vidro da tela inicial acompanha a imagem da vez (#30).
 
+### Configurações
+- Com o controle remoto ou um teclado, o foco fica na linha inteira de cada seletor, e não mais
+  no botão − / + ou ‹ ›: esquerda e direita mudam o valor (segurando, continua mudando), e cima e
+  baixo vão para o item de cima ou de baixo. O botão daquele lado acende enquanto a tecla anda, e
+  no fim da escala a tecla não leva mais o foco para outro lugar, como o botão de voltar. No toque
+  nada muda. Vale para todas as telas de configurações e para os seletores do menu dos widgets e
+  das pastas (#31).
+- O foco nas configurações agora é só o fundo colorido da linha ou do botão, sem o contorno por
+  dentro: o fundo já mostra onde o foco está (#31).
+- O fundo do foco não some mais da linha do Tema quando o tema é trocado por ela (#31).
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV
