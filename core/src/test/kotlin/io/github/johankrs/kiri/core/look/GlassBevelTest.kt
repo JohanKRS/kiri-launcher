@@ -140,17 +140,16 @@ class GlassBevelTest {
     }
 
     @Test
-    fun aDarkPictureGivesBackLessLightThanALightOne() {
+    fun aDarkGreyPictureGivesBackLessOfTheLightThanALightOne() {
+        // A dark grey, not black: black gives the light back whole (see the test on black icons).
+        // Measured as the share of the way to white the edge goes, so a darker start is fair.
         val shape = IconShape.ROUNDED
-        fun lifted(colour: Int): Int {
-            val plain = IntArray(size * size) { index ->
-                val cover = (shape.depth(index % size + 0.5f, index / size + 0.5f, size.toFloat()) + 0.5f).coerceIn(0f, 1f)
-                ((cover * 255).toInt() shl 24) or (colour and 0xFFFFFF)
-            }
-            val dressed = GlassBevel.dress(plain, size, shape, light, bend = false, under = false)
-            return brightness(at(dressed, 12, 12)) - brightness(colour)
+        fun share(colour: Int): Float {
+            val dressed = GlassBevel.dress(plain(shape, colour), size, shape, light, bend = false, under = false)
+            val before = brightness(colour)
+            return (brightness(at(dressed, 12, 12)) - before).toFloat() / (255 - before)
         }
-        assertTrue(lifted(0xFF101418.toInt()) < lifted(0xFF808080.toInt()))
+        assertTrue(share(0xFF555A5E.toInt()) < share(0xFF808080.toInt()))
     }
 
     @Test
@@ -207,5 +206,46 @@ class GlassBevelTest {
             val plateRebuilt = GlassBevel.dress(source, size, shape, light, bend = false, under = true, into = scratch)
             assertTrue(plateFresh.contentEquals(plateRebuilt), "$shape: plate differed after cache clear")
         }
+    }
+    /** A tile of one [colour] cut to [shape]. */
+    private fun plain(shape: IconShape, colour: Int): IntArray = IntArray(size * size) { index ->
+        val cover = (shape.depth(index % size + 0.5f, index / size + 0.5f, size.toFloat()) + 0.5f).coerceIn(0f, 1f)
+        ((cover * 255).toInt() shl 24) or (colour and 0xFFFFFF)
+    }
+
+    @Test
+    fun theCornerOfABlackIconShinesAsOffGlassNotDimmedWithThePicture() {
+        val shape = IconShape.SQUIRCLE
+        val black = 0xFF000000.toInt()
+        val dressed = GlassBevel.dress(plain(shape, black), size, shape, light, bend = true, under = false)
+        // The upper left corner, on the bevel, catches clearly more than a dimmed picture would.
+        val corner = (8..20).maxOf { brightness(at(dressed, it, it)) }
+        assertTrue(corner > 70, "corner $corner")
+        // The middle stays black.
+        assertEquals(black, at(dressed, 60, 60))
+    }
+
+    @Test
+    fun aColouredIconIsDressedAsBefore() {
+        // Mid tones are neither white nor black: nothing of the stronger corners reaches them.
+        val shape = IconShape.ROUNDED
+        val dressed = GlassBevel.dress(tile(shape), size, shape, light, bend = false, under = false)
+        val top = brightness(at(dressed, 60, 4))
+        assertTrue(top in 129..200, "top $top")
+    }
+
+    @Test
+    fun theCornerOfABlackIconFollowsTheEdgeGlowLikeAnyOther() {
+        val shape = IconShape.SQUIRCLE
+        val black = plain(shape, 0xFF000000.toInt())
+        fun corner(level: GlassLevel): Int {
+            val tile = GlassBevel.Tile.of(IconLook(edgeLight = level))
+            val dressed = GlassBevel.dress(black, size, shape, light, bend = true, under = false, tile = tile)
+            return (8..20).maxOf { brightness(at(dressed, it, it)) }
+        }
+        val off = corner(GlassLevel.OFF)
+        val lighter = corner(GlassLevel.LIGHT)
+        val usual = corner(GlassLevel.MEDIUM)
+        assertTrue(off < lighter && lighter < usual, "off $off, light $lighter, medium $usual")
     }
 }
