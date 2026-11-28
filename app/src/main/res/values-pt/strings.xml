@@ -188,6 +188,9 @@
     <string name="icons_tile">Pastilha de vidro</string>
     <string name="icons_glass_opacity">Opacidade do vidro</string>
     <string name="icons_edge_light">Brilho da borda</string>
+    <string name="icons_dark_glint">Brilho em ícones escuros</string>
+    <string name="icons_dark_glint_off">Desligado</string>
+    <string name="icons_dark_glint_normal">Normal</string>
     <string name="icons_edge_width">Largura da borda</string>
     <string name="icons_shadow">Sombra</string>
     <string name="icons_shadow_off">Nenhuma</string>

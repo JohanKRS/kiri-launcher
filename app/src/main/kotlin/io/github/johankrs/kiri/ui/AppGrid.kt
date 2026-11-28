@@ -74,13 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.GridSpec
-import io.github.johankrs.kiri.core.look.GlassBevel
 import io.github.johankrs.kiri.core.look.GlassShine
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.IconPicture
 import io.github.johankrs.kiri.ui.theme.KiriTheme
-import io.github.johankrs.kiri.ui.theme.LocalGlassTile
 import io.github.johankrs.kiri.ui.theme.backdrop
 import io.github.johankrs.kiri.ui.theme.kiriGlassPlate
 import kotlin.math.roundToInt
@@ -382,7 +380,7 @@ internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier) {
         Box(dressed)
     } else {
         val imageModifier = if (motion != null && picture.shaped) {
-            dressed.glassLight(motion, picture.shine, picture.shape, LocalGlassTile.current ?: GlassBevel.Tile())
+            dressed.glassSheen(motion, picture.shine, picture.shape.outline())
         } else {
             dressed
         }

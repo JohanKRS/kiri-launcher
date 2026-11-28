@@ -90,19 +90,18 @@ enum class IconGround(val key: String) {
 
 /**
  * How much icons answer to being scrolled, as tiles of glass would: they lean a little with the
- * movement and their edge meets the light at another angle. Still, they show none of it.
+ * movement and a band of light crosses them. Still, they show none of it.
  *
- * [tiltDegrees] is how far an icon leans at full speed, and [glow] how bright the light it then
- * catches is at its brightest, from 0 to 1. Even the strongest is discreet.
+ * [tiltDegrees] is how far an icon leans at full speed, and [glow] how bright the band is at
+ * its brightest, from 0 to 1. Even the strongest is discreet.
  */
 enum class GlassShine(val key: String, val tiltDegrees: Float, val glow: Float) {
     OFF("off", 0f, 0f),
-    // The light now comes from the edge of the tile meeting the light at another angle, which
-    // reads fainter than a band over the whole icon: it is brighter, and the lean is smaller.
-    // The glow is how bright the light is at full lean, at the brightest point.
-    LIGHT("light", 3f, 0.38f),
-    MEDIUM("medium", 4.2f, 0.52f),
-    STRONG("strong", 5.5f, 0.66f);
+    // On the picture of a real app a band of light reads fainter than on plain glass, so the
+    // lighter two are a little brighter than they were in the first preview.
+    LIGHT("light", 4.4f, 0.16f),
+    MEDIUM("medium", 5.5f, 0.24f),
+    STRONG("strong", 5.5f, 0.31f);
 
     companion object {
         fun fromKey(key: String?): GlassShine? = entries.firstOrNull { it.key == key }
@@ -148,6 +147,11 @@ data class IconLook(
     val artPercent: Int = DEFAULT_ART_PERCENT,
     /** The light icons catch while they are scrolled. */
     val shine: GlassShine = GlassShine.LIGHT,
+    /**
+     * How much more the corners of icons with a nearly black background shine, where the light
+     * of the glass would hardly show. Off, MEDIUM is the most there is.
+     */
+    val darkGlint: GlassLevel = GlassLevel.MEDIUM,
 ) {
     fun withArt(percent: Int): IconLook = copy(artPercent = percent.coerceIn(ART_PERCENT))
 
@@ -191,6 +195,10 @@ data class IconLook(
         const val KEY_BORDER = "icons.border"
         const val KEY_ART = "icons.art"
         const val KEY_SHINE = "icons.shine"
+        const val KEY_DARK_GLINT = "icons.darkGlint"
+
+        /** The levels [darkGlint] can be set to. */
+        val DARK_GLINT_LEVELS = listOf(GlassLevel.OFF, GlassLevel.LIGHT, GlassLevel.MEDIUM)
         private const val APP_ART_PREFIX = "iconArt."
         private const val APP_GROUND_PREFIX = "iconGround."
 
@@ -212,6 +220,7 @@ data class IconLook(
                 shadow = GlassLevel.fromKey(string(KEY_SHADOW)) ?: default.shadow,
                 artPercent = (int(KEY_ART) ?: DEFAULT_ART_PERCENT).coerceIn(ART_PERCENT),
                 shine = GlassShine.fromKey(string(KEY_SHINE)) ?: default.shine,
+                darkGlint = GlassLevel.fromKey(string(KEY_DARK_GLINT))?.takeIf { it in DARK_GLINT_LEVELS } ?: default.darkGlint,
             )
         }
 

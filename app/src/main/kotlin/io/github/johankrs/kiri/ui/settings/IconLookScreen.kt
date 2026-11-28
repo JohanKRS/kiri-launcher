@@ -180,6 +180,15 @@ private fun IconLookControls(
                 Choice("edgeLight", stringResource(R.string.icons_edge_light), levels, look.edgeLight, levelName) {
                     onChange(look.copy(edgeLight = it))
                 }
+                Choice(
+                    "darkGlint",
+                    stringResource(R.string.icons_dark_glint),
+                    IconLook.DARK_GLINT_LEVELS,
+                    look.darkGlint,
+                    { stringResource(it.darkGlintLabelRes()) },
+                ) {
+                    onChange(look.copy(darkGlint = it))
+                }
                 StepperCard(
                     label = stringResource(R.string.icons_edge_width),
                     valueText = "${look.edgeWidth}",
@@ -229,6 +238,12 @@ private fun GlassLevel.labelRes(): Int = when (this) {
     GlassLevel.LIGHT -> R.string.icons_shine_light
     GlassLevel.MEDIUM -> R.string.icons_shine_medium
     GlassLevel.STRONG -> R.string.icons_shine_strong
+}
+
+private fun GlassLevel.darkGlintLabelRes(): Int = when (this) {
+    GlassLevel.OFF -> R.string.icons_dark_glint_off
+    GlassLevel.LIGHT -> R.string.icons_shine_light
+    GlassLevel.MEDIUM, GlassLevel.STRONG -> R.string.icons_dark_glint_normal
 }
 
 private fun GlassLevel.shadowLabelRes(): Int = when (this) {

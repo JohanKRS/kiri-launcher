@@ -226,20 +226,6 @@ class GlassBevelTest {
     }
 
     @Test
-    fun aWhiteIconShowsItsCornerOverASoftBandAlongTheEdge() {
-        val shape = IconShape.SQUIRCLE
-        val white = 0xFFFFFFFF.toInt()
-        val dressed = GlassBevel.dress(plain(shape, white), size, shape, light, bend = true, under = false)
-        // Along the right side, away from the light, the band shows.
-        val side = brightness(at(dressed, size - 4, 60))
-        assertTrue(side < 245, "right side $side")
-        // At the upper left corner the light is brighter than the band around it.
-        val corner = (8..20).maxOf { brightness(at(dressed, it, it)) }
-        assertTrue(corner > side + 4, "corner $corner, side $side")
-        assertEquals(white, at(dressed, 60, 60))
-    }
-
-    @Test
     fun aColouredIconIsDressedAsBefore() {
         // Mid tones are neither white nor black: nothing of the stronger corners reaches them.
         val shape = IconShape.ROUNDED
@@ -249,30 +235,37 @@ class GlassBevelTest {
     }
 
     @Test
-    fun aLeaningTileCatchesLightOnTheEdgeThatTurnsToIt() {
+    fun theBrighterCornerOfBlackIconsCanBeMadeLighterOrTurnedOff() {
         val shape = IconShape.SQUIRCLE
-        val tilt = GlassBevel.tiltLight(size, shape, GlassBevel.Tile(), horizontal = false, degrees = 3f, glow = 0.24f)
-        fun lit(pixels: IntArray, x: Int, y: Int): Float {
-            val p = pixels[y * size + x]
-            val a = (p ushr 24) / 255f
-            return if (p and 0xFFFFFF == 0xFFFFFF) a else -a
+        val black = plain(shape, 0xFF000000.toInt())
+        fun corner(level: GlassLevel): Int {
+            val tile = GlassBevel.Tile.of(IconLook(darkGlint = level))
+            val dressed = GlassBevel.dress(black, size, shape, light, bend = true, under = false, tile = tile)
+            return (8..20).maxOf { brightness(at(dressed, it, it)) }
         }
-        // Turned up, toward the light from above, the top edge gains light.
-        val topForward = (2..12).maxOf { lit(tilt.forward, 60, it) }
-        assertTrue(topForward > 0.05f, "top, turned up: $topForward")
-        // Turned down it loses some there instead.
-        val topBackward = (2..12).minOf { lit(tilt.backward, 60, it) }
-        assertTrue(topBackward < 0f, "top, turned down: $topBackward")
-        // Never brighter than asked, and nothing outside the tile.
-        assertTrue(tilt.forward.all { (it ushr 24) <= (0.24f * 255).toInt() + 1 || it and 0xFFFFFF == 0 })
-        assertEquals(0, tilt.forward[0])
-        val pages = GlassBevel.tiltLight(size, shape, GlassBevel.Tile(), horizontal = true, degrees = 3f, glow = 0.24f)
-        // Pages lean sideways: turned left, the upper right corner comes round to the light from
-        // above, and turned right the upper left one does.
-        fun best(pixels: IntArray, xs: IntRange, ys: IntRange) = xs.maxOf { x -> ys.maxOf { y -> lit(pixels, x, y) } }
-        assertTrue(best(pages.forward, 80..118, 2..40) > 0.05f, "upper right, turned left")
-        assertTrue(best(pages.backward, 80..118, 2..40) < 0.01f, "upper right, turned right")
-        assertTrue(best(pages.backward, 2..40, 2..40) > 0.05f, "upper left, turned right")
-        assertTrue(GlassBevel.tiltLight(size, shape, GlassBevel.Tile(), false, 3f, 0f).forward.all { it == 0 })
+        val off = corner(GlassLevel.OFF)
+        val lighter = corner(GlassLevel.LIGHT)
+        val normal = corner(GlassLevel.MEDIUM)
+        assertTrue(off < lighter && lighter < normal, "off $off, light $lighter, normal $normal")
+        // Off, a black icon is dressed as it was before the brighter corners.
+        assertTrue(off < 70, "off $off")
+        // Coloured icons are the same at every level.
+        val coloured = tile(shape)
+        val atOff = GlassBevel.dress(coloured, size, shape, light, bend = true, under = false, tile = GlassBevel.Tile.of(IconLook(darkGlint = GlassLevel.OFF)))
+        val atNormal = GlassBevel.dress(coloured, size, shape, light, bend = true, under = false, tile = GlassBevel.Tile.of(IconLook()))
+        assertTrue(atOff.contentEquals(atNormal))
+    }
+
+    @Test
+    fun theGlowOnDarkIconsIsStoredAndOnlyItsLevelsAreTaken() {
+        fun stored(value: String?) = IconLook.fromStored(
+            string = { if (it == IconLook.KEY_DARK_GLINT) value else null },
+            int = { null },
+            boolean = { null },
+        ).darkGlint
+        assertEquals(GlassLevel.MEDIUM, stored(null))
+        assertEquals(GlassLevel.OFF, stored("off"))
+        assertEquals(GlassLevel.LIGHT, stored("light"))
+        assertEquals(GlassLevel.MEDIUM, stored("strong"))
     }
 }

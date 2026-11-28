@@ -90,6 +90,8 @@ object GlassBevel {
         val light: Float = 1f,
         val width: Float = BEVEL_SHARE,
         val shadow: Float = 1f,
+        /** How much more the corners of a nearly black picture shine, 0 for no more than on any other. */
+        val dark: Float = 1f,
     ) {
         companion object {
             /** The tile [look] asks for. */
@@ -114,6 +116,11 @@ object GlassBevel {
                     GlassLevel.MEDIUM -> 0.67f
                     GlassLevel.STRONG -> 1f
                 },
+                dark = when (look.darkGlint) {
+                    GlassLevel.OFF -> 0f
+                    GlassLevel.LIGHT -> 0.5f
+                    GlassLevel.MEDIUM, GlassLevel.STRONG -> 1f
+                },
             )
         }
     }
@@ -132,12 +139,8 @@ object GlassBevel {
         val shaded: FloatArray,
         val rimScale: FloatArray,
         val topFactor: FloatArray,
-        /** The light the corners catch, already in [shine]: the part made brighter on white and black pictures. */
+        /** The light the corners catch, already in [shine]: the part made brighter on nearly black pictures. */
         val glint: FloatArray,
-        /** How much of the soft band along the bevel a white picture gets, so the light on it shows. */
-        val band: FloatArray,
-        /** How much of the thin darker line at the very edge a white picture gets: the glass seen edge on. */
-        val edge: FloatArray,
     )
 
     /** Precomputed glass pixels for `under == true` (icons sitting on a glass plate). */
@@ -227,9 +230,6 @@ object GlassBevel {
         var rimScaleArr = FloatArray(cap)
         var topFactorArr = FloatArray(cap)
         var glintArr = FloatArray(cap)
-        var bandArr = FloatArray(cap)
-        var edgeArr = FloatArray(cap)
-        val edgeWidth = max(EDGE_MIN_WIDTH, side * EDGE_WIDTH)
         var count = 0
 
         for (y in 0 until size) {
@@ -275,8 +275,6 @@ object GlassBevel {
                     rimScaleArr = rimScaleArr.copyOf(cap)
                     topFactorArr = topFactorArr.copyOf(cap)
                     glintArr = glintArr.copyOf(cap)
-                    bandArr = bandArr.copyOf(cap)
-                    edgeArr = edgeArr.copyOf(cap)
                 }
 
                 val pull = pullScale * rounded
@@ -289,9 +287,6 @@ object GlassBevel {
                 rimScaleArr[count] = if (inside < RIM_WIDTH) (RIM_WIDTH - inside).coerceIn(0f, 1f) * depthCap else 0f
                 topFactorArr[count] = (1f - ny) * 0.5f
                 glintArr[count] = glint * tile.light
-                bandArr[count] = rounded * (BAND_FLOOR + (1f - BAND_FLOOR) * (1f - toward)) * depthCap
-                val atEdge = (1f - max(0f, inside) / edgeWidth).coerceIn(0f, 1f)
-                edgeArr[count] = atEdge * atEdge * (EDGE_FLOOR + (1f - EDGE_FLOOR) * away) * depthCap
                 count++
             }
         }
@@ -306,8 +301,6 @@ object GlassBevel {
             rimScale = rimScaleArr.copyOf(count),
             topFactor = topFactorArr.copyOf(count),
             glint = glintArr.copyOf(count),
-            band = bandArr.copyOf(count),
-            edge = edgeArr.copyOf(count),
         )
     }
 
@@ -363,8 +356,7 @@ object GlassBevel {
         val rimScale = field.rimScale
         val topFactor = field.topFactor
         val glint = field.glint
-        val band = field.band
-        val edge = field.edge
+        val darkGlint = tile.dark
         val rimBottom = light.rimBottom
         val rimDiff = light.rimTop - rimBottom
         val rimColor = light.rimColor
@@ -380,28 +372,18 @@ object GlassBevel {
             } else {
                 pixel
             }
-            // Nearly white and nearly black pictures hide the light of the glass: on white a
-            // bright light is lost, and on black it was dimmed with the picture. There the
-            // corners shine more, on white over a soft band along the edge that lets them show,
-            // and a thin darker line at the very edge, as thick glass looks seen edge on.
-            val before = lightness(colour)
-            val dark = smooth(DARK_FROM, DARK_TO, before)
-            val white = smooth(LIGHT_FROM, LIGHT_TO, before)
-            if (white > 0f) {
-                colour = tint(colour, BAND_COLOR, white * BAND * band[k])
-                val e = edge[k]
-                if (e > 0f) colour = tint(colour, EDGE_COLOR, white * EDGE_LINE * e)
-            }
+            // A nearly black picture hid the light of the glass: it was dimmed with the picture.
+            // There the light comes back nearly whole and white, as off any glass, and the
+            // corners shine more, as much as [Tile.dark] says.
+            val dark = if (darkGlint > 0f) smooth(DARK_FROM, DARK_TO, lightness(colour)) * darkGlint else 0f
             val sh = shaded[k]
             if (sh > 0f) colour = tint(colour, SHADE_COLOR, sh)
             // Light on glass takes the colour of what is under it, and a dark picture
             // gives back less of it: the light is a paler shade of the picture, and
-            // weaker the darker the picture is. Off black it is still nearly whole and white,
-            // as off any glass.
+            // weaker the darker the picture is (but for nearly black, above).
             val plain = DARK_LIFT + (1f - DARK_LIFT) * lightness(colour)
             val lift = plain + dark * (DARK_GLINT_LIFT - plain)
-            val glow = shine[k] + glint[k] * (dark * DARK_GLINT + white * LIGHT_GLINT)
-            val shineAmount = (glow * lift).coerceIn(0f, MOST)
+            val shineAmount = ((shine[k] + glint[k] * dark * DARK_GLINT) * lift).coerceIn(0f, MOST)
             if (shineAmount > 0f) colour = tint(colour, lightOff(colour, dark), shineAmount)
             val rs = rimScale[k]
             if (rs > 0f) {
@@ -419,160 +401,6 @@ object GlassBevel {
     private fun lightOff(colour: Int, dark: Float): Int {
         val pale = paler(colour)
         return if (dark > 0f) tint(pale, WHITE, dark * DARK_WHITER) else pale
-    }
-
-    /**
-     * The light a tile of [shape], [size] pixels square, catches while it leans as it is
-     * scrolled: turned by [degrees] around the line across the way it moves ([horizontal] for
-     * pages, which move sideways), its rounded edge and its face meet the light at other angles.
-     * Where they catch more of it the picture is light, where less it is shade, as bright at
-     * most as [glow]. [TiltLight.forward] is for a tile whose face turns the way it moves (up
-     * for a list moving up, left for pages moving left), [TiltLight.backward] for the other way;
-     * either is drawn over the icon, more of it the further the icon leans.
-     *
-     * It does not depend on the picture, only on the shape and the tile: one is made for every
-     * icon of a size. Pictures are one ARGB number per pixel, as in [dress].
-     */
-    fun tiltLight(size: Int, shape: IconShape, tile: Tile, horizontal: Boolean, degrees: Float, glow: Float): TiltLight {
-        val total = size * size
-        val forward = IntArray(total)
-        val backward = IntArray(total)
-        if (size < MIN_SIZE || glow <= 0f || degrees <= 0f) return TiltLight(size, forward, backward)
-        val side = size.toFloat()
-        val half = side * 0.5f
-        val bevel = max(MIN_BEVEL, side * tile.width)
-        val steep = if (tile.depth > 0f) TILT_STEEP else 0f
-        val eye = side * TILT_EYE
-        val turn = Math.toRadians(degrees.toDouble())
-        val angles = doubleArrayOf(turn, -turn)
-        val cosines = FloatArray(2) { kotlin.math.cos(angles[it]).toFloat() }
-        val sines = FloatArray(2) { kotlin.math.sin(angles[it]).toFloat() }
-
-        val cover = FloatArray(total)
-        val specForward = FloatArray(total)
-        val specBackward = FloatArray(total)
-        val broadForward = FloatArray(total)
-        val broadBackward = FloatArray(total)
-        var unitSpec = 1e-6f
-        var unitBroad = 1e-6f
-        val turned = FloatArray(3)
-        for (y in 0 until size) {
-            val py = y + 0.5f
-            for (x in 0 until size) {
-                val px = x + 0.5f
-                val inside = shape.depth(px, py, side)
-                if (inside <= -0.5f) continue
-                val index = y * size + x
-                cover[index] = (inside + 0.5f).coerceIn(0f, 1f)
-                var nx = 0f
-                var ny = 0f
-                var nz = 1f
-                if (steep > 0f && inside < bevel + 1f) {
-                    var ox = shape.depth(px - STEP, py, side) - shape.depth(px + STEP, py, side)
-                    var oy = shape.depth(px, py - STEP, side) - shape.depth(px, py + STEP, side)
-                    val length = sqrt(ox * ox + oy * oy)
-                    if (length > 1e-6f) {
-                        ox /= length
-                        oy /= length
-                        val slope = 1f - (inside / bevel).coerceIn(0f, 1f)
-                        val g = steep * slope * sqrt(slope)
-                        val inv = 1f / sqrt(1f + g * g)
-                        nx = ox * g * inv
-                        ny = oy * g * inv
-                        nz = inv
-                    }
-                }
-                // Seen from close, every point of the face sees the window at its own angle.
-                var vx = (half - px) / eye
-                var vy = (half - py) / eye
-                var vz = 1f
-                val vl = 1f / sqrt(vx * vx + vy * vy + vz * vz)
-                vx *= vl; vy *= vl; vz *= vl
-                var hx = WINDOW_X + vx
-                var hy = WINDOW_Y + vy
-                var hz = WINDOW_Z + vz
-                val hl = 1f / sqrt(hx * hx + hy * hy + hz * hz)
-                hx *= hl; hy *= hl; hz *= hl
-
-                val spec0 = tiltSpec(nx, ny, nz)
-                val broad0 = tiltBroad(nx * hx + ny * hy + nz * hz)
-                val flatSpec0 = tiltSpec(0f, 0f, 1f)
-                val flatBroad0 = tiltBroad(hz)
-                for (a in 0 until 2) {
-                    val c = cosines[a]
-                    val s = sines[a]
-                    if (horizontal) {
-                        turned[0] = nx * c - nz * s; turned[1] = ny; turned[2] = nx * s + nz * c
-                    } else {
-                        turned[0] = nx; turned[1] = ny * c - nz * s; turned[2] = ny * s + nz * c
-                    }
-                    // What a flat face would gain here reads as the whole icon flashing, not as
-                    // glass catching the light: only a little of it is kept, the edge has the rest.
-                    val flatX = if (horizontal) -s else 0f
-                    val flatY = if (horizontal) 0f else -s
-                    val flatSpec = tiltSpec(flatX, flatY, c) - flatSpec0
-                    val flatBroad = tiltBroad(flatX * hx + flatY * hy + c * hz) - flatBroad0
-                    val spec = tiltSpec(turned[0], turned[1], turned[2]) - spec0 - (1f - TILT_FACE) * flatSpec
-                    val broad = tiltBroad(turned[0] * hx + turned[1] * hy + turned[2] * hz) - broad0 - (1f - TILT_FACE) * flatBroad
-                    if (a == 0) {
-                        specForward[index] = spec
-                        broadForward[index] = broad
-                    } else {
-                        specBackward[index] = spec
-                        broadBackward[index] = broad
-                    }
-                    unitSpec = max(unitSpec, spec)
-                    unitBroad = max(unitBroad, broad)
-                }
-            }
-        }
-        // At full lean exactly as bright as asked, whatever the shape and the angle: the edge
-        // and the window each as much as the other at their brightest, then both together
-        // brought to [glow].
-        val specScale = 1f / unitSpec
-        val broadScale = TILT_BROAD / unitBroad
-        var brightest = 1e-6f
-        for (index in 0 until total) {
-            if (cover[index] <= 0f) continue
-            val f = specScale * specForward[index] + broadScale * broadForward[index]
-            val b = specScale * specBackward[index] + broadScale * broadBackward[index]
-            specForward[index] = f
-            specBackward[index] = b
-            brightest = max(brightest, max(f, b))
-        }
-        val gain = glow / brightest
-        for (index in 0 until total) {
-            val c = cover[index]
-            if (c <= 0f) continue
-            forward[index] = tiltPixel(gain * specForward[index] * c)
-            backward[index] = tiltPixel(gain * specBackward[index] * c)
-        }
-        return TiltLight(size, forward, backward)
-    }
-
-    /** See [tiltLight]. */
-    class TiltLight(val size: Int, val forward: IntArray, val backward: IntArray)
-
-    /** The light glancing off a point of glass facing ([nx], [ny], [nz]): the main light and, weaker, the one behind. */
-    private fun tiltSpec(nx: Float, ny: Float, nz: Float): Float =
-        lobe(nx * HALF_X + ny * HALF_Y + nz * HALF_Z, HALF_BASE) +
-            BACK_SHARE * lobe(nx * BACK_HALF_X + ny * BACK_HALF_Y + nz * BACK_HALF_Z, BACK_HALF_BASE)
-
-    /** How much of a light a point catches when it faces it by [facing], above what a flat face catches ([base]). */
-    private fun lobe(facing: Float, base: Float): Float {
-        if (facing <= 0f) return 0f
-        val p = facing.toDouble().pow(TILT_SHININESS.toDouble()).toFloat()
-        return max(0f, (p - base) / (1f - base))
-    }
-
-    /** The soft reflection of a window on the face. */
-    private fun tiltBroad(facing: Float): Float = if (facing <= 0f) 0f else facing.toDouble().pow(WINDOW_SHININESS.toDouble()).toFloat()
-
-    /** Light where it is more, shade where it is less. */
-    private fun tiltPixel(amount: Float): Int = if (amount >= 0f) {
-        withAlpha(WHITE, amount.coerceAtMost(1f))
-    } else {
-        withAlpha(TILT_SHADE, (-amount * TILT_SHADE_SHARE).coerceAtMost(1f))
     }
 
     /**
@@ -916,33 +744,10 @@ object GlassBevel {
     private const val DARK_FROM = 0.3f
     private const val DARK_TO = 0.06f
 
-    /** Above these it counts as white. */
-    private const val LIGHT_FROM = 0.8f
-    private const val LIGHT_TO = 0.95f
-
     /** On black: how much of the light comes back, how much more the corners shine, and how much whiter. */
     private const val DARK_GLINT_LIFT = 0.85f
     private const val DARK_GLINT = 1.4f
     private const val DARK_WHITER = 0.5f
-
-    /** On white: how much more the corners shine, over a band this dark in this colour. */
-    private const val LIGHT_GLINT = 2.2f
-    private const val BAND = 0.3f
-    private const val BAND_COLOR = 0xFF6F8F95.toInt()
-
-    /** The band is lighter where the edge faces the light, down to this share of it. */
-    private const val BAND_FLOOR = 0.75f
-
-    /**
-     * On white, the thin darker line at the very edge: how dark, in what colour, how wide (a
-     * share of the tile, at least so many pixels), and how much of it is left where the edge
-     * faces the light.
-     */
-    private const val EDGE_LINE = 0.6f
-    private const val EDGE_COLOR = 0xFF3F555B.toInt()
-    private const val EDGE_WIDTH = 0.018f
-    private const val EDGE_MIN_WIDTH = 1.6f
-    private const val EDGE_FLOOR = 0.3f
 
     /** How close to white the light is that comes off a black picture, and off a white one. */
     private const val PALER_DARK = 0.4f
@@ -956,51 +761,6 @@ object GlassBevel {
 
     /** How far the picture under the bevel is pulled in at the very edge, as a share of the bevel. */
     private const val BEND = 0.55f
-
-    /** How steep the rounded edge is at its very rim, for the light it catches as it leans. */
-    private const val TILT_STEEP = 1.6f
-
-    /** How far the eye is from an icon, in icons, for the window it sees on the face. */
-    private const val TILT_EYE = 2.4f
-
-    /** How bright the window on the face is, against the light on the edge, and how soft. */
-    private const val TILT_BROAD = 0.5f
-
-    /** How much of what the flat face gains as it leans is kept. */
-    private const val TILT_FACE = 0.3f
-    private const val WINDOW_SHININESS = 10f
-
-    /** How sharp the light on the edge is, and how much of it comes from behind. */
-    private const val TILT_SHININESS = 34f
-    private const val BACK_SHARE = 0.6f
-
-    /** Shade is lighter than light. */
-    private const val TILT_SHADE_SHARE = 0.55f
-    private const val TILT_SHADE = 0xFF000000.toInt()
-
-    // The lights, as halfway between where they come from and the eye: from above a little to
-    // the left, behind from below to the right, and a window high above.
-    private val MAIN = unit(-0.35f, -0.75f, 0.9f)
-    private val MAIN_HALF = unit(MAIN[0], MAIN[1], MAIN[2] + 1f)
-    private val HALF_X = MAIN_HALF[0]
-    private val HALF_Y = MAIN_HALF[1]
-    private val HALF_Z = MAIN_HALF[2]
-    private val HALF_BASE = HALF_Z.toDouble().pow(TILT_SHININESS.toDouble()).toFloat()
-    private val BACK = unit(0.45f, 0.8f, 0.9f)
-    private val BACK_HALF = unit(BACK[0], BACK[1], BACK[2] + 1f)
-    private val BACK_HALF_X = BACK_HALF[0]
-    private val BACK_HALF_Y = BACK_HALF[1]
-    private val BACK_HALF_Z = BACK_HALF[2]
-    private val BACK_HALF_BASE = BACK_HALF_Z.toDouble().pow(TILT_SHININESS.toDouble()).toFloat()
-    private val WINDOW = unit(-0.25f, -0.9f, 0.45f)
-    private val WINDOW_X = WINDOW[0]
-    private val WINDOW_Y = WINDOW[1]
-    private val WINDOW_Z = WINDOW[2]
-
-    private fun unit(x: Float, y: Float, z: Float): FloatArray {
-        val l = sqrt(x * x + y * y + z * z)
-        return floatArrayOf(x / l, y / l, z / l)
-    }
 
     /** The shadow: how far below the tile, how soft, and how dark at most, as shares of the tile. */
     private const val SHADOW_DROP = 0.045f
