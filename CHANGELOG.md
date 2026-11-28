@@ -13,10 +13,10 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 - Ícones de fundo todo branco ou todo preto agora mostram o brilho dos cantos do vidro. No preto a
   luz da borda volta inteira e branca, em vez de escurecer junto com a cor; no branco uma faixa
   leve, num tom de vidro grosso, corre pela borda para o canto aceso aparecer. Os ícones
-  coloridos ficam como estavam.
+  coloridos ficam como estavam (#33).
 - Luz ao rolar: no lugar da faixa de brilho que passava pelo ícone, o ícone inclina um pouco para
   o lado do movimento, conforme a velocidade, e a luz da borda e do vidro muda com a inclinação,
-  como numa pastilha de verdade. A inclinação ficou menor: Leve 3°, Médio 4,2°, Forte 5,5°.
+  como numa pastilha de verdade. A inclinação ficou menor: Leve 3°, Médio 4,2°, Forte 5,5° (#33).
 
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
