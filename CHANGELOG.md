@@ -9,6 +9,20 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Aparência
+- Cor do vidro: todo vidro do Kiri (widgets, ícones sobre vidro, menus, pastas, a gaveta e os
+  widgets da TV) pode ganhar uma cor, escolhida numa roda de cores livre: em volta muda a cor,
+  para fora do meio ela fica mais forte. A cor também pode vir do papel de parede, a que mais
+  aparece nele. Em Configurações › Aparência › Cor do vidro (#32).
+- Junto da cor, Luz deixa o vidro mais claro ou mais escuro, sem passar do ponto em que o texto
+  sobre ele deixa de ser lido, e Transparência deixa o vidro mais limpo ou mais sólido. O
+  desfoque continua um só para todo o vidro (#32).
+- Cada ícone (em Editar ícone e nome) e cada widget de outro app vestido de vidro (no menu
+  Aparência dele) podem ter a própria cor ou seguir a de todo o vidro. O widget Mercado tem a cor
+  nos próprios ajustes (#32).
+- Na TV a roda anda com o controle: esquerda e direita giram a cor, e OK pega o ponto para mexer
+  com as quatro setas (#32).
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV
