@@ -367,6 +367,7 @@ class SettingsStore private constructor(context: Context) {
         store.edit { preferences ->
             preferences[KEY_LABEL_SIZE] = look.sizeSp
             preferences[KEY_LABEL_WEIGHT] = look.weight.key
+            preferences[KEY_LABEL_FONT] = look.font.key
         }
     }
 
@@ -759,6 +760,7 @@ class SettingsStore private constructor(context: Context) {
 
         private val KEY_LABEL_SIZE = intPreferencesKey(LabelLook.KEY_SIZE)
         private val KEY_LABEL_WEIGHT = stringPreferencesKey(LabelLook.KEY_WEIGHT)
+        private val KEY_LABEL_FONT = stringPreferencesKey(LabelLook.KEY_FONT)
 
         private val KEY_WALLPAPER_SETUP = stringPreferencesKey(WallpaperSetup.KEY)
         private val KEY_LIVE_LOOK = stringPreferencesKey(LiveLook.KEY)

@@ -173,7 +173,8 @@
     <string name="wallpaper_note">Arraste uma prévia para mover a imagem. Nada muda no aparelho antes de aplicar.</string>
 
     <string name="settings_typography">Tipografia</string>
-    <string name="settings_typography_summary">Tamanho e peso dos nomes dos apps</string>
+    <string name="settings_typography_summary">Fonte, tamanho e peso dos nomes dos apps</string>
+    <string name="typography_label_font">Fonte dos nomes</string>
     <string name="typography_label_size">Tamanho dos nomes</string>
     <string name="typography_label_weight">Peso dos nomes</string>
     <string name="typography_weight_light">Leve</string>

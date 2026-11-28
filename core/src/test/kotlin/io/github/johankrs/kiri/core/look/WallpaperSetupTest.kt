@@ -93,9 +93,15 @@ class WallpaperSetupTest {
 class LabelLookTest {
     @Test
     fun whatWasSavedIsReadBackAndKeptInRange() {
-        val strings = mapOf(LabelLook.KEY_WEIGHT to "light")
+        val strings = mapOf(LabelLook.KEY_WEIGHT to "light", LabelLook.KEY_FONT to "condensed")
         val look = LabelLook.fromStored(strings::get) { key -> if (key == LabelLook.KEY_SIZE) 40 else null }
-        assertEquals(LabelLook(LabelLook.SIZE_SP.last, LabelWeight.LIGHT), look)
+        assertEquals(LabelLook(LabelLook.SIZE_SP.last, LabelWeight.LIGHT, LabelFont.CONDENSED), look)
+    }
+
+    @Test
+    fun anUnknownFontIsFigtree() {
+        val strings = mapOf(LabelLook.KEY_FONT to "comic")
+        assertEquals(LabelFont.FIGTREE, LabelLook.fromStored(strings::get) { null }.font)
     }
 
     @Test

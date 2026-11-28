@@ -158,5 +158,7 @@ O Kiri não coleta nada e não tem conta, anúncio nem análise de uso. Ver
 
 ## Licença
 
-O Kiri é software livre, sob a [GNU General Public License v3.0](LICENSE). A fonte Figtree vem com
-a sua própria licença, a SIL Open Font License, em [licenses/Figtree-OFL.txt](licenses/Figtree-OFL.txt).
+O Kiri é software livre, sob a [GNU General Public License v3.0](LICENSE). As fontes Figtree e
+Sofia Sans Condensed vêm com a sua própria licença, a SIL Open Font License, em
+[licenses/Figtree-OFL.txt](licenses/Figtree-OFL.txt) e
+[licenses/SofiaSansCondensed-OFL.txt](licenses/SofiaSansCondensed-OFL.txt).
