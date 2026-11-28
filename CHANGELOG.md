@@ -9,6 +9,11 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Widgets
+- A barrinha de rolagem do Mercado só aparece enquanto a lista se move: surge suave quando o
+  dedo começa a rolar, fica até a lista assentar num item inteiro e some suave um instante depois.
+  Antes ela ficava sempre visível, um pouco apagada, quando havia mais itens do que cabiam (#29).
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV
