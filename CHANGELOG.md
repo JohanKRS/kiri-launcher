@@ -9,12 +9,14 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-11-28
+
 ### Nomes dos apps
 - Os nomes debaixo dos ícones podem ser escritos numa fonte condensada, a Sofia Sans Condensed,
   em Configurações > Tipografia > Fonte dos nomes (Figtree ou Sofia). A Figtree continua como padrão e em todo o
   resto do Kiri. Com letras mais estreitas, um nome longo cabe melhor nas duas linhas e quase
   nunca precisa diminuir. A fonte foi cortada para as letras e os pesos que o Kiri usa e
-  acrescenta cerca de 110 KB ao app.
+  acrescenta cerca de 110 KB ao app (#26).
 
 ### Tela inicial
 - Soltar um app trazido da gaveta ou de uma pasta ficou suave: o ícone desliza até a célula e só
@@ -109,6 +111,10 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 - Cantos dos banners em Configurações › Tela da TV: Arredondados (como sempre foi), Pouco
   arredondados ou Retos. O contorno do foco, a sombra, o banner do menu e os de "Todos os apps"
   seguem o formato escolhido. Vai no backup com o resto da tela da TV (#28).
+
+### Google Play
+- As notas desta versão para a Play ficam em `fastlane/metadata/android/*/changelogs/500.txt`.
+  A 0.4.0 e a 0.4.1 não chegaram à Play, então elas contam o que mudou desde a 0.3.0 (#34).
 
 ## [0.4.1] - 2026-11-27
 
