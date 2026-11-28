@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.market.MarketSettings
 import io.github.johankrs.kiri.ui.settings.Glyph
@@ -100,7 +101,7 @@ internal fun PaneFrame(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .kiriGlass(settings.glass, PaneShape, opacity),
+            .kiriGlass(settings.glass, PaneShape, opacity, finish = LocalGlassColors.current.finishOf(settings.color)),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

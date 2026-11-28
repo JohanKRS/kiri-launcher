@@ -66,6 +66,7 @@ import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.AppNames
 import io.github.johankrs.kiri.core.GridSpec
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconGround
 import io.github.johankrs.kiri.core.look.IconLook
@@ -121,6 +122,9 @@ fun IconPickerScreen(
     onGroundChange: (IconGround?) -> Unit,
     onRename: (String?) -> Unit,
     onBack: () -> Unit,
+    /** The colour of the glass under this icon, and the way to the screen that chooses it. */
+    glassColor: GlassColor = GlassColor.AsAll,
+    onOpenGlassColor: (() -> Unit)? = null,
 ) {
     val colors = KiriTheme.colors
     val muted = KiriType.caption.copy(color = colors.onSurfaceMuted)
@@ -179,6 +183,8 @@ fun IconPickerScreen(
                     onArtChange = onArtChange,
                     onGroundChange = onGroundChange,
                     onRename = onRename,
+                    glassColor = glassColor,
+                    onOpenGlassColor = onOpenGlassColor,
                 )
             }
             wide("original") {
@@ -282,6 +288,8 @@ private fun IconAdjustments(
     onArtChange: (Int?) -> Unit,
     onGroundChange: (IconGround?) -> Unit,
     onRename: (String?) -> Unit,
+    glassColor: GlassColor,
+    onOpenGlassColor: (() -> Unit)?,
 ) {
     val colors = KiriTheme.colors
     // What is in the field: the name the person gave the app, or nothing while it has its own.
@@ -354,6 +362,18 @@ private fun IconAdjustments(
                     groundOpen = false
                 },
             )
+            // The colour of the glass under it, which only shows while it is on glass.
+            if (onOpenGlassColor != null) {
+                SettingsLinkRow(
+                    title = stringResource(R.string.glass_color),
+                    summary = if (shown?.plate == false) {
+                        stringResource(R.string.glass_color_summary_off_glass)
+                    } else {
+                        glassColorSummary(glassColor)
+                    },
+                    onClick = onOpenGlassColor,
+                )
+            }
         }
     }
 }

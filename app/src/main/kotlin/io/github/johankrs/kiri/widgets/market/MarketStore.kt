@@ -16,6 +16,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.johankrs.kiri.core.GlassStyle
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.backup.BackupPlan
 import io.github.johankrs.kiri.core.backup.StoredValue
@@ -59,6 +60,7 @@ class MarketStore(context: Context) {
                     refreshMinutes = saved[REFRESH] ?: defaults.refreshMinutes,
                     showChart = saved[CHART] ?: defaults.showChart,
                     source = MarketSource.fromKey(saved[SOURCE]),
+                    color = GlassColor.decode(saved[COLOR], defaults.color),
                 ).coerced(),
                 watchlist = Watchlist.decode(saved[WATCHLIST]),
                 keys = ApiKeys(
@@ -80,6 +82,7 @@ class MarketStore(context: Context) {
             saved[CORNER] = settings.cornerDp
             saved[REFRESH] = settings.refreshMinutes
             saved[CHART] = settings.showChart
+            saved[COLOR] = settings.color.encode()
             // No choice yet stays no choice, so it keeps following what the build offers first.
             val source = settings.source.key
             if (source == null) saved.remove(SOURCE) else saved[SOURCE] = source
@@ -153,5 +156,6 @@ class MarketStore(context: Context) {
         val KEY_ALPACA_ID = stringPreferencesKey("key.alpaca.id")
         val KEY_ALPACA_SECRET = stringPreferencesKey("key.alpaca.secret")
         val SOURCE = stringPreferencesKey("source")
+        val COLOR = stringPreferencesKey("glass.color")
     }
 }

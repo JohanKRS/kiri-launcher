@@ -18,12 +18,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.R
+import io.github.johankrs.kiri.core.look.LabelFont
 import io.github.johankrs.kiri.core.look.LabelLook
 import io.github.johankrs.kiri.core.look.LabelWeight
 
 /**
- * How the names of apps are written: the size and the weight of their letters. [preview] shows
- * real apps with their names, which follow every change as soon as it is saved.
+ * How the names of apps are written: their typeface, and the size and the weight of their
+ * letters. [preview] shows real apps with their names, which follow every change as soon as it
+ * is saved.
  */
 @Composable
 fun TypographyScreen(
@@ -57,6 +59,19 @@ fun TypographyScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             SettingsGroup {
+            val fonts = LabelFont.entries
+            val font = fonts.indexOf(draft.font)
+            StepperCard(
+                label = stringResource(R.string.typography_label_font),
+                valueText = stringResource(draft.font.labelRes()),
+                canDecrease = font > 0,
+                canIncrease = font < fonts.lastIndex,
+                onDecrease = { change(draft.copy(font = fonts[font - 1])) },
+                onIncrease = { change(draft.copy(font = fonts[font + 1])) },
+                values = fonts.map { stringResource(it.labelRes()) },
+                named = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             StepperCard(
                 label = stringResource(R.string.typography_label_size),
                 valueText = levelText(draft.sizeSp, LabelLook.SIZE_SP, fromOne = true),
@@ -84,6 +99,11 @@ fun TypographyScreen(
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+private fun LabelFont.labelRes(): Int = when (this) {
+    LabelFont.FIGTREE -> R.string.typography_font_figtree
+    LabelFont.CONDENSED -> R.string.typography_font_sofia
 }
 
 private fun LabelWeight.labelRes(): Int = when (this) {

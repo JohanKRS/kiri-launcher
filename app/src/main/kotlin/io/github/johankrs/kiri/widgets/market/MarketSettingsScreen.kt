@@ -2,12 +2,12 @@ package io.github.johankrs.kiri.widgets.market
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,16 +36,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -63,10 +65,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.R
-import io.github.johankrs.kiri.isTelevision
-import io.github.johankrs.kiri.ui.tv.TvMarketPreview
 import io.github.johankrs.kiri.core.GlassStyle
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.layout.CellSpan
+import io.github.johankrs.kiri.isTelevision
 import io.github.johankrs.kiri.market.Instrument
 import io.github.johankrs.kiri.market.KeyService
 import io.github.johankrs.kiri.market.Market
@@ -74,13 +76,17 @@ import io.github.johankrs.kiri.market.MarketRepository
 import io.github.johankrs.kiri.market.MarketSettings
 import io.github.johankrs.kiri.market.MarketWidgetSpec
 import io.github.johankrs.kiri.market.WatchEntry
+import io.github.johankrs.kiri.ui.settings.GlassColorControls
 import io.github.johankrs.kiri.ui.settings.SectionTitle
 import io.github.johankrs.kiri.ui.settings.SettingsScaffold
 import io.github.johankrs.kiri.ui.settings.StepperCard
 import io.github.johankrs.kiri.ui.settings.ToggleCard
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
+import io.github.johankrs.kiri.ui.tv.TvMarketPreview
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 /**
  * Everything about the market widget on one screen: the widget itself at the top, changing as
@@ -93,7 +99,6 @@ fun MarketSettingsScreen(
     repository: MarketRepository,
     onBack: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val stored by store.prefs.collectAsState(initial = null)
     // The screen keeps its own working copy, so the preview follows every tap at once.
     var draft by remember { mutableStateOf<MarketPrefs?>(null) }
@@ -103,9 +108,13 @@ fun MarketSettingsScreen(
         SettingsScaffold(title = title, onBack = onBack) {}
         return
     }
+    // Saved one at a time, the newest first: a drag on the colour wheel changes the widget at
+    // every move, and the disk only needs the last of them.
+    val unsaved = remember { MutableStateFlow<MarketPrefs?>(null) }
+    LaunchedEffect(store) { unsaved.filterNotNull().collect { store.save(it) } }
     val change: (MarketPrefs) -> Unit = { next ->
         draft = next
-        scope.launch { store.save(next) }
+        unsaved.value = next
     }
 
     MarketAutoRefresh(controller, prefs)
@@ -343,6 +352,10 @@ private fun SizeAndLook(
 ) {
     SectionTitle(stringResource(R.string.market_preview_size))
     val minSize = MarketWidgetSpec.SPEC.minSize
+    // Side by side, so for a remote or a keyboard, whose left and right change the values, down
+    // from the first goes to the second and up comes back (see StepperKeys).
+    val width = remember { FocusRequester() }
+    val height = remember { FocusRequester() }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -356,9 +369,11 @@ private fun SizeAndLook(
             canIncrease = size.columns < sizeLimit.columns,
             onDecrease = { onSizeChange(CellSpan(size.columns - 1, size.rows)) },
             onIncrease = { onSizeChange(CellSpan(size.columns + 1, size.rows)) },
+            focus = width,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .focusProperties { down = height },
         )
         StepperCard(
             label = stringResource(R.string.market_preview_height),
@@ -367,9 +382,11 @@ private fun SizeAndLook(
             canIncrease = size.rows < sizeLimit.rows,
             onDecrease = { onSizeChange(CellSpan(size.columns, size.rows - 1)) },
             onIncrease = { onSizeChange(CellSpan(size.columns, size.rows + 1)) },
+            focus = height,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .focusProperties { up = width },
         )
     }
     BasicText(
@@ -388,6 +405,8 @@ private fun SizeAndLook(
         selected = settings.glass,
         onSelect = { setSettings(settings.withGlass(it)) },
     )
+    val opacity = remember { FocusRequester() }
+    val corners = remember { FocusRequester() }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -401,9 +420,11 @@ private fun SizeAndLook(
             canIncrease = settings.opacityPercent < GlassStyle.OPACITY_PERCENT.last,
             onDecrease = { setSettings(settings.copy(opacityPercent = settings.opacityPercent - 1)) },
             onIncrease = { setSettings(settings.copy(opacityPercent = settings.opacityPercent + 1)) },
+            focus = opacity,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .focusProperties { down = corners },
         )
         StepperCard(
             label = stringResource(R.string.market_corners),
@@ -413,11 +434,22 @@ private fun SizeAndLook(
             canIncrease = settings.cornerDp < MarketSettings.CORNER_DP.last,
             onDecrease = { setSettings(settings.copy(cornerDp = settings.cornerDp - 1)) },
             onIncrease = { setSettings(settings.copy(cornerDp = settings.cornerDp + 1)) },
+            focus = corners,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .focusProperties { up = opacity },
         )
     }
+    // The colour of its glass. Its opacity above is how clear it is, so there is no second one.
+    SectionTitle(stringResource(R.string.glass_color))
+    GlassColorControls(
+        color = settings.color,
+        onChange = { setSettings(settings.copy(color = it)) },
+        choices = GlassColor.ONE,
+        showClarity = false,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**

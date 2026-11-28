@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_color">Glass color</string>
+    <string name="glass_color_of">Glass color of %1$s</string>
+    <string name="glass_color_source">Color</string>
+    <string name="glass_color_general">Like all glass</string>
+    <string name="glass_color_none">No color</string>
+    <string name="glass_color_wallpaper">From the wallpaper</string>
+    <string name="glass_color_picked">Chosen</string>
+    <string name="glass_color_light">Light</string>
+    <string name="glass_color_clarity">Transparency</string>
+
+    <string name="glass_color_wheel">Color wheel</string>
+    <!-- What the wheel says aloud: the color nearest to the point, and how much of it. -->
+    <string name="glass_color_wheel_state">%1$s, %2$d%%</string>
+    <string name="glass_color_wheel_hint">Drag on the wheel: around it for the color, out from the middle for more of it.</string>
+    <string name="glass_color_wheel_hint_tv">Left and right turn the color. Press OK to hold the point and move it with all four arrows, and OK again to let go.</string>
+    <string name="glass_color_wheel_held">The arrows move the point. OK or Back lets it go.</string>
+    <string name="glass_color_wallpaper_hint">The color follows the wallpaper. On the wheel, only how much of it changes.</string>
+    <string name="glass_color_wallpaper_grey">The wallpaper has almost no color, so the glass stays as it is. Touch the wheel to choose one.</string>
+
+    <string name="glass_color_icon_off_glass">This icon is not on glass, so the color does not show yet. Choose glass in its Background, one screen back, or for every icon in Icons.</string>
+    <string name="glass_color_summary_off_glass">Shows only on glass</string>
+
+    <!-- The colors of the wheel, clockwise from the top, as said aloud and in summaries. -->
+    <string-array name="glass_hue_names">
+        <item>Pink</item>
+        <item>Red</item>
+        <item>Coral</item>
+        <item>Orange</item>
+        <item>Amber</item>
+        <item>Yellow</item>
+        <item>Lime</item>
+        <item>Green</item>
+        <item>Mint</item>
+        <item>Teal</item>
+        <item>Sky blue</item>
+        <item>Blue</item>
+        <item>Indigo</item>
+        <item>Violet</item>
+        <item>Purple</item>
+        <item>Magenta</item>
+    </string-array>
+</resources>

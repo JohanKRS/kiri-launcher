@@ -9,6 +9,92 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-11-28
+
+### Nomes dos apps
+- Os nomes debaixo dos ícones podem ser escritos numa fonte condensada, a Sofia Sans Condensed,
+  em Configurações > Tipografia > Fonte dos nomes (Figtree ou Sofia). A Figtree continua como padrão e em todo o
+  resto do Kiri. Com letras mais estreitas, um nome longo cabe melhor nas duas linhas e quase
+  nunca precisa diminuir. A fonte foi cortada para as letras e os pesos que o Kiri usa e
+  acrescenta cerca de 110 KB ao app (#26).
+
+### Tela inicial
+- Soltar um app trazido da gaveta ou de uma pasta ficou suave: o ícone desliza até a célula e só
+  então vira o ícone de verdade, sem duas cópias na tela. Antes o ícone já aparecia no lugar final
+  enquanto a cópia arrastada ainda estava onde foi solta, e ela sumia de repente. A cópia agora
+  também é desenhada igual à da tela inicial (mesmo espaço para o nome), então não dá um pulo na
+  troca. Solto em cima de um app ou de uma pasta, ele some aos poucos até entrar, sem piscar no
+  fim; vale também para os itens arrastados dentro da própria tela inicial (#27).
+
+### Widgets
+- A barrinha de rolagem do Mercado só aparece enquanto a lista se move: surge suave quando o
+  dedo começa a rolar, fica até a lista assentar num item inteiro e some suave um instante depois.
+  Antes ela ficava sempre visível, um pouco apagada, quando havia mais itens do que cabiam (#29).
+
+### Papel de parede: suas imagens se revezando
+- Na TV, "Imagem sua" virou "Suas imagens": várias imagens que se revezam no papel de parede da
+  tela inicial. Em Tela da TV, a linha "Suas imagens" abre a lista delas: a primeira peça
+  adiciona mais, a que está na tela tem "Agora", e OK numa delas oferece "Mostrar agora" e
+  "Tirar" (#30).
+- "Escolher imagens" agora lista as imagens da TV e dos pendrives no próprio Kiri, separadas por
+  lugar: Downloads, Imagens, Câmera, Capturas, outras pastas pelo nome e cada pendrive pelo nome
+  dele. OK marca quantas quiser, e "Adicionar" guarda uma cópia de cada. Antes a TV dizia que não
+  havia app para procurar a imagem: o Google TV não tem galeria nem seletor de arquivos. "Outro
+  app" só aparece quando a TV tem uma galeria ou um gerenciador de arquivos de verdade (#30).
+- "Do celular": a TV mostra um código QR; a câmera do celular abre uma página da própria TV, na
+  mesma rede Wi-Fi, e as fotos escolhidas lá chegam direto em "Suas imagens", sem instalar nada
+  em nenhum dos dois. A página só existe enquanto essa tela está aberta, tem uma parte do
+  endereço sorteada, só responde a aparelhos da rede da casa e só recebe imagens de até 40 MB.
+  Na versão da Google Play com Android 13 ou mais, é assim que as imagens chegam à TV: a Play não
+  aceita a permissão de fotos num launcher (#30).
+- Rodízio, na TV e no celular: "Trocar a cada" (de 1 minuto a 1 semana, 1 hora de início),
+  "Ordem" (Aleatória, todas passam antes de alguma repetir, ou Em sequência) e "Transição"
+  (Nenhuma, Rápida, Suave ou Lenta). A troca só acontece com o papel de parede à vista: nada roda
+  com a tela apagada ou com um app aberto, e uma imagem que venceu nesse meio tempo troca logo que
+  a tela inicial volta, com a transição à vista (#30).
+- Leve na TV: cada imagem é desenhada uma vez numa camada guardada, como o papel parado do #25.
+  Durante a transição há duas camadas, e só a opacidade da nova muda a cada quadro; no fim fica
+  uma só (#30).
+- No celular e no tablet, "Rodízio de imagens" em Papel de parede: as imagens entram pelo
+  seletor de fotos do Android e passam a ser o papel animado do Kiri, que dissolve uma na outra
+  numa linha de desenho só dele, sem esperar a tela inicial. Escurecer, Desfocar a imagem e Rolar
+  com as páginas valem para todas; "Tela de bloqueio" Acompanha (recebe a mesma imagem, parada)
+  ou Fica como está. O vidro da tela inicial acompanha a imagem da vez (#30).
+
+### Configurações
+- Com o controle remoto ou um teclado, o foco fica na linha inteira de cada seletor, e não mais
+  no botão − / + ou ‹ ›: esquerda e direita mudam o valor (segurando, continua mudando), e cima e
+  baixo vão para o item de cima ou de baixo. O botão daquele lado acende enquanto a tecla anda, e
+  no fim da escala a tecla não leva mais o foco para outro lugar, como o botão de voltar. No toque
+  nada muda. Vale para todas as telas de configurações e para os seletores do menu dos widgets e
+  das pastas (#31).
+- O foco nas configurações agora é só o fundo colorido da linha ou do botão, sem o contorno por
+  dentro: o fundo já mostra onde o foco está (#31).
+- O fundo do foco não some mais da linha do Tema quando o tema é trocado por ela (#31).
+
+### Aparência
+- Cor do vidro: todo vidro do Kiri (widgets, ícones sobre vidro, menus, pastas, a gaveta e os
+  widgets da TV) pode ganhar uma cor, escolhida numa roda de cores livre: em volta muda a cor,
+  para fora do meio ela fica mais forte. A cor também pode vir do papel de parede, a que mais
+  aparece nele. Em Configurações › Aparência › Cor do vidro (#32).
+- Junto da cor, Luz deixa o vidro mais claro ou mais escuro, sem passar do ponto em que o texto
+  sobre ele deixa de ser lido, e Transparência deixa o vidro mais limpo ou mais sólido. O
+  desfoque continua um só para todo o vidro (#32).
+- Cada ícone (em Editar ícone e nome) e cada widget de outro app vestido de vidro (no menu
+  Aparência dele) podem ter a própria cor ou seguir a de todo o vidro. O widget Mercado tem a cor
+  nos próprios ajustes (#32).
+- Na TV a roda anda com o controle: esquerda e direita giram a cor, e OK pega o ponto para mexer
+  com as quatro setas (#32).
+
+### Apps e ícones
+- Ícones de fundo todo preto agora mostram o brilho dos cantos do vidro: a luz da borda volta
+  inteira e branca, em vez de escurecer junto com a cor, e o canto aceso brilha mais. Como nos
+  outros ícones, segue o "Brilho da borda" (Leve, Médio, Forte ou Desligado). Os outros ícones
+  ficam como estavam (#33).
+- O reflexo ao rolar saiu do Kiri: os ícones não inclinam mais nem ganham a faixa de brilho
+  quando a gaveta ou as páginas rolam, e o ajuste "Reflexo ao rolar" saiu de Aparência > Ícones
+  (#33).
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV
@@ -16,6 +102,19 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   desenhada uma vez por banner, não cinco (#24).
 - O ícone das entradas HDMI agora é a porta HDMI, mais larga em cima e com a lingueta dentro.
   Antes ele tinha "perninhas" e parecia uma mesa (#24).
+- A tela inicial da TV pede muito menos da placa de vídeo enquanto o foco anda. Cada banner, cada
+  widget e o papel de parede parado são desenhados uma vez e depois só reaproveitados; só o banner
+  com o foco é desenhado de novo, para ficar nítido maior. As sombras saem prontas de uma imagem
+  feita uma vez, sem desfoque nem recorte a cada quadro, com o mesmo visual. E a janela fica opaca
+  quando o papel de parede não é o "Da TV": a TV não junta mais o papel de parede do sistema por
+  baixo do Kiri a cada quadro, o que numa TV 4K ela fazia com a mesma placa de vídeo (#25).
+- Cantos dos banners em Configurações › Tela da TV: Arredondados (como sempre foi), Pouco
+  arredondados ou Retos. O contorno do foco, a sombra, o banner do menu e os de "Todos os apps"
+  seguem o formato escolhido. Vai no backup com o resto da tela da TV (#28).
+
+### Google Play
+- As notas desta versão para a Play ficam em `fastlane/metadata/android/*/changelogs/500.txt`.
+  A 0.4.0 e a 0.4.1 não chegaram à Play, então elas contam o que mudou desde a 0.3.0 (#34).
 
 ## [0.4.1] - 2026-11-27
 

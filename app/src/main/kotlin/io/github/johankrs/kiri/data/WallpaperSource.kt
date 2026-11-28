@@ -225,7 +225,10 @@ class WallpaperSource private constructor(private val appContext: Context) {
      * wider as the wallpaper is, to follow the pages. Made again only when its look changed.
      */
     private suspend fun liveCopy(screen: IntSize): Bitmap? {
-        val look = runCatching { SettingsStore.of(appContext).liveLook().first() }.getOrNull() ?: return null
+        val store = SettingsStore.of(appContext)
+        val pictures = runCatching { store.pictureLook().first() }.getOrNull()
+        if (pictures?.on == true) return picturesCopy(screen, pictures)
+        val look = runCatching { store.liveLook().first() }.getOrNull() ?: return null
         val key = "live/${look.stored}/$changes/${screen.width}x${screen.height}"
         if (key != copyKey || copy == null) {
             val height = (screen.height / COPY_SHRINK).coerceAtLeast(1)
@@ -237,6 +240,23 @@ class WallpaperSource private constructor(private val appContext: Context) {
                     painter.release()
                 }
             }.getOrNull()
+            copy?.recycle()
+            copy = made
+            copyKey = key
+        }
+        return copy
+    }
+
+    /**
+     * The person's picture that Kiri's live wallpaper shows now (see [WallpaperRotation]), as it
+     * draws it, at half the size: made again when another one comes or the look changes.
+     */
+    private suspend fun picturesCopy(screen: IntSize, look: PictureLook): Bitmap? {
+        val id = WallpaperRotation.of(appContext).now() ?: return null
+        val key = "pictures/$id/${look.setup.stored}/$changes/${screen.width}x${screen.height}"
+        if (key != copyKey || copy == null) {
+            // Without its own blur: the glass blurs it anyway.
+            val made = PictureFrames.make(appContext, id, screen, look.setup.copy(blurDp = 0), density = 1f, shrink = COPY_SHRINK)
             copy?.recycle()
             copy = made
             copyKey = key

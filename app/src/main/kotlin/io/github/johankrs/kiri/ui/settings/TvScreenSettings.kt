@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -36,14 +39,17 @@ import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.look.GlassLevel
 import io.github.johankrs.kiri.core.look.LiveColor
 import io.github.johankrs.kiri.core.look.LiveMotion
+import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.tv.TvAlign
 import io.github.johankrs.kiri.core.tv.TvArrangement
+import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvLook
 import io.github.johankrs.kiri.core.tv.TvNameShow
 import io.github.johankrs.kiri.core.tv.TvWallpaper
 import io.github.johankrs.kiri.core.tv.TvWidget
 import io.github.johankrs.kiri.core.tv.TvWidgetKind
 import io.github.johankrs.kiri.core.tv.TvWidgets
+import io.github.johankrs.kiri.data.PictureAlbum
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
 
@@ -52,7 +58,8 @@ import io.github.johankrs.kiri.ui.theme.KiriType
  * large they are and how far apart, when their names show, how dark their shadow is, the
  * wallpaper and the widgets over it. [preview] is
  * the TV's home screen small, which follows every change as soon as it is saved.
- * [onPickPicture] opens the pictures to choose one for the wallpaper from.
+ * [onOpenPictures] opens the person's pictures, which take turns as the wallpaper as
+ * [rotation] says.
  */
 @Composable
 fun TvScreenSettings(
@@ -60,7 +67,9 @@ fun TvScreenSettings(
     onChange: (TvLook) -> Unit,
     widgets: TvWidgets,
     onWidgets: (TvWidgets) -> Unit,
-    onPickPicture: () -> Unit,
+    rotation: RotationLook,
+    onRotation: (RotationLook) -> Unit,
+    onOpenPictures: () -> Unit,
     onBack: () -> Unit,
     preview: @Composable (Modifier) -> Unit,
 ) {
@@ -69,6 +78,13 @@ fun TvScreenSettings(
         if (next != draft) {
             draft = next
             onChange(next)
+        }
+    }
+    var rotationDraft by remember { mutableStateOf(rotation) }
+    val changeRotation: (RotationLook) -> Unit = { next ->
+        if (next != rotationDraft) {
+            rotationDraft = next
+            onRotation(next)
         }
     }
     var widgetsDraft by remember { mutableStateOf(widgets) }
@@ -96,7 +112,9 @@ fun TvScreenSettings(
             change = change,
             widgets = widgetsDraft,
             changeWidgets = changeWidgets,
-            onPickPicture = onPickPicture,
+            rotation = rotationDraft,
+            changeRotation = changeRotation,
+            onOpenPictures = onOpenPictures,
             first = first,
             modifier = modifier,
         )
@@ -152,10 +170,14 @@ private fun TvLookControls(
     change: (TvLook) -> Unit,
     widgets: TvWidgets,
     changeWidgets: (TvWidgets) -> Unit,
-    onPickPicture: () -> Unit,
+    rotation: RotationLook,
+    changeRotation: (RotationLook) -> Unit,
+    onOpenPictures: () -> Unit,
     first: FocusRequester,
     modifier: Modifier,
 ) {
+    val context = LocalContext.current
+    val pictures by remember(context) { PictureAlbum.of(context) }.pictures.collectAsState()
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.verticalScroll(rememberScrollState()),
@@ -167,7 +189,7 @@ private fun TvLookControls(
                 value = look.arrangement,
                 name = { arrangementName(it) },
                 onPick = { change(look.copy(arrangement = it)) },
-                firstButton = first,
+                focus = first,
             )
             Named(
                 label = stringResource(R.string.tv_look_align),
@@ -195,6 +217,13 @@ private fun TvLookControls(
                 onIncrease = { change(look.withGap(look.gap + 1)) },
                 values = TvLook.GAPS.map { it.toString() },
                 modifier = Modifier.fillMaxWidth(),
+            )
+            Named(
+                label = stringResource(R.string.tv_look_corners),
+                values = TvCorners.entries,
+                value = look.corners,
+                name = { cornersName(it) },
+                onPick = { change(look.copy(corners = it)) },
             )
             Named(
                 label = stringResource(R.string.tv_look_names),
@@ -235,11 +264,19 @@ private fun TvLookControls(
                 )
             }
             SettingsLinkRow(
-                title = stringResource(R.string.tv_wallpaper_pick),
-                summary = stringResource(R.string.tv_wallpaper_pick_summary),
-                onClick = onPickPicture,
+                title = stringResource(R.string.pictures_title),
+                summary = if (pictures.isEmpty()) {
+                    stringResource(R.string.pictures_row_none)
+                } else {
+                    stringResource(R.string.pictures_row_summary, pluralStringResource(R.plurals.pictures_count, pictures.size, pictures.size))
+                },
+                onClick = onOpenPictures,
                 modifier = Modifier.fillMaxWidth(),
             )
+            // With two or more, the person's pictures take turns.
+            if (look.wallpaper == TvWallpaper.OWN && pictures.size >= 2) {
+                RotationControls(rotation, changeRotation)
+            }
         }
         SectionTitle(stringResource(R.string.tv_look_widgets))
         SettingsGroup {
@@ -271,7 +308,7 @@ internal fun <T> Named(
     value: T,
     name: @Composable (T) -> String,
     onPick: (T) -> Unit,
-    firstButton: FocusRequester? = null,
+    focus: FocusRequester? = null,
 ) {
     val at = values.indexOf(value).coerceAtLeast(0)
     StepperCard(
@@ -284,7 +321,7 @@ internal fun <T> Named(
         values = values.map { name(it) },
         named = true,
         modifier = Modifier.fillMaxWidth(),
-        firstButton = firstButton,
+        focus = focus,
     )
 }
 
@@ -311,6 +348,15 @@ private fun namesName(value: TvNameShow): String = stringResource(
         TvNameShow.ALWAYS -> R.string.tv_names_always
         TvNameShow.FOCUS -> R.string.tv_names_focus
         TvNameShow.NEVER -> R.string.tv_names_never
+    },
+)
+
+@Composable
+private fun cornersName(value: TvCorners): String = stringResource(
+    when (value) {
+        TvCorners.SQUARE -> R.string.tv_corners_square
+        TvCorners.SOFT -> R.string.tv_corners_soft
+        TvCorners.ROUND -> R.string.tv_corners_round
     },
 )
 

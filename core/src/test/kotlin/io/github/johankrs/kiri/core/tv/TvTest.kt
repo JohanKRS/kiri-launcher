@@ -102,6 +102,16 @@ class TvTest {
     }
 
     @Test
+    fun `the corners of the banners are round unless chosen, and saved with the look`() {
+        assertEquals(TvCorners.ROUND, TvLook.fromStored({ null }, { null }).corners)
+        assertEquals(TvCorners.SQUARE, TvLook.fromStored({ if (it == TvLook.KEY_CORNERS) "square" else null }, { null }).corners)
+        assertEquals(TvCorners.ROUND, TvLook.fromStored({ if (it == TvLook.KEY_CORNERS) "oval" else null }, { null }).corners)
+        assertEquals(0f, TvCorners.SQUARE.round)
+        assertTrue(TvCorners.SOFT.round in 0f..TvCorners.ROUND.round)
+        assertTrue(TvLook.KEY_CORNERS.startsWith("tv.home."))
+    }
+
+    @Test
     fun `more room between banners moves them apart, in the grid and in the carousel`() {
         val usual = TvArrange.place(11, TvLook(), TvArrange.HEIGHT, 0, 0f).boxes
         val close = TvArrange.place(11, TvLook(gap = 1), TvArrange.HEIGHT, 0, 0f).boxes

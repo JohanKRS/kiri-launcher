@@ -8,6 +8,7 @@ import io.github.johankrs.kiri.core.gesture.LauncherAction
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.layout.withAppsMoved
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconLook
 import io.github.johankrs.kiri.core.tv.TvBanner
@@ -137,6 +138,7 @@ object AppMoves {
         PerApp(IconChoice::storageKey, IconChoice::appKeyOf),
         PerApp(IconLook::appArtKey, IconLook::appKeyOfArt),
         PerApp(IconLook::appGroundKey, IconLook::appKeyOfGround),
+        PerApp(GlassColor::appKey, GlassColor::appKeyOf),
         PerApp(AppNames::storageKey, AppNames::appKeyOf),
         PerApp(HiddenApps::storageKey, HiddenApps::appKeyOf),
         PerApp(

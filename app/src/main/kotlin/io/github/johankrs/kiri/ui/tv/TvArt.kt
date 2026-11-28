@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -74,10 +75,10 @@ import io.github.johankrs.kiri.core.tv.Console
 import io.github.johankrs.kiri.core.tv.ConsoleStyle
 import io.github.johankrs.kiri.core.tv.TvColor
 import io.github.johankrs.kiri.core.tv.TvConsoles
+import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvGlyph
 import io.github.johankrs.kiri.core.tv.TvLook
 import io.github.johankrs.kiri.data.AppRepository
-import io.github.johankrs.kiri.data.TvPicture
 import io.github.johankrs.kiri.ui.live.LiveCanvas
 import io.github.johankrs.kiri.ui.live.LiveSurface
 import kotlin.math.abs
@@ -175,8 +176,46 @@ internal sealed interface BannerArt {
     data class AllApps(val label: String) : BannerArt
 }
 
-/** How a banner is cut: its corners at the size of a banner of the home screen. */
-internal fun bannerShape(width: Dp): RoundedCornerShape = RoundedCornerShape(width * (12f / 148f))
+/** How round the corners of the banners are, as a share of a banner's width (see [TvCorners]). */
+internal val LocalBannerRound = staticCompositionLocalOf { TvCorners.ROUND.round }
+
+/**
+ * A rounding drawn for banners with the usual corners, as round as the corners chosen: the same
+ * with the usual ones, less with softer ones, none with square ones.
+ */
+@Composable
+internal fun likeBanners(usual: Dp): Dp = usual * (LocalBannerRound.current / TvCorners.ROUND.round)
+
+/**
+ * Draws what this holds once, into a picture the graphics card keeps, and from then on only lays
+ * that picture down, until something in it changes: moving it or fading it draws nothing again.
+ * A TV's graphics card is slow, and it otherwise drew every banner, every widget and the whole
+ * wallpaper again at every frame of every move of the focus.
+ *
+ * Off ([on] false) for what is being shown larger than it is, as a banner with the focus: a kept
+ * picture would be stretched, and blur. That one is drawn as it is shown, every time.
+ */
+internal fun Modifier.kept(on: Boolean = true): Modifier = graphicsLayer {
+    compositingStrategy = if (on) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}
+
+/**
+ * The shade that keeps what is written on the wallpaper readable: darker along the top and the
+ * bottom, [strength] of the usual. Drawn only where there is any, not over the whole screen.
+ */
+internal fun DrawScope.wallpaperShade(strength: Float = 1f) {
+    val top = size.height * 0.26f
+    val bottom = size.height * 0.7f
+    drawRect(
+        Brush.verticalGradient(0f to Color(0x47040A0E).copy(alpha = 0.28f * strength), 1f to Color(0x00040A0E), startY = 0f, endY = top),
+        size = Size(size.width, top),
+    )
+    drawRect(
+        Brush.verticalGradient(0f to Color(0x00040A0E), 1f to Color(0x59040A0E).copy(alpha = 0.35f * strength), startY = bottom, endY = size.height),
+        topLeft = Offset(0f, bottom),
+        size = Size(size.width, size.height - bottom),
+    )
+}
 
 /**
  * One banner, [width] wide and 16:9, cut to its rounded corners with the thin bright edge of
@@ -188,7 +227,7 @@ internal fun TvBannerFace(
     width: Dp,
     repository: AppRepository?,
     modifier: Modifier = Modifier,
-    corner: Dp = width * (12f / 148f),
+    corner: Dp = width * LocalBannerRound.current,
 ) {
     val shape = RoundedCornerShape(corner)
     Box(
@@ -763,52 +802,34 @@ internal fun tvInk(look: TvLook): Color = if (look.live?.color?.light == true) C
 @Composable
 internal fun TvBackdrop(look: TvLook, running: Boolean, small: Boolean = false) {
     val live = look.live
+    if (look.wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.OWN) {
+        TvPictures(running = running, small = small)
+        return
+    }
     if (live == null) {
         TvWallpaperArt(look.wallpaper)
         return
     }
     if (small) LiveCanvas(live) else LiveSurface(live, running)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .drawWithCache {
-                // Over a pale one, the shade is lighter: the writing on it turns dark instead.
-                val k = if (live.color.light) 0.3f else 1f
-                val shade = Brush.verticalGradient(
-                    0f to Color(0x47040A0E).copy(alpha = 0.28f * k),
-                    0.26f to Color(0x00040A0E),
-                    0.7f to Color(0x00040A0E),
-                    1f to Color(0x59040A0E).copy(alpha = 0.35f * k),
-                )
-                onDrawBehind { drawRect(shade) }
-            },
-    )
+    // Over a pale one, the shade is lighter: the writing on it turns dark instead.
+    val strength = if (live.color.light) 0.3f else 1f
+    Box(Modifier.fillMaxSize().drawBehind { wallpaperShade(strength) })
 }
 
 /**
- * The wallpapers Kiri draws for the TV, or the picture the person chose, and the light shade
- * over them that keeps text readable.
+ * The wallpapers Kiri draws for the TV, and the light shade over them that keeps text readable.
+ * The person's pictures are drawn by [TvPictures]; here, only what shows while there is none.
  */
 @Composable
 internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpaper, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val own = if (wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.OWN) {
-        val picture = remember(context) { TvPicture.of(context) }
-        val version = picture.version
-        produceState<ImageBitmap?>(null, version) { value = picture.load() }.value
-    } else {
-        null
-    }
+    // The TV's own wallpaper shows through the window: only the shade is drawn over it.
+    val drawn = wallpaper != io.github.johankrs.kiri.core.tv.TvWallpaper.SYSTEM
     Box(
         modifier
             .fillMaxSize()
+            // Still: drawn once, then only laid down at each frame.
+            .then(if (drawn) Modifier.kept() else Modifier)
             .drawWithCache {
-                val shade = Brush.verticalGradient(
-                    0f to Color(0x47040A0E),
-                    0.26f to Color(0x00040A0E),
-                    0.7f to Color(0x00040A0E),
-                    1f to Color(0x59040A0E),
-                )
                 val w = size.width
                 val h = size.height
                 onDrawBehind {
@@ -842,28 +863,26 @@ internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpap
                         io.github.johankrs.kiri.core.tv.TvWallpaper.LIVE_SERRA,
                         io.github.johankrs.kiri.core.tv.TvWallpaper.LIVE_FLORES,
                         -> Unit
-                        io.github.johankrs.kiri.core.tv.TvWallpaper.OWN -> if (own != null) {
-                            // The whole screen covered, the middle of the picture kept.
-                            val scale = maxOf(w / own.width, h / own.height)
-                            val sw = (w / scale).toInt().coerceIn(1, own.width)
-                            val sh = (h / scale).toInt().coerceIn(1, own.height)
-                            drawImage(
-                                own,
-                                srcOffset = IntOffset((own.width - sw) / 2, (own.height - sh) / 2),
-                                srcSize = IntSize(sw, sh),
-                                dstSize = IntSize(w.toInt(), h.toInt()),
-                                filterQuality = FilterQuality.Medium,
-                            )
-                            drawRect(Color(0x1F000000))
-                        } else {
-                            drawRect(cssLinear(150f, size, 0f to Color(0xFF1A1D22), 1f to Color(0xFF111316)))
-                        }
+                        io.github.johankrs.kiri.core.tv.TvWallpaper.OWN -> ownFallback()
                     }
-                    drawRect(shade)
+                    if (drawn) drawRect(STILL_SHADE) else wallpaperShade()
                 }
             },
     )
 }
+
+/** Behind the person's pictures while there is none yet: a plain dark one. */
+internal fun DrawScope.ownFallback() {
+    drawRect(cssLinear(150f, size, 0f to Color(0xFF1A1D22), 1f to Color(0xFF111316)))
+}
+
+/** The shade over a still wallpaper, whole: it is drawn once, with the wallpaper. */
+internal val STILL_SHADE = Brush.verticalGradient(
+    0f to Color(0x47040A0E),
+    0.26f to Color(0x00040A0E),
+    0.7f to Color(0x00040A0E),
+    1f to Color(0x59040A0E),
+)
 
 /** The look of glass over the TV's screen: menus, the editor, "All apps". */
 internal fun Modifier.tvGlass(shape: RoundedCornerShape, strong: Boolean = false): Modifier = this

@@ -132,6 +132,8 @@ object GlassBevel {
         val shaded: FloatArray,
         val rimScale: FloatArray,
         val topFactor: FloatArray,
+        /** The light the corners catch, already in [shine]: the part made brighter on nearly black pictures. */
+        val glint: FloatArray,
     )
 
     /** Precomputed glass pixels for `under == true` (icons sitting on a glass plate). */
@@ -220,6 +222,7 @@ object GlassBevel {
         var shadedArr = FloatArray(cap)
         var rimScaleArr = FloatArray(cap)
         var topFactorArr = FloatArray(cap)
+        var glintArr = FloatArray(cap)
         var count = 0
 
         for (y in 0 until size) {
@@ -244,8 +247,8 @@ object GlassBevel {
                 val toward = max(0f, facing)
                 val away = max(0f, -facing)
 
-                var shine = HIGHLIGHT * rounded * toward * toward +
-                    cornerGlint(toCorner) * slope * rounded
+                val glint = cornerGlint(toCorner) * slope * rounded
+                var shine = HIGHLIGHT * rounded * toward * toward + glint
                 if (inside in 0.8f..2.6f) {
                     val line = 1f - abs(inside - 1.7f) / 0.9f
                     shine += INNER_LINE * line * toward + EXIT_LINE * line * away * away * away
@@ -264,6 +267,7 @@ object GlassBevel {
                     shadedArr = shadedArr.copyOf(cap)
                     rimScaleArr = rimScaleArr.copyOf(cap)
                     topFactorArr = topFactorArr.copyOf(cap)
+                    glintArr = glintArr.copyOf(cap)
                 }
 
                 val pull = pullScale * rounded
@@ -275,6 +279,7 @@ object GlassBevel {
                 shadedArr[count] = (shade * tile.depth).coerceIn(0f, MOST)
                 rimScaleArr[count] = if (inside < RIM_WIDTH) (RIM_WIDTH - inside).coerceIn(0f, 1f) * depthCap else 0f
                 topFactorArr[count] = (1f - ny) * 0.5f
+                glintArr[count] = glint * tile.light
                 count++
             }
         }
@@ -288,6 +293,7 @@ object GlassBevel {
             shaded = shadedArr.copyOf(count),
             rimScale = rimScaleArr.copyOf(count),
             topFactor = topFactorArr.copyOf(count),
+            glint = glintArr.copyOf(count),
         )
     }
 
@@ -342,6 +348,7 @@ object GlassBevel {
         val shaded = field.shaded
         val rimScale = field.rimScale
         val topFactor = field.topFactor
+        val glint = field.glint
         val rimBottom = light.rimBottom
         val rimDiff = light.rimTop - rimBottom
         val rimColor = light.rimColor
@@ -357,24 +364,35 @@ object GlassBevel {
             } else {
                 pixel
             }
+            // A nearly black picture hid the light of the glass: it was dimmed with the picture.
+            // There the light comes back nearly whole and white, as off any glass, and the
+            // corners shine more. Like all the light on the edge, it follows [Tile.light].
+            val dark = smooth(DARK_FROM, DARK_TO, lightness(colour))
             val sh = shaded[k]
             if (sh > 0f) colour = tint(colour, SHADE_COLOR, sh)
             // Light on glass takes the colour of what is under it, and a dark picture
             // gives back less of it: the light is a paler shade of the picture, and
-            // weaker the darker the picture is.
-            val lift = DARK_LIFT + (1f - DARK_LIFT) * lightness(colour)
-            val shineAmount = (shine[k] * lift).coerceIn(0f, MOST)
-            if (shineAmount > 0f) colour = tint(colour, paler(colour), shineAmount)
+            // weaker the darker the picture is (but for nearly black, above).
+            val plain = DARK_LIFT + (1f - DARK_LIFT) * lightness(colour)
+            val lift = plain + dark * (DARK_GLINT_LIFT - plain)
+            val shineAmount = ((shine[k] + glint[k] * dark * DARK_GLINT) * lift).coerceIn(0f, MOST)
+            if (shineAmount > 0f) colour = tint(colour, lightOff(colour, dark), shineAmount)
             val rs = rimScale[k]
             if (rs > 0f) {
                 val edge = (rimBottom + rimDiff * topFactor[k]) * rs
                 val rimLift = if (whiteRim) lift else 1f
-                val rimColour = if (whiteRim) paler(colour) else rimColor
+                val rimColour = if (whiteRim) lightOff(colour, dark) else rimColor
                 colour = tint(colour, rimColour, (edge * rimLift).coerceIn(0f, 1f))
             }
             out[idx] = colour
         }
         return out
+    }
+
+    /** The light coming off [colour]: [paler], and whiter the more [dark] the picture is. */
+    private fun lightOff(colour: Int, dark: Float): Int {
+        val pale = paler(colour)
+        return if (dark > 0f) tint(pale, WHITE, dark * DARK_WHITER) else pale
     }
 
     /**
@@ -713,6 +731,15 @@ object GlassBevel {
 
     /** How much of the light a black picture still gives back, against a white one. */
     private const val DARK_LIFT = 0.3f
+
+    /** Below these lightnesses a picture counts as black, from the first to all of it. */
+    private const val DARK_FROM = 0.3f
+    private const val DARK_TO = 0.06f
+
+    /** On black: how much of the light comes back, how much more the corners shine, and how much whiter. */
+    private const val DARK_GLINT_LIFT = 0.85f
+    private const val DARK_GLINT = 1.4f
+    private const val DARK_WHITER = 0.5f
 
     /** How close to white the light is that comes off a black picture, and off a white one. */
     private const val PALER_DARK = 0.4f

@@ -7,9 +7,12 @@ import io.github.johankrs.kiri.core.Surface
 import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconLook
 import io.github.johankrs.kiri.core.look.LiveLook
+import io.github.johankrs.kiri.core.look.PictureWallpaper
+import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.core.look.WidgetLook
 import io.github.johankrs.kiri.core.tv.TvBanner
@@ -51,9 +54,11 @@ enum class BackupPart(val key: String) {
             key.startsWith(TV_HOME_PREFIX) -> HOME
             TvBanner.itemKeyOf(key) != null || TvInputNames.inputIdOf(key) != null -> ICONS
             IconChoice.appKeyOf(key) != null || IconLook.appKeyOfArt(key) != null ||
-                IconLook.appKeyOfGround(key) != null || AppNames.appKeyOf(key) != null -> ICONS
+                IconLook.appKeyOfGround(key) != null || GlassColor.appKeyOf(key) != null ||
+                AppNames.appKeyOf(key) != null -> ICONS
             HiddenApps.appKeyOf(key) != null -> HIDDEN
-            key == WallpaperSetup.KEY || key == LiveLook.KEY -> WALLPAPER
+            key == WallpaperSetup.KEY || key == LiveLook.KEY || key == RotationLook.KEY ||
+                key == PictureWallpaper.KEY_ON || key == PictureWallpaper.KEY_SETUP -> WALLPAPER
             else -> LOOK
         }
 

@@ -89,26 +89,6 @@ enum class IconGround(val key: String) {
 }
 
 /**
- * How much icons answer to being scrolled, as tiles of glass would: they lean a little with the
- * movement and a band of light crosses them. Still, they show none of it.
- *
- * [tiltDegrees] is how far an icon leans at full speed, and [glow] how bright the band is at
- * its brightest, from 0 to 1. Even the strongest is discreet.
- */
-enum class GlassShine(val key: String, val tiltDegrees: Float, val glow: Float) {
-    OFF("off", 0f, 0f),
-    // On the picture of a real app a band of light reads fainter than on plain glass, so the
-    // lighter two are a little brighter than they were in the first preview.
-    LIGHT("light", 4.4f, 0.16f),
-    MEDIUM("medium", 5.5f, 0.24f),
-    STRONG("strong", 5.5f, 0.31f);
-
-    companion object {
-        fun fromKey(key: String?): GlassShine? = entries.firstOrNull { it.key == key }
-    }
-}
-
-/**
  * How much there is of one part of the tile of glass an icon is: its relief, the light on its
  * edge, its shadow. What each level means for each part is in [GlassBevel.Tile]. Even the
  * strongest is discreet.
@@ -145,8 +125,6 @@ data class IconLook(
     val shadow: GlassLevel = GlassLevel.LIGHT,
     /** How much of the glass the drawing of an icon takes, from [ART_PERCENT]. */
     val artPercent: Int = DEFAULT_ART_PERCENT,
-    /** The light icons catch while they are scrolled. */
-    val shine: GlassShine = GlassShine.LIGHT,
 ) {
     fun withArt(percent: Int): IconLook = copy(artPercent = percent.coerceIn(ART_PERCENT))
 
@@ -189,7 +167,6 @@ data class IconLook(
         /** Where the relief was kept while it was only on or off: off is still honoured. */
         const val KEY_BORDER = "icons.border"
         const val KEY_ART = "icons.art"
-        const val KEY_SHINE = "icons.shine"
         private const val APP_ART_PREFIX = "iconArt."
         private const val APP_GROUND_PREFIX = "iconGround."
 
@@ -210,7 +187,6 @@ data class IconLook(
                 edgeWidth = (int(KEY_EDGE_WIDTH) ?: default.edgeWidth).coerceIn(EDGE_WIDTH),
                 shadow = GlassLevel.fromKey(string(KEY_SHADOW)) ?: default.shadow,
                 artPercent = (int(KEY_ART) ?: DEFAULT_ART_PERCENT).coerceIn(ART_PERCENT),
-                shine = GlassShine.fromKey(string(KEY_SHINE)) ?: default.shine,
             )
         }
 
@@ -242,6 +218,8 @@ data class IconSettings(
     val artPercents: Map<String, Int> = emptyMap(),
     /** What the icon of an app sits on, where that differs from the look all icons share. */
     val grounds: Map<String, IconGround> = emptyMap(),
+    /** The colour and clarity of the glass under the icon of an app, where one was chosen for it. */
+    val colors: Map<String, GlassColor> = emptyMap(),
 ) {
     /** Whether the icon of [appKey] goes on glass, given whether it has a background of its own. */
     fun onGlass(appKey: String, ownBackground: Boolean): Boolean = wantsGlass(look.glassUse, grounds[appKey], ownBackground)

@@ -135,4 +135,6 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.coroutines.android)
+    // Draws the code a phone reads to send pictures to a TV (MIT, see licenses/).
+    implementation(libs.qrcodegen)
 }

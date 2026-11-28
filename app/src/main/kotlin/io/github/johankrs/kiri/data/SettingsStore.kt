@@ -37,6 +37,7 @@ import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.layout.mirrorFolders
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.FolderLook
 import io.github.johankrs.kiri.core.look.IconChoice
@@ -46,6 +47,8 @@ import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.core.look.LabelLook
 import io.github.johankrs.kiri.core.look.LiveLook
 import io.github.johankrs.kiri.core.look.MotionSettings
+import io.github.johankrs.kiri.core.look.PictureWallpaper
+import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.core.look.WidgetLook
@@ -98,6 +101,25 @@ data class LauncherSettings(
     val theme: Theme? = null,
     /** Kiri's own live wallpaper on a phone or tablet. */
     val liveLook: LiveLook = LiveLook(),
+    /** The colour and clarity of all glass. */
+    val glassColor: GlassColor = GlassColor.Plain,
+    /**
+     * The person's pictures as the wallpaper: how they take turns, on the TV and on a phone or
+     * tablet, and how Kiri's live wallpaper shows them on a phone or tablet.
+     */
+    val pictures: PictureLook = PictureLook(),
+)
+
+/**
+ * The person's pictures as the wallpaper: how they take turns ([rotation]), on the TV as on a
+ * phone or tablet, and on a phone or tablet whether Kiri's live wallpaper shows them instead of
+ * a scene ([on]) and how it draws them ([setup]).
+ */
+@Immutable
+data class PictureLook(
+    val on: Boolean = false,
+    val setup: WallpaperSetup = PictureWallpaper.DEFAULT_SETUP,
+    val rotation: RotationLook = RotationLook(),
 )
 
 /** The launcher's saved settings. Which keys exist and what they mean is decided in `core`. */
@@ -147,6 +169,8 @@ class SettingsStore private constructor(context: Context) {
                 tv = preferences.readTvSettings(),
                 theme = Theme.fromKey(preferences[strKey(Theme.KEY)]),
                 liveLook = LiveLook.fromStored(preferences[KEY_LIVE_LOOK]),
+                pictures = preferences.readPictureLook(),
+                glassColor = GlassColor.decode(preferences[strKey(GlassColor.KEY)], GlassColor.Plain),
             )
         }
         .distinctUntilChanged()
@@ -367,6 +391,7 @@ class SettingsStore private constructor(context: Context) {
         store.edit { preferences ->
             preferences[KEY_LABEL_SIZE] = look.sizeSp
             preferences[KEY_LABEL_WEIGHT] = look.weight.key
+            preferences[KEY_LABEL_FONT] = look.font.key
         }
     }
 
@@ -378,6 +403,31 @@ class SettingsStore private constructor(context: Context) {
 
     suspend fun setLiveLook(look: LiveLook) {
         store.edit { preferences -> preferences[KEY_LIVE_LOOK] = look.stored }
+    }
+
+    /** The person's pictures as Kiri's live wallpaper, for the wallpaper itself to follow. */
+    fun pictureLook(): Flow<PictureLook> = store.data
+        .catch { emit(emptyPreferences()) }
+        .map { preferences -> preferences.readPictureLook() }
+        .distinctUntilChanged()
+
+    private fun Preferences.readPictureLook() = PictureLook(
+        on = this[KEY_PICTURES_ON] ?: false,
+        setup = PictureWallpaper.setupFromStored(this[KEY_PICTURES_SETUP]),
+        rotation = RotationLook.fromStored(this[KEY_ROTATION]),
+    )
+
+    suspend fun setRotation(look: RotationLook) {
+        store.edit { preferences -> preferences[KEY_ROTATION] = look.stored }
+    }
+
+    /** Whether Kiri's live wallpaper shows the person's pictures ([on]) or a scene. */
+    suspend fun setPicturesOn(on: Boolean) {
+        store.edit { preferences -> preferences[KEY_PICTURES_ON] = on }
+    }
+
+    suspend fun setPicturesSetup(setup: WallpaperSetup) {
+        store.edit { preferences -> preferences[KEY_PICTURES_SETUP] = setup.stored }
     }
 
     suspend fun setWallpaperSetup(setup: WallpaperSetup) {
@@ -395,7 +445,6 @@ class SettingsStore private constructor(context: Context) {
             preferences[KEY_ICON_EDGE_WIDTH] = look.edgeWidth
             preferences[KEY_ICON_SHADOW] = look.shadow.key
             preferences[KEY_ICON_ART] = look.artPercent
-            preferences[KEY_ICON_SHINE] = look.shine.key
         }
     }
 
@@ -419,6 +468,22 @@ class SettingsStore private constructor(context: Context) {
             val key = strKey(IconLook.appGroundKey(appKey))
             if (ground == null) preferences.remove(key) else preferences[key] = ground.key
         }
+    }
+
+    /**
+     * Sets the colour and clarity of the glass under the icon of one app, everywhere the app is
+     * shown. Null, or a colour that follows all glass, goes back to what all glass has.
+     */
+    suspend fun setIconGlassColor(appKey: String, color: GlassColor?) {
+        store.edit { preferences ->
+            val key = strKey(GlassColor.appKey(appKey))
+            if (color == null || color == GlassColor.AsAll) preferences.remove(key) else preferences[key] = color.encode()
+        }
+    }
+
+    /** Sets the colour and clarity of all glass. */
+    suspend fun setGlassColor(color: GlassColor) {
+        store.edit { preferences -> preferences[strKey(GlassColor.KEY)] = color.encode() }
     }
 
     /** Gives every app back the size of drawing and the background that all icons share. */
@@ -490,6 +555,7 @@ class SettingsStore private constructor(context: Context) {
             preferences[strKey(TvLook.KEY_WALLPAPER)] = look.wallpaper.key
             preferences[intKey(TvLook.KEY_GAP)] = look.gap
             preferences[strKey(TvLook.KEY_SHADOW)] = look.shadow.key
+            preferences[strKey(TvLook.KEY_CORNERS)] = look.corners.key
             preferences[strKey(TvLook.KEY_LIVE_COLOR)] = look.liveColor.key
             preferences[strKey(TvLook.KEY_LIVE_MOTION)] = look.liveMotion.key
         }
@@ -692,6 +758,7 @@ class SettingsStore private constructor(context: Context) {
         val choices = HashMap<String, IconChoice>()
         val artPercents = HashMap<String, Int>()
         val grounds = HashMap<String, IconGround>()
+        val colors = HashMap<String, GlassColor>()
         for ((key, value) in asMap()) {
             val name = key.name
             IconChoice.appKeyOf(name)?.let { appKey ->
@@ -703,6 +770,9 @@ class SettingsStore private constructor(context: Context) {
             IconLook.appKeyOfGround(name)?.let { appKey ->
                 IconGround.fromKey(value as? String)?.let { grounds[appKey] = it }
             }
+            GlassColor.appKeyOf(name)?.let { appKey ->
+                (value as? String)?.let { colors[appKey] = GlassColor.decode(it, GlassColor.AsAll) }
+            }
         }
         return IconSettings(
             look = IconLook.fromStored(
@@ -713,6 +783,7 @@ class SettingsStore private constructor(context: Context) {
             choices = choices,
             artPercents = artPercents,
             grounds = grounds,
+            colors = colors,
         )
     }
 
@@ -759,9 +830,13 @@ class SettingsStore private constructor(context: Context) {
 
         private val KEY_LABEL_SIZE = intPreferencesKey(LabelLook.KEY_SIZE)
         private val KEY_LABEL_WEIGHT = stringPreferencesKey(LabelLook.KEY_WEIGHT)
+        private val KEY_LABEL_FONT = stringPreferencesKey(LabelLook.KEY_FONT)
 
         private val KEY_WALLPAPER_SETUP = stringPreferencesKey(WallpaperSetup.KEY)
         private val KEY_LIVE_LOOK = stringPreferencesKey(LiveLook.KEY)
+        private val KEY_ROTATION = stringPreferencesKey(RotationLook.KEY)
+        private val KEY_PICTURES_ON = booleanPreferencesKey(PictureWallpaper.KEY_ON)
+        private val KEY_PICTURES_SETUP = stringPreferencesKey(PictureWallpaper.KEY_SETUP)
 
         private val KEY_TV_HOME = stringPreferencesKey(TvHomeItems.KEY)
         private val KEY_TV_WIDGETS = stringPreferencesKey(TvWidgets.KEY)
@@ -778,7 +853,6 @@ class SettingsStore private constructor(context: Context) {
         private val KEY_ICON_EDGE_WIDTH = intPreferencesKey(IconLook.KEY_EDGE_WIDTH)
         private val KEY_ICON_SHADOW = stringPreferencesKey(IconLook.KEY_SHADOW)
         private val KEY_ICON_ART = intPreferencesKey(IconLook.KEY_ART)
-        private val KEY_ICON_SHINE = stringPreferencesKey(IconLook.KEY_SHINE)
 
         @Volatile
         private var instance: SettingsStore? = null
