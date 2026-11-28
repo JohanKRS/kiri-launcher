@@ -24,6 +24,11 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   troca. Solto em cima de um app ou de uma pasta, ele some aos poucos até entrar, sem piscar no
   fim; vale também para os itens arrastados dentro da própria tela inicial (#27).
 
+### Widgets
+- A barrinha de rolagem do Mercado só aparece enquanto a lista se move: surge suave quando o
+  dedo começa a rolar, fica até a lista assentar num item inteiro e some suave um instante depois.
+  Antes ela ficava sempre visível, um pouco apagada, quando havia mais itens do que cabiam (#29).
+
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
   feitas de cinco camadas empilhadas, e cada degrau aparecia como uma linha, ainda mais numa TV
