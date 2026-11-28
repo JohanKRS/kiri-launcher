@@ -99,9 +99,10 @@ enum class GlassShine(val key: String, val tiltDegrees: Float, val glow: Float) 
     OFF("off", 0f, 0f),
     // The light now comes from the edge of the tile meeting the light at another angle, which
     // reads fainter than a band over the whole icon: it is brighter, and the lean is smaller.
-    LIGHT("light", 3f, 0.24f),
-    MEDIUM("medium", 4.2f, 0.34f),
-    STRONG("strong", 5.5f, 0.44f);
+    // The glow is how bright the light is at full lean, at the brightest point.
+    LIGHT("light", 3f, 0.38f),
+    MEDIUM("medium", 4.2f, 0.52f),
+    STRONG("strong", 5.5f, 0.66f);
 
     companion object {
         fun fromKey(key: String?): GlassShine? = entries.firstOrNull { it.key == key }
