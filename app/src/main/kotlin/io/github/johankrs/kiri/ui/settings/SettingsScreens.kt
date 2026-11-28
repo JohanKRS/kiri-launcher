@@ -110,6 +110,9 @@ fun SettingsIndexScreen(
     /** Light or dark, chosen right here; the row is left out without [onTheme]. */
     theme: Theme = Theme.SYSTEM,
     onTheme: ((Theme) -> Unit)? = null,
+    /** Leads to the colour of all glass; [glassColorSummary] says what it is now. */
+    onOpenGlassColor: (() -> Unit)? = null,
+    glassColorSummary: String = "",
 ) {
     SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onBack, focusFirst = true) {
         Column(
@@ -152,6 +155,13 @@ fun SettingsIndexScreen(
                         title = stringResource(R.string.settings_drawer_look),
                         summary = stringResource(R.string.settings_drawer_look_summary),
                         onClick = onOpenDrawerLook,
+                    )
+                }
+                if (onOpenGlassColor != null) {
+                    SettingsLinkRow(
+                        title = stringResource(R.string.glass_color),
+                        summary = glassColorSummary,
+                        onClick = onOpenGlassColor,
                     )
                 }
                 if (onOpenIcons != null) {

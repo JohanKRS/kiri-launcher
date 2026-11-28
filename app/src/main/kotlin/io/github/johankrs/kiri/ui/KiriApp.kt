@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -95,6 +96,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import io.github.johankrs.kiri.KiriAccessibilityService
+import io.github.johankrs.kiri.KiriLiveWallpaper
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.FormFactor
@@ -124,7 +126,9 @@ import io.github.johankrs.kiri.core.layout.withoutFolder
 import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.FolderGround
 import io.github.johankrs.kiri.core.look.FolderLook
+import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.look.GlassBevel
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.HomeStyle
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.core.look.LabelLook
@@ -155,6 +159,8 @@ import io.github.johankrs.kiri.ui.settings.BackupScreen
 import io.github.johankrs.kiri.ui.settings.DrawerLookScreen
 import io.github.johankrs.kiri.ui.settings.FolderSettingsScreen
 import io.github.johankrs.kiri.ui.settings.GestureSettingsScreen
+import io.github.johankrs.kiri.ui.settings.GlassColorScreen
+import io.github.johankrs.kiri.ui.settings.glassColorSummary
 import io.github.johankrs.kiri.ui.settings.Glyph
 import io.github.johankrs.kiri.ui.settings.GridSettingsScreen
 import io.github.johankrs.kiri.ui.settings.HiddenAppsScreen
@@ -174,7 +180,11 @@ import io.github.johankrs.kiri.ui.settings.LiveWallpaperScreen
 import io.github.johankrs.kiri.ui.settings.WallpaperScreen
 import io.github.johankrs.kiri.ui.settings.labelRes
 import io.github.johankrs.kiri.ui.theme.Backdrop
+import io.github.johankrs.kiri.ui.theme.GlassColors
 import io.github.johankrs.kiri.ui.theme.GlassPanes
+import io.github.johankrs.kiri.ui.theme.LocalGlassColors
+import io.github.johankrs.kiri.ui.theme.liveColorHue
+import io.github.johankrs.kiri.ui.theme.wallpaperHueOf
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.LocalBackdrop
 import io.github.johankrs.kiri.ui.theme.LocalGlassTile
@@ -253,6 +263,9 @@ private enum class Screen {
 
     /** What the accessibility service is for, before Android's settings open for it. */
     LOCK_DISCLOSURE,
+
+    /** The colour of glass: of all of it, or of one icon or widget (see `glassColorFor`). */
+    GLASS_COLOR_SETTINGS,
 }
 
 private val ScreenStackSaver = Saver<List<Screen>, String>(
@@ -476,6 +489,8 @@ fun KiriApp(
     var openWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
     // The app whose icon is being chosen, by key.
     var iconPickerKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // Whose glass gets its colour: null for all glass, else an app or a widget (see GlassColorFor).
+    var glassColorFor by rememberSaveable { mutableStateOf<String?>(null) }
     // What the long-press menu is about, if it is open.
     var menuTarget by remember { mutableStateOf<MenuTarget?>(null) }
     // An app held in the drawer (non-observed holder), and the app carried from there to the home screen.
@@ -951,7 +966,23 @@ fun KiriApp(
     val theme = loaded.theme ?: Theme.default(tv = root == Screen.TV_HOME)
     val dark = theme.isDark(systemDark = isSystemInDarkTheme())
 
-    KiriTheme(dark = dark, labelLook = labelLook, glassTile = glassTile) {
+    // The colour seen most in the wallpaper, for glass that takes it: read from Kiri's blurred
+    // picture of the wallpaper, or from the colours of Kiri's own live wallpaper.
+    val wallpaperImage = backdrop.image
+    val tvLook = loaded.tv.look
+    val wallpaperHue by produceState<Float?>(null, wallpaperImage, loaded.liveLook, tvLook.wallpaper, tvLook.liveColor, root) {
+        value = withContext(Dispatchers.Default) {
+            when {
+                root == Screen.TV_HOME && tvLook.wallpaper.live != null -> liveColorHue(tvLook.liveColor)
+                wallpaperImage != null -> wallpaperHueOf(wallpaperImage)
+                KiriLiveWallpaper.isOn(context) -> liveColorHue(loaded.liveLook.color)
+                else -> null
+            }
+        }
+    }
+    val glassColors = remember(loaded.glassColor, wallpaperHue) { GlassColors(loaded.glassColor, wallpaperHue) }
+
+    KiriTheme(dark = dark, labelLook = labelLook, glassTile = glassTile, glassColors = glassColors) {
         val settingsOpen = current != Screen.HOME && current != Screen.DRAWER && current != Screen.TV_HOME
         // The list keeps its place between its own screens, and starts from the top the next
         // time the settings are opened.
@@ -972,7 +1003,7 @@ fun KiriApp(
         // it. They catch up once, as the settings start to go.
         val behindHolder = remember { arrayOfNulls<Behind>(1) }
         val behind = behindHolder[0]?.takeIf { covered }
-            ?: Behind(homeLayout, homeSpec, drawerSpec, drawerLook, labelLook, glassTile, loaded.iconSettings, loaded.folderLook)
+            ?: Behind(homeLayout, homeSpec, drawerSpec, drawerLook, labelLook, glassTile, loaded.iconSettings, loaded.folderLook, glassColors)
                 .also { behindHolder[0] = it }
         // The settings screen on show. It outlives `current` so the last one can fade out.
         val lastSettings = remember { arrayOf(Screen.SETTINGS) }
@@ -1065,6 +1096,7 @@ fun KiriApp(
             CompositionLocalProvider(
                 LocalLabelLook provides behind.labelLook,
                 LocalGlassTile provides behind.glassTile,
+                LocalGlassColors provides behind.glassColors,
                 LocalIconSettings provides behind.iconSettings,
                 LocalFolderLook provides behind.folderLook,
                 LocalFolderOpening provides folderOpening,
@@ -1340,6 +1372,7 @@ fun KiriApp(
                                 (targetState == Screen.BACKUP && initialState == Screen.BACKUP_RESTORE) ||
                                 (targetState == Screen.BACKUP && initialState == Screen.BACKUP_AUTO) ||
                                 (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_PICTURE) ||
+                                (targetState == Screen.ICON_PICKER && initialState == Screen.GLASS_COLOR_SETTINGS) ||
                                 initialState == Screen.LOCK_DISCLOSURE
                             val direction = if (back) -1 else 1
                             val slide = tween<IntOffset>((280 * pace).roundToInt())
@@ -1374,6 +1407,11 @@ fun KiriApp(
                                 onOpenAppIcon = { push(Screen.APP_ICON_SETTINGS) },
                                 theme = theme,
                                 onTheme = { chosen -> scope.launch { settings.setTheme(chosen) } },
+                                onOpenGlassColor = {
+                                    glassColorFor = null
+                                    push(Screen.GLASS_COLOR_SETTINGS)
+                                },
+                                glassColorSummary = glassColorSummary(loaded.glassColor),
                                 onOpenTvScreen = if (root == Screen.TV_HOME) { { push(Screen.TV_SCREEN_SETTINGS) } } else null,
                                 onOpenTvHomeButton = if (root == Screen.TV_HOME) { { push(Screen.TV_HOME_BUTTON) } } else null,
                                 tvHomeButtonSummary = if (root == Screen.TV_HOME) {
@@ -1677,7 +1715,103 @@ fun KiriApp(
                                     onGroundChange = { ground -> scope.launch { settings.setIconGround(app.key, ground) } },
                                     onRename = { name -> scope.launch { settings.setAppName(app.key, name) } },
                                     onBack = pop,
+                                    glassColor = icons.colors[app.key] ?: GlassColor.AsAll,
+                                    onOpenGlassColor = {
+                                        glassColorFor = GlassColorFor.app(app.key)
+                                        push(Screen.GLASS_COLOR_SETTINGS)
+                                    },
                                 )
+                            }
+
+                            Screen.GLASS_COLOR_SETTINGS -> {
+                                val forApp = GlassColorFor.appOf(glassColorFor)?.let { appsByKey[it] }
+                                val forWidget = GlassColorFor.widgetOf(glassColorFor)?.let { itemId ->
+                                    homeLayout.item(itemId)?.content as? ItemContent.AppWidget
+                                }
+                                val samples = remember(homeLayout, shownApps) {
+                                    val onHome = homeLayout.items.mapNotNull { item ->
+                                        (item.content as? ItemContent.App)?.let { appsByKey[it.appKey] }
+                                    }
+                                    (onHome + shownApps).distinctBy { it.key }.take(GLASS_SAMPLE_APPS)
+                                }
+                                when {
+                                    forApp != null -> {
+                                        val icons = loaded.iconSettings
+                                        val iconPx = with(density) { homeSpec.iconSizeDp.dp.roundToPx() }
+                                        val shown by rememberAppIcon(forApp, repository, iconPx)
+                                        GlassColorScreen(
+                                            title = stringResource(R.string.glass_color_of, forApp.label),
+                                            color = icons.colors[forApp.key] ?: GlassColor.AsAll,
+                                            choices = GlassColor.ONE,
+                                            onChange = { next -> scope.launch { settings.setIconGlassColor(forApp.key, next) } },
+                                            onBack = pop,
+                                            note = if (shown?.plate == false) stringResource(R.string.glass_color_icon_off_glass) else null,
+                                            preview = { draft ->
+                                                // Its icon with the colour being chosen, beside some with that of all glass.
+                                                val drafted = remember(icons, draft) { icons.copy(colors = icons.colors + (forApp.key to draft)) }
+                                                CompositionLocalProvider(LocalIconSettings provides drafted) {
+                                                    GlassSamples(
+                                                        panes = emptyList(),
+                                                        apps = listOf(forApp),
+                                                        spec = homeSpec.copy(showLabels = true),
+                                                        repository = repository,
+                                                        labelStyle = homeLabelStyle(),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+
+                                    forWidget != null -> {
+                                        val content = forWidget
+                                        val facts = remember(content, systemWidgets.revision) {
+                                            widgetFacts(context, content, widgets, systemWidgets)
+                                        }
+                                        val label = facts?.label.orEmpty()
+                                        val look = loaded.widgetLooks[content.appWidgetId] ?: WidgetLook.AsMade
+                                        GlassColorScreen(
+                                            title = stringResource(R.string.glass_color_of, label),
+                                            color = look.color,
+                                            choices = GlassColor.ONE,
+                                            onChange = { next -> scope.launch { settings.setWidgetLook(content.appWidgetId, look.copy(color = next)) } },
+                                            onBack = pop,
+                                            preview = { draft ->
+                                                GlassSamples(
+                                                    panes = listOf((look.glass ?: GlassStyle.DEFAULT) to label),
+                                                    apps = emptyList(),
+                                                    spec = homeSpec,
+                                                    repository = repository,
+                                                    labelStyle = homeLabelStyle(),
+                                                    finish = LocalGlassColors.current.finishOf(draft),
+                                                )
+                                            },
+                                        )
+                                    }
+
+                                    // The app or the widget went away while this was open.
+                                    glassColorFor != null -> LaunchedEffect(Unit) { pop() }
+
+                                    else -> GlassColorScreen(
+                                        title = stringResource(R.string.glass_color),
+                                        color = loaded.glassColor,
+                                        choices = GlassColor.ALL_GLASS,
+                                        onChange = { next -> scope.launch { settings.setGlassColor(next) } },
+                                        onBack = pop,
+                                        preview = { draft ->
+                                            // Each style of glass, and the icons of the home screen.
+                                            val drafted = remember(draft, wallpaperHue) { GlassColors(draft, wallpaperHue) }
+                                            CompositionLocalProvider(LocalGlassColors provides drafted) {
+                                                GlassSamples(
+                                                    panes = GlassStyle.entries.map { it to stringResource(it.labelRes()) },
+                                                    apps = if (root == Screen.TV_HOME) emptyList() else samples,
+                                                    spec = homeSpec.copy(showLabels = false),
+                                                    repository = repository,
+                                                    labelStyle = homeLabelStyle(),
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
                             }
 
                             Screen.HOME_GRID_SETTINGS -> GridSettingsScreen(
@@ -2052,13 +2186,25 @@ fun KiriApp(
                                 ),
                             )
                         }
+                        // Dressed in glass, it can have a colour of its own: on a screen of its own,
+                        // for the wheel.
+                        val colorAction = if (glass == null) {
+                            null
+                        } else {
+                            MenuAction(stringResource(R.string.glass_color), Glyph.COLOR) {
+                                closeMenu()
+                                glassColorFor = GlassColorFor.widget(item.id)
+                                push(Screen.GLASS_COLOR_SETTINGS)
+                            }
+                        }
                         MenuContent(
                             title = stringResource(R.string.widget_look_of, facts.label),
                             anchor = target.anchor,
-                            actions = listOf(
+                            actions = listOfNotNull(
                                 MenuAction(stringResource(R.string.action_back), Glyph.BACK) {
                                     menuTarget = MenuTarget.Widget(item.id, target.anchor)
                                 },
+                                colorAction,
                             ),
                             steppers = listOf(glassStepper) + dressed,
                             packageName = facts.packageName,
@@ -2188,6 +2334,7 @@ private class Behind(
     val glassTile: GlassBevel.Tile?,
     val iconSettings: IconSettings,
     val folderLook: FolderLook,
+    val glassColors: GlassColors,
 )
 
 /**
@@ -2323,7 +2470,9 @@ fun DrawerSurface(
     settle: (() -> Float)? = null,
     sheet: (DrawScope.(tint: Color) -> Unit)? = null,
 ) {
-    val glass = look.glass.spec(look.opacityPercent)
+    // The sheet is glass too: it takes the colour and clarity of all glass.
+    val finish = LocalGlassColors.current.finish
+    val glass = look.glass.spec(finish.opacityOf(look.opacityPercent), finish.tint)
     val currentPull by rememberUpdatedState(pull)
 
     val sheetScroll = remember {
@@ -2400,3 +2549,23 @@ fun DrawerSurface(
         }
     }
 }
+
+/**
+ * Whose glass the colour screen is for, kept as text so it survives a rotation: nothing for all
+ * glass, else one app's icon or one widget of the home screen.
+ */
+private object GlassColorFor {
+    private const val APP = "app:"
+    private const val WIDGET = "widget:"
+
+    fun app(appKey: String): String = APP + appKey
+
+    fun widget(itemId: Long): String = WIDGET + itemId
+
+    fun appOf(text: String?): String? = text?.takeIf { it.startsWith(APP) }?.removePrefix(APP)
+
+    fun widgetOf(text: String?): Long? = text?.takeIf { it.startsWith(WIDGET) }?.removePrefix(WIDGET)?.toLongOrNull()
+}
+
+/** How many icons the colour of all glass is tried on. */
+private const val GLASS_SAMPLE_APPS = 4

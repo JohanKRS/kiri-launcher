@@ -37,6 +37,7 @@ import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.layout.mirrorFolders
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.FolderLook
 import io.github.johankrs.kiri.core.look.IconChoice
@@ -98,6 +99,8 @@ data class LauncherSettings(
     val theme: Theme? = null,
     /** Kiri's own live wallpaper on a phone or tablet. */
     val liveLook: LiveLook = LiveLook(),
+    /** The colour and clarity of all glass. */
+    val glassColor: GlassColor = GlassColor.Plain,
 )
 
 /** The launcher's saved settings. Which keys exist and what they mean is decided in `core`. */
@@ -147,6 +150,7 @@ class SettingsStore private constructor(context: Context) {
                 tv = preferences.readTvSettings(),
                 theme = Theme.fromKey(preferences[strKey(Theme.KEY)]),
                 liveLook = LiveLook.fromStored(preferences[KEY_LIVE_LOOK]),
+                glassColor = GlassColor.decode(preferences[strKey(GlassColor.KEY)], GlassColor.Plain),
             )
         }
         .distinctUntilChanged()
@@ -421,6 +425,22 @@ class SettingsStore private constructor(context: Context) {
         }
     }
 
+    /**
+     * Sets the colour and clarity of the glass under the icon of one app, everywhere the app is
+     * shown. Null, or a colour that follows all glass, goes back to what all glass has.
+     */
+    suspend fun setIconGlassColor(appKey: String, color: GlassColor?) {
+        store.edit { preferences ->
+            val key = strKey(GlassColor.appKey(appKey))
+            if (color == null || color == GlassColor.AsAll) preferences.remove(key) else preferences[key] = color.encode()
+        }
+    }
+
+    /** Sets the colour and clarity of all glass. */
+    suspend fun setGlassColor(color: GlassColor) {
+        store.edit { preferences -> preferences[strKey(GlassColor.KEY)] = color.encode() }
+    }
+
     /** Gives every app back the size of drawing and the background that all icons share. */
     suspend fun clearIconArts() {
         store.edit { preferences ->
@@ -692,6 +712,7 @@ class SettingsStore private constructor(context: Context) {
         val choices = HashMap<String, IconChoice>()
         val artPercents = HashMap<String, Int>()
         val grounds = HashMap<String, IconGround>()
+        val colors = HashMap<String, GlassColor>()
         for ((key, value) in asMap()) {
             val name = key.name
             IconChoice.appKeyOf(name)?.let { appKey ->
@@ -703,6 +724,9 @@ class SettingsStore private constructor(context: Context) {
             IconLook.appKeyOfGround(name)?.let { appKey ->
                 IconGround.fromKey(value as? String)?.let { grounds[appKey] = it }
             }
+            GlassColor.appKeyOf(name)?.let { appKey ->
+                (value as? String)?.let { colors[appKey] = GlassColor.decode(it, GlassColor.AsAll) }
+            }
         }
         return IconSettings(
             look = IconLook.fromStored(
@@ -713,6 +737,7 @@ class SettingsStore private constructor(context: Context) {
             choices = choices,
             artPercents = artPercents,
             grounds = grounds,
+            colors = colors,
         )
     }
 

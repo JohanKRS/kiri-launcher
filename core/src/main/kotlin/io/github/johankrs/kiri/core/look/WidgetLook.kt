@@ -21,6 +21,8 @@ data class WidgetLook(
     val kiriFont: Boolean = true,
     /** How far the widget stays from the edge of the glass, one of [MARGIN_LEVELS]. */
     val marginLevel: Int = 0,
+    /** The colour of the glass: as all glass until one is chosen for this widget. */
+    val color: GlassColor = GlassColor.AsAll,
 ) {
     val hidesBackground: Boolean get() = glass != null && !ownBackground
 
@@ -47,7 +49,7 @@ data class WidgetLook(
         "$COLORS=${flag(kiriColors)}",
         "$FONT=${flag(kiriFont)}",
         "$MARGIN=$marginLevel",
-    ).joinToString(SEPARATOR)
+    ).plus(color.parts(COLOR_PREFIX).map { (name, value) -> "$name=$value" }).joinToString(SEPARATOR)
 
     companion object {
         /** A widget shown as its app made it. */
@@ -64,6 +66,7 @@ data class WidgetLook(
         private const val COLORS = "colors"
         private const val FONT = "font"
         private const val MARGIN = "margin"
+        private const val COLOR_PREFIX = "color."
         private const val NO_GLASS = "none"
         private const val SEPARATOR = ";"
         private const val KEY_START = "appwidget."
@@ -88,6 +91,7 @@ data class WidgetLook(
                 kiriColors = parts[COLORS]?.let { it == "1" } ?: fresh.kiriColors,
                 kiriFont = parts[FONT]?.let { it == "1" } ?: fresh.kiriFont,
                 marginLevel = parts[MARGIN]?.toIntOrNull()?.coerceIn(MARGIN_LEVELS) ?: fresh.marginLevel,
+                color = GlassColor.fromParts(parts, COLOR_PREFIX, fresh.color),
             )
         }
 

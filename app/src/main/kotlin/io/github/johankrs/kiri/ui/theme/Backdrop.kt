@@ -44,6 +44,8 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import io.github.johankrs.kiri.core.look.LiveColor
+import io.github.johankrs.kiri.core.look.WallpaperHue
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -310,3 +312,24 @@ fun WallpaperStandIn(
         }
     }
 }
+
+/**
+ * The colour seen most in [image], a picture of the wallpaper, for glass that takes the
+ * wallpaper's colour; null for a nearly grey one. Reads a small copy: call it off the main thread.
+ */
+fun wallpaperHueOf(image: ImageBitmap): Float? {
+    val picture = image.asAndroidBitmap()
+    if (picture.width <= 0 || picture.height <= 0) return null
+    val width = HUE_SAMPLE_SIDE
+    val height = (HUE_SAMPLE_SIDE * picture.height / picture.width).coerceIn(1, HUE_SAMPLE_SIDE * 4)
+    val small = android.graphics.Bitmap.createScaledBitmap(picture, width, height, true)
+    val pixels = IntArray(width * height)
+    small.getPixels(pixels, 0, width, 0, 0, width, height)
+    if (small !== picture) small.recycle()
+    return WallpaperHue.of(pixels)
+}
+
+/** The colour of Kiri's own live wallpaper in [color], for glass that takes the wallpaper's colour. */
+fun liveColorHue(color: LiveColor): Float? = WallpaperHue.of(intArrayOf(color.ground, color.deep, color.top))
+
+private const val HUE_SAMPLE_SIDE = 48

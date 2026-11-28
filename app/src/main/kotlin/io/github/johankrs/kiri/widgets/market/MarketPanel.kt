@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.market.MarketLayout
@@ -191,7 +192,7 @@ fun MarketPanel(
 
     BoxWithConstraints(
         modifier = modifier
-            .kiriGlass(settings.glass, shape, settings.opacityPercent)
+            .kiriGlass(settings.glass, shape, settings.opacityPercent, finish = LocalGlassColors.current.finishOf(settings.color))
             .panePress(press, glass.content),
     ) {
         if (rows.isEmpty()) {

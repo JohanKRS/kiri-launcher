@@ -83,18 +83,23 @@ private val DarkColors = KiriColors(
 
 private val LocalKiriColors = staticCompositionLocalOf { LightColors }
 
-/** The colours for the device's light or dark mode, and [labelLook] for the names of apps. */
+/**
+ * The colours for the device's light or dark mode, [labelLook] for the names of apps, and the
+ * tile and colour of glass.
+ */
 @Composable
 fun KiriTheme(
     dark: Boolean = isSystemInDarkTheme(),
     labelLook: LabelLook = LabelLook(),
     glassTile: GlassBevel.Tile? = null,
+    glassColors: GlassColors = GlassColors(),
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalKiriColors provides if (dark) DarkColors else LightColors,
         LocalLabelLook provides labelLook,
         LocalGlassTile provides glassTile,
+        LocalGlassColors provides glassColors,
         content = content,
     )
 }

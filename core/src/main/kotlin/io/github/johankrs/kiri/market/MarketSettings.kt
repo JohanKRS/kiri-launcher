@@ -3,6 +3,7 @@ package io.github.johankrs.kiri.market
 import io.github.johankrs.kiri.core.layout.CellSpan
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.WidgetSpec
+import io.github.johankrs.kiri.core.look.GlassColor
 
 /**
  * Where the prices come from, by the name it is saved under: [OFFICIAL], or the key of a
@@ -28,6 +29,8 @@ data class MarketSettings(
     val refreshMinutes: Int = 30,
     val showChart: Boolean = true,
     val source: MarketSource = MarketSource.DEFAULT,
+    /** The colour of the widget's glass: as all glass until one is chosen for it. */
+    val color: GlassColor = GlassColor.AsAll,
 ) {
     fun coerced(): MarketSettings = copy(
         opacityPercent = opacityPercent.coerceIn(GlassStyle.OPACITY_PERCENT),

@@ -1,5 +1,9 @@
 package io.github.johankrs.kiri.ui.tv
 
+import io.github.johankrs.kiri.core.GlassStyle
+import io.github.johankrs.kiri.core.look.GlassFinish
+import io.github.johankrs.kiri.ui.theme.spec
+import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import android.text.format.DateFormat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -133,6 +137,8 @@ private fun WidgetSlot(
     val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White.copy(alpha = 0.92f)
     val corner = 22f
     val shape = RoundedCornerShape(units.dp(corner))
+    val finish = LocalGlassColors.current.finish
+    val pane = remember(finish) { widgetGlass(finish) }
     Box(
         Modifier
             .offset(units.dp(x), units.dp(box.top))
@@ -159,7 +165,7 @@ private fun WidgetSlot(
                 this.shape = shape
                 clip = true
             }
-            .background(WidgetGlass)
+            .background(pane)
             .drawBehind {
                 val r = units.px(corner)
                 val line = units.px(1f)
@@ -233,7 +239,19 @@ private const val WIDGET_LIFT_BLUR = 8f
 private const val WIDGET_LIFT_DROP = 8f
 private const val WIDGET_LIFT_SHADOW = 0.12f
 
-private val WidgetGlass = Brush.verticalGradient(listOf(Color(0x660E2027), Color(0x7A0E2027)))
+/**
+ * The glass of the TV's widgets: smoky, a little darker at the bottom, in the colour and clarity
+ * chosen for all glass. A brush made once for each, so the widgets draw no more than before.
+ */
+private fun widgetGlass(finish: GlassFinish): Brush = Brush.verticalGradient(
+    listOf(
+        GlassStyle.FUME.spec(finish.opacityOf(WIDGET_GLASS_TOP), finish.tint).fill,
+        GlassStyle.FUME.spec(finish.opacityOf(WIDGET_GLASS_BOTTOM), finish.tint).fill,
+    ),
+)
+
+private const val WIDGET_GLASS_TOP = 40
+private const val WIDGET_GLASS_BOTTOM = 48
 
 /** The time, large, and the day under it. The wider the widget, the larger the time. */
 @Composable

@@ -6,6 +6,7 @@ import io.github.johankrs.kiri.core.HiddenApps
 import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconLook
 import io.github.johankrs.kiri.market.Watchlist
@@ -54,7 +55,7 @@ data class BackupSummary(
             var names = 0
             var hidden = 0
             for ((key, value) in settings) {
-                (IconChoice.appKeyOf(key) ?: IconLook.appKeyOfArt(key) ?: IconLook.appKeyOfGround(key))?.let { iconApps += it }
+                (IconChoice.appKeyOf(key) ?: IconLook.appKeyOfArt(key) ?: IconLook.appKeyOfGround(key) ?: GlassColor.appKeyOf(key))?.let { iconApps += it }
                 if (AppNames.appKeyOf(key) != null) names++
                 if (HiddenApps.appKeyOf(key) != null && value == StoredValue.Flag(true)) hidden++
             }

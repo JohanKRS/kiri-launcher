@@ -36,11 +36,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +66,7 @@ import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.isTelevision
 import io.github.johankrs.kiri.ui.tv.TvMarketPreview
 import io.github.johankrs.kiri.core.GlassStyle
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.layout.CellSpan
 import io.github.johankrs.kiri.market.Instrument
 import io.github.johankrs.kiri.market.KeyService
@@ -74,13 +75,15 @@ import io.github.johankrs.kiri.market.MarketRepository
 import io.github.johankrs.kiri.market.MarketSettings
 import io.github.johankrs.kiri.market.MarketWidgetSpec
 import io.github.johankrs.kiri.market.WatchEntry
+import io.github.johankrs.kiri.ui.settings.GlassColorControls
 import io.github.johankrs.kiri.ui.settings.SectionTitle
 import io.github.johankrs.kiri.ui.settings.SettingsScaffold
 import io.github.johankrs.kiri.ui.settings.StepperCard
 import io.github.johankrs.kiri.ui.settings.ToggleCard
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 /**
  * Everything about the market widget on one screen: the widget itself at the top, changing as
@@ -93,7 +96,6 @@ fun MarketSettingsScreen(
     repository: MarketRepository,
     onBack: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val stored by store.prefs.collectAsState(initial = null)
     // The screen keeps its own working copy, so the preview follows every tap at once.
     var draft by remember { mutableStateOf<MarketPrefs?>(null) }
@@ -103,9 +105,13 @@ fun MarketSettingsScreen(
         SettingsScaffold(title = title, onBack = onBack) {}
         return
     }
+    // Saved one at a time, the newest first: a drag on the colour wheel changes the widget at
+    // every move, and the disk only needs the last of them.
+    val unsaved = remember { MutableStateFlow<MarketPrefs?>(null) }
+    LaunchedEffect(store) { unsaved.filterNotNull().collect { store.save(it) } }
     val change: (MarketPrefs) -> Unit = { next ->
         draft = next
-        scope.launch { store.save(next) }
+        unsaved.value = next
     }
 
     MarketAutoRefresh(controller, prefs)
@@ -418,6 +424,15 @@ private fun SizeAndLook(
                 .fillMaxHeight(),
         )
     }
+    // The colour of its glass. Its opacity above is how clear it is, so there is no second one.
+    SectionTitle(stringResource(R.string.glass_color))
+    GlassColorControls(
+        color = settings.color,
+        onChange = { setSettings(settings.copy(color = it)) },
+        choices = GlassColor.ONE,
+        showClarity = false,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**

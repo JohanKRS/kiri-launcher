@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.look.GlassBevel
+import io.github.johankrs.kiri.core.look.GlassColor
+import io.github.johankrs.kiri.core.look.GlassFinish
+import io.github.johankrs.kiri.core.look.GlassTint
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -52,12 +55,17 @@ data class GlassSpec(
     val divider: Color,
 )
 
-/** The colours of this style with the pane at [opacityPercent]. */
-fun GlassStyle.spec(opacityPercent: Int = defaultOpacityPercent): GlassSpec {
+/**
+ * The colours of this style with the pane at [opacityPercent], and of the colour of [tint] where
+ * there is one. Only the pane takes the colour: its outline and what is written on it stay, and
+ * the tint keeps the pane light or dark enough for them (see [GlassTint]).
+ */
+fun GlassStyle.spec(opacityPercent: Int = defaultOpacityPercent, tint: GlassTint? = null): GlassSpec {
     val alpha = opacityPercent.coerceIn(0, 100) / 100f
+    val pane = Color(if (tint == null) fill else TintedPanes.fill(this, tint)).copy(alpha = alpha)
     return when (this) {
         GlassStyle.FUME -> GlassSpec(
-            fill = Color(0xFF0E2027).copy(alpha = alpha),
+            fill = pane,
             edge = Color.White.copy(alpha = 0.22f),
             highlight = Color.White.copy(alpha = 0.40f),
             content = Color.White,
@@ -66,7 +74,7 @@ fun GlassStyle.spec(opacityPercent: Int = defaultOpacityPercent): GlassSpec {
         )
 
         GlassStyle.CRISTAL -> GlassSpec(
-            fill = Color(0xFF122C34).copy(alpha = alpha),
+            fill = pane,
             edge = Color.White.copy(alpha = 0.50f),
             highlight = Color.White.copy(alpha = 0.85f),
             content = Color.White,
@@ -75,7 +83,7 @@ fun GlassStyle.spec(opacityPercent: Int = defaultOpacityPercent): GlassSpec {
         )
 
         GlassStyle.NEVOA -> GlassSpec(
-            fill = Color(0xFFF0F6F5).copy(alpha = alpha),
+            fill = pane,
             edge = Color.White.copy(alpha = 0.70f),
             highlight = Color.White.copy(alpha = 0.95f),
             content = Color(0xFF10262D),
@@ -84,6 +92,39 @@ fun GlassStyle.spec(opacityPercent: Int = defaultOpacityPercent): GlassSpec {
         )
     }
 }
+
+/**
+ * The colours tints give panes, worked out once each: a tint is chosen far less often than glass
+ * is drawn.
+ */
+private object TintedPanes {
+    private data class Key(val style: GlassStyle, val tint: GlassTint)
+
+    private val fills = LruCache<Key, Int>(MOST)
+
+    fun fill(style: GlassStyle, tint: GlassTint): Int {
+        val key = Key(style, tint)
+        return fills.get(key) ?: tint.fillOf(style).also { fills.put(key, it) }
+    }
+
+    private const val MOST = 48
+}
+
+/**
+ * The colour and clarity chosen for all glass, and what those of single icons and widgets are
+ * worked out from. [wallpaperHue] is the colour seen most in the wallpaper, where Kiri knows it.
+ */
+@Immutable
+data class GlassColors(val all: GlassColor = GlassColor.Plain, val wallpaperHue: Float? = null) {
+    /** How all glass ends up. */
+    val finish: GlassFinish = all.finishOver(GlassColor.Plain, wallpaperHue)
+
+    /** How glass whose own colour is [own] ends up, which may be to look like all glass. */
+    fun finishOf(own: GlassColor): GlassFinish = own.finishOver(all, wallpaperHue)
+}
+
+/** The colour of the glass below this point. */
+val LocalGlassColors = compositionLocalOf { GlassColors() }
 
 /**
  * The tile of glass the icons are, which panels, widgets and menus are made of too: how deep
@@ -113,10 +154,11 @@ fun Modifier.kiriGlass(
     opacityPercent: Int = style.defaultOpacityPercent,
     edge: Boolean = true,
     vivid: Boolean = false,
+    finish: GlassFinish = LocalGlassColors.current.finish,
 ): Modifier {
     val tile = LocalGlassTile.current?.takeIf { edge && it.depth > 0f && shape is CornerBasedShape }
     val percent = if (vivid && LocalBackdrop.current?.image == null) maxOf(opacityPercent, VIVID_ALONE_OPACITY) else opacityPercent
-    val fill = style.spec(percent).fill
+    val fill = style.spec(finish.opacityOf(percent), finish.tint).fill
     return if (tile != null) {
         this
             .glassShadow(shape, tile)
@@ -139,9 +181,15 @@ fun Modifier.kiriGlass(
  * can be faded one by one, as a folder does while its outline turns from one into another.
  */
 @Composable
-fun Modifier.glassBody(style: GlassStyle, shape: Shape, opacityPercent: Int, vivid: Boolean = false): Modifier {
+fun Modifier.glassBody(
+    style: GlassStyle,
+    shape: Shape,
+    opacityPercent: Int,
+    vivid: Boolean = false,
+    finish: GlassFinish = LocalGlassColors.current.finish,
+): Modifier {
     val percent = if (vivid && LocalBackdrop.current?.image == null) maxOf(opacityPercent, VIVID_ALONE_OPACITY) else opacityPercent
-    return clip(shape).backdrop(vivid = vivid).background(style.spec(percent).fill)
+    return clip(shape).backdrop(vivid = vivid).background(style.spec(finish.opacityOf(percent), finish.tint).fill)
 }
 
 /**
@@ -193,9 +241,10 @@ fun Modifier.kiriGlassPlate(
     shape: Shape,
     opacityPercent: Int = style.defaultOpacityPercent,
     edge: Boolean = true,
+    finish: GlassFinish = GlassFinish.Plain,
 ): Modifier = this
     .backdrop(shape)
-    .background(style.spec(opacityPercent).fill, shape)
+    .background(style.spec(finish.opacityOf(opacityPercent), finish.tint).fill, shape)
     .then(if (edge) Modifier.kiriGlassEdge(style, shape) else Modifier)
 
 /**
