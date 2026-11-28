@@ -160,3 +160,4 @@ O Kiri não coleta nada e não tem conta, anúncio nem análise de uso. Ver
 
 O Kiri é software livre, sob a [GNU General Public License v3.0](LICENSE). A fonte Figtree vem com
 a sua própria licença, a SIL Open Font License, em [licenses/Figtree-OFL.txt](licenses/Figtree-OFL.txt).
+O código QR da TV é desenhado com a biblioteca QR Code generator, do Project Nayuki, sob a licença MIT, em [licenses/QR-Code-generator-MIT.txt](licenses/QR-Code-generator-MIT.txt).

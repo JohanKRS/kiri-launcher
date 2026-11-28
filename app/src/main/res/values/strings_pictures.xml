@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The person's pictures, kept by Kiri, that take turns as the wallpaper: on the TV and on a phone or tablet. -->
+    <string name="pictures_title">Your pictures</string>
+    <string name="pictures_add">Add</string>
+    <string name="pictures_now">Now</string>
+    <string name="pictures_show_now">Show now</string>
+    <string name="pictures_remove">Remove</string>
+    <plurals name="pictures_count">
+        <item quantity="one">1 picture</item>
+        <item quantity="other">%d pictures</item>
+    </plurals>
+    <string name="pictures_empty">No pictures yet. Add some from the TV, a USB drive or your phone.</string>
+    <string name="pictures_empty_phone">No pictures yet. Add some from your photos.</string>
+    <string name="pictures_turns">With two or more, they take turns as the wallpaper.</string>
+    <string name="pictures_row_none">From the TV, a USB drive or your phone</string>
+    <!-- %1$s is how many pictures there are ("3 pictures"). -->
+    <string name="pictures_row_summary">%1$s. Add, remove or show one now</string>
+
+    <!-- Choosing pictures on the TV: the TV's own and those of a USB drive, by where they are. -->
+    <string name="pick_title">Choose pictures</string>
+    <string name="pick_all">All</string>
+    <string name="pick_downloads">Downloads</string>
+    <string name="pick_pictures">Pictures</string>
+    <string name="pick_camera">Camera</string>
+    <string name="pick_screenshots">Screenshots</string>
+    <string name="pick_drive">USB drive</string>
+    <string name="pick_from_phone">From your phone</string>
+    <string name="pick_other_app">Another app</string>
+    <plurals name="pick_add">
+        <item quantity="one">Add 1 picture</item>
+        <item quantity="other">Add %d pictures</item>
+    </plurals>
+    <string name="pick_adding">Adding…</string>
+    <string name="pick_hint">OK marks a picture. Mark as many as you like.</string>
+    <string name="pick_none_here">No pictures here.</string>
+    <string name="pick_none">No pictures on the TV yet. Send some from your phone, or plug in a USB drive.</string>
+    <string name="pick_allow">Let Kiri see the pictures</string>
+    <string name="pick_allow_summary">Pictures on the TV and on USB drives</string>
+    <string name="pick_not_here">This version of Kiri does not read the TV\'s pictures. Send them from your phone instead: there is nothing to install.</string>
+    <string name="pick_failed">Some pictures could not be read.</string>
+
+    <!-- Sending pictures from a phone to the TV, over the home network, with nothing to install. -->
+    <string name="send_title">Send from your phone</string>
+    <string name="send_step_camera">Open the camera on your phone and point it at the code.</string>
+    <string name="send_step_network">Your phone must be on the same Wi-Fi as the TV.</string>
+    <string name="send_step_choose">Choose the pictures and send. They show up here.</string>
+    <string name="send_or_type">Or type this address in the phone\'s browser:</string>
+    <string name="send_waiting">Waiting for pictures…</string>
+    <plurals name="send_arrived">
+        <item quantity="one">1 picture arrived</item>
+        <item quantity="other">%d pictures arrived</item>
+    </plurals>
+    <string name="send_no_network">The TV is on no network your phone can reach. Connect it to Wi-Fi or a cable and come back.</string>
+    <string name="send_done">Done</string>
+    <string name="send_closes">The address closes when you leave this screen.</string>
+    <!-- The page the phone opens, in the TV's language. -->
+    <string name="send_page_title">Send pictures to the TV</string>
+    <string name="send_page_intro">Pick pictures on this phone. They go straight to the TV, and nothing is installed.</string>
+    <string name="send_page_choose">Choose pictures</string>
+    <string name="send_page_sending">Sending…</string>
+    <string name="send_page_done">%1$d sent. You can send more.</string>
+    <string name="send_page_failed">did not go</string>
+
+    <!-- How the pictures take turns. -->
+    <string name="rotation_every">Change every</string>
+    <string name="rotation_order">Order</string>
+    <string name="rotation_order_in_turn">In turn</string>
+    <string name="rotation_order_shuffled">Shuffled</string>
+    <string name="rotation_fade">Transition</string>
+    <string name="rotation_fade_none">None</string>
+    <string name="rotation_fade_quick">Quick</string>
+    <string name="rotation_fade_soft">Soft</string>
+    <string name="rotation_fade_slow">Slow</string>
+    <string name="rotation_minutes">%1$d min</string>
+    <string name="rotation_hours">%1$d h</string>
+    <plurals name="rotation_days">
+        <item quantity="one">1 day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="rotation_week">1 week</string>
+
+    <!-- On a phone or tablet: the pictures as Kiri's live wallpaper. -->
+    <string name="rotation_title">Picture rotation</string>
+    <string name="rotation_row_off">Your pictures take turns as the wallpaper</string>
+    <!-- %1$s is how many pictures ("3 pictures"), %2$s how often ("1 h"). -->
+    <string name="rotation_row_on">On. %1$s, every %2$s</string>
+    <string name="rotation_add_photos">Add from your photos</string>
+    <string name="rotation_lock">Lock screen</string>
+    <string name="rotation_lock_follows">Follows</string>
+    <string name="rotation_lock_stays">Stays as it is</string>
+    <string name="rotation_use">Use the rotation</string>
+    <string name="rotation_on">The rotation is your wallpaper. Changes show on it right away.</string>
+    <string name="rotation_stop">Back to a scene</string>
+    <string name="rotation_note">Android shows the wallpaper first and asks you to confirm. The pictures change only while the wallpaper is seen, so the rotation costs nothing while the screen is off.</string>
+    <string name="rotation_failed">The pictures could not be added.</string>
+</resources>

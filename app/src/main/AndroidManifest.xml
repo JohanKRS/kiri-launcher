@@ -14,7 +14,10 @@
         android:name="android.software.live_wallpaper"
         android:required="false" />
 
-    <!-- Only Kiri's own widgets use the network (the market widget fetches prices). -->
+    <!--
+        Only Kiri's own widgets use the internet (the market widget fetches prices). On the home
+        network, a TV opens a page for a phone to send it pictures, while that screen is open.
+    -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Lets the launcher see every app that has a launcher or TV launcher entry. -->
@@ -62,6 +65,11 @@
         <intent>
             <action android:name="io.github.johankrs.kiri.action.MARKET_SOURCE" />
         </intent>
+        <!-- Apps that hand over pictures (a gallery or file manager on a TV), to offer them. -->
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
         <!-- Apps that offer widgets, so every one of them can be listed and shown. -->
         <intent>
             <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -90,9 +98,10 @@
         android:maxSdkVersion="32" />
 
     <!--
-        Lets a TV show its own pictures, and those on a USB drive, to choose the wallpaper of its
+        Lets a TV show its own pictures, and those on a USB drive, to choose the wallpapers of its
         home screen from: most TVs have no gallery or file picker to ask instead. Asked for only
-        there, when the person opens that list.
+        there, when the person opens that list. Up to Android 12, READ_EXTERNAL_STORAGE above
+        does the same.
     -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 

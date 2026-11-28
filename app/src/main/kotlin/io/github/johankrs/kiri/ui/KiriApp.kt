@@ -86,6 +86,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
@@ -95,6 +96,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import io.github.johankrs.kiri.KiriAccessibilityService
+import io.github.johankrs.kiri.KiriLiveWallpaper
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.FormFactor
@@ -141,6 +143,7 @@ import io.github.johankrs.kiri.data.Backups
 import io.github.johankrs.kiri.data.HomeButton
 import io.github.johankrs.kiri.data.InstalledCheck
 import io.github.johankrs.kiri.data.LauncherSettings
+import io.github.johankrs.kiri.data.PictureAlbum
 import io.github.johankrs.kiri.data.SettingsStore
 import io.github.johankrs.kiri.data.TvInput
 import io.github.johankrs.kiri.data.TvInputs
@@ -167,7 +170,11 @@ import io.github.johankrs.kiri.ui.settings.HomeButtonStep
 import io.github.johankrs.kiri.ui.settings.LockDisclosureScreen
 import io.github.johankrs.kiri.ui.settings.TvHomeButtonScreen
 import io.github.johankrs.kiri.ui.settings.rememberServiceSeen
+import io.github.johankrs.kiri.ui.settings.RotationScreen
+import io.github.johankrs.kiri.ui.settings.TvAlbumScreen
 import io.github.johankrs.kiri.ui.settings.TvPictureScreen
+import io.github.johankrs.kiri.ui.settings.TvSendScreen
+import io.github.johankrs.kiri.ui.settings.everyName
 import io.github.johankrs.kiri.ui.settings.TvScreenSettings
 import io.github.johankrs.kiri.ui.settings.TypographyScreen
 import io.github.johankrs.kiri.ui.settings.LiveWallpaperScreen
@@ -245,8 +252,17 @@ private enum class Screen {
     BACKUP_AUTO,
     TV_SCREEN_SETTINGS,
 
-    /** The pictures to choose the TV's wallpaper from. */
+    /** The person's pictures on the TV, which take turns as its wallpaper. */
+    TV_ALBUM,
+
+    /** The pictures of the TV and its USB drives, to add to the person's pictures. */
     TV_PICTURE,
+
+    /** Sending pictures from a phone to the TV, over the home network. */
+    TV_SEND,
+
+    /** The person's pictures taking turns as Kiri's live wallpaper, on a phone or tablet. */
+    WALLPAPER_ROTATION,
 
     /** What the Home button of a TV opens, and how Kiri becomes it. */
     TV_HOME_BUTTON,
@@ -446,6 +462,14 @@ fun KiriApp(
     val systemWidgets = remember { SystemWidgets.of(context) }
     // The wallpaper as Kiri reads it, and its blurred picture for glass to show through.
     val wallpaper = remember { WallpaperSource.of(context) }
+    // The person's pictures, which take turns as the wallpaper on the TV and on a phone.
+    val albumPictures by remember { PictureAlbum.of(context) }.pictures.collectAsState()
+    // Pictures added on the TV, or one shown now: its wallpaper is the person's pictures from then on.
+    val showOwnPictures: () -> Unit = {
+        if (loaded.tv.look.wallpaper != TvWallpaper.OWN) {
+            scope.launch { settings.setTvLook(loaded.tv.look.copy(wallpaper = TvWallpaper.OWN)) }
+        }
+    }
     val backups = remember { Backups.of(context) }
     val autoBackups = remember { AutoBackups.of(context) }
     val systemBlur = rememberSystemBlurEnabled()
@@ -526,6 +550,11 @@ fun KiriApp(
     }
     val current = stack.last()
     val push: (Screen) -> Unit = { screen -> stack = stack + screen }
+    /** Back to [screen], when it is on the way back; one step back otherwise. */
+    val popTo: (Screen) -> Unit = { screen ->
+        val at = stack.lastIndexOf(screen)
+        if (at >= 0) stack = stack.take(at + 1) else pop()
+    }
 
     // On a TV, once: where the Home button opens another home screen, Kiri offers to be it.
     // The screen opens before the offer is saved: saving it ends this effect.
@@ -1339,7 +1368,11 @@ fun KiriApp(
                                 (targetState == Screen.WIDGETS && initialState == Screen.WIDGET_SETTINGS) ||
                                 (targetState == Screen.BACKUP && initialState == Screen.BACKUP_RESTORE) ||
                                 (targetState == Screen.BACKUP && initialState == Screen.BACKUP_AUTO) ||
-                                (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_PICTURE) ||
+                                (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_ALBUM) ||
+                                (targetState == Screen.TV_ALBUM && initialState == Screen.TV_PICTURE) ||
+                                (targetState == Screen.TV_ALBUM && initialState == Screen.TV_SEND) ||
+                                (targetState == Screen.TV_PICTURE && initialState == Screen.TV_SEND) ||
+                                (targetState == Screen.WALLPAPER_SETTINGS && initialState == Screen.WALLPAPER_ROTATION) ||
                                 initialState == Screen.LOCK_DISCLOSURE
                             val direction = if (back) -1 else 1
                             val slide = tween<IntOffset>((280 * pace).roundToInt())
@@ -1399,7 +1432,9 @@ fun KiriApp(
                                 onChange = { look -> scope.launch { settings.setTvLook(look) } },
                                 widgets = loaded.tv.widgets,
                                 onWidgets = { next -> scope.launch { settings.setTvWidgets(next) } },
-                                onPickPicture = { push(Screen.TV_PICTURE) },
+                                rotation = loaded.pictures.rotation,
+                                onRotation = { next -> scope.launch { settings.setRotation(next) } },
+                                onOpenPictures = { push(Screen.TV_ALBUM) },
                                 onBack = pop,
                                 preview = { modifier ->
                                     TvHomePreview(
@@ -1413,12 +1448,25 @@ fun KiriApp(
                                 },
                             )
 
-                            // A picture chosen there is the wallpaper from then on.
+                            // Pictures added or shown now: the wallpaper is the person's pictures from then on.
+                            Screen.TV_ALBUM -> TvAlbumScreen(
+                                onAdd = { push(Screen.TV_PICTURE) },
+                                onShown = showOwnPictures,
+                                onBack = pop,
+                            )
+
                             Screen.TV_PICTURE -> TvPictureScreen(
-                                onPicked = {
-                                    scope.launch { settings.setTvLook(loaded.tv.look.copy(wallpaper = TvWallpaper.OWN)) }
+                                onAdded = {
+                                    showOwnPictures()
                                     pop()
                                 },
+                                onSend = { push(Screen.TV_SEND) },
+                                onBack = pop,
+                            )
+
+                            Screen.TV_SEND -> TvSendScreen(
+                                onAdded = showOwnPictures,
+                                onDone = { popTo(Screen.TV_ALBUM) },
                                 onBack = pop,
                             )
 
@@ -1615,6 +1663,31 @@ fun KiriApp(
                                 // Glass shows the new wallpaper from now on.
                                 onApplied = { wallpaper.changed() },
                                 onOpenLive = { push(Screen.LIVE_WALLPAPER_SETTINGS) },
+                                onOpenRotation = { push(Screen.WALLPAPER_ROTATION) },
+                                rotationSummary = if (loaded.pictures.on && KiriLiveWallpaper.isOn(context)) {
+                                    stringResource(
+                                        R.string.rotation_row_on,
+                                        pluralStringResource(R.plurals.pictures_count, albumPictures.size, albumPictures.size),
+                                        everyName(loaded.pictures.rotation.minutes),
+                                    )
+                                } else {
+                                    stringResource(R.string.rotation_row_off)
+                                },
+                                onBack = pop,
+                            )
+
+                            Screen.WALLPAPER_ROTATION -> RotationScreen(
+                                look = loaded.pictures,
+                                screen = backdrop.screenSize,
+                                onChange = { next ->
+                                    scope.launch {
+                                        if (next.rotation != loaded.pictures.rotation) settings.setRotation(next.rotation)
+                                        if (next.setup != loaded.pictures.setup) settings.setPicturesSetup(next.setup)
+                                        if (next.on != loaded.pictures.on) settings.setPicturesOn(next.on)
+                                        // Glass shows the picture as it is drawn now.
+                                        wallpaper.changed()
+                                    }
+                                },
                                 onBack = pop,
                             )
 
@@ -1629,6 +1702,14 @@ fun KiriApp(
                                     }
                                 },
                                 onBack = pop,
+                                showsPictures = loaded.pictures.on,
+                                // The scene takes the wallpaper back from the pictures.
+                                onUse = {
+                                    scope.launch {
+                                        settings.setPicturesOn(false)
+                                        wallpaper.changed()
+                                    }
+                                },
                             )
 
                             Screen.FOLDER_SETTINGS -> FolderSettingsScreen(

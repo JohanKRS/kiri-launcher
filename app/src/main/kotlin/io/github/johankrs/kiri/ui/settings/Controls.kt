@@ -93,7 +93,7 @@ private const val HOLD_REPEAT_MS = 70L
 
 enum class Glyph {
     MINUS, PLUS, BACK, FORWARD, CLOSE, INFO, SHAPES, TUNE, CHECK, WIDGETS, PICTURE, EDIT, STORE, UNINSTALL, EYE, HIDE,
-    PAGES, SAVE, OPEN, UNDO, FILE, HOME, CLOCK,
+    PAGES, SAVE, OPEN, UNDO, FILE, HOME, CLOCK, DOWNLOAD, CAMERA, SCREENSHOT, DRIVE, PHONE, FOLDER, GRID,
 }
 
 /** Small line icons drawn by hand, so no icon library is needed. Thin lines: they are quiet. */
@@ -353,6 +353,99 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
                     moveTo(0.56f, 0.15f)
                     lineTo(0.56f, 0.34f)
                     lineTo(0.75f, 0.34f)
+                }
+            }
+
+            // An arrow down onto a line: what was downloaded.
+            Glyph.DOWNLOAD -> {
+                line(0.5f, 0.16f, 0.5f, 0.64f)
+                line(0.3f, 0.45f, 0.5f, 0.65f)
+                line(0.5f, 0.65f, 0.7f, 0.45f)
+                line(0.22f, 0.84f, 0.78f, 0.84f)
+            }
+
+            // A camera body with its lens: the camera's pictures.
+            Glyph.CAMERA -> {
+                outline(stroke, color) {
+                    moveTo(0.16f, 0.34f)
+                    lineTo(0.31f, 0.34f)
+                    lineTo(0.38f, 0.24f)
+                    lineTo(0.62f, 0.24f)
+                    lineTo(0.69f, 0.34f)
+                    lineTo(0.84f, 0.34f)
+                    lineTo(0.84f, 0.8f)
+                    lineTo(0.16f, 0.8f)
+                    close()
+                }
+                drawCircle(color = color, radius = size.minDimension * 0.14f, center = Offset(size.width * 0.5f, size.height * 0.56f), style = Stroke(width = stroke))
+            }
+
+            // Four corners of a frame: what was on the screen.
+            Glyph.SCREENSHOT -> {
+                line(0.18f, 0.36f, 0.18f, 0.18f)
+                line(0.18f, 0.18f, 0.36f, 0.18f)
+                line(0.64f, 0.18f, 0.82f, 0.18f)
+                line(0.82f, 0.18f, 0.82f, 0.36f)
+                line(0.18f, 0.64f, 0.18f, 0.82f)
+                line(0.18f, 0.82f, 0.36f, 0.82f)
+                line(0.64f, 0.82f, 0.82f, 0.82f)
+                line(0.82f, 0.82f, 0.82f, 0.64f)
+            }
+
+            // A USB stick: its plug on top of a body.
+            Glyph.DRIVE -> {
+                outline(stroke, color) {
+                    moveTo(0.38f, 0.32f)
+                    lineTo(0.38f, 0.14f)
+                    lineTo(0.62f, 0.14f)
+                    lineTo(0.62f, 0.32f)
+                }
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(size.width * 0.3f, size.height * 0.32f),
+                    size = Size(size.width * 0.4f, size.height * 0.54f),
+                    cornerRadius = CornerRadius(size.width * 0.1f),
+                    style = Stroke(width = stroke),
+                )
+            }
+
+            // A phone, upright.
+            Glyph.PHONE -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(size.width * 0.3f, size.height * 0.12f),
+                    size = Size(size.width * 0.4f, size.height * 0.76f),
+                    cornerRadius = CornerRadius(size.width * 0.1f),
+                    style = Stroke(width = stroke),
+                )
+                line(0.45f, 0.77f, 0.55f, 0.77f)
+            }
+
+            // A folder with its tab.
+            Glyph.FOLDER -> {
+                outline(stroke, color) {
+                    moveTo(0.14f, 0.26f)
+                    lineTo(0.4f, 0.26f)
+                    lineTo(0.48f, 0.34f)
+                    lineTo(0.86f, 0.34f)
+                    lineTo(0.86f, 0.78f)
+                    lineTo(0.14f, 0.78f)
+                    close()
+                }
+            }
+
+            // Four squares: all of them together.
+            Glyph.GRID -> {
+                for (x in listOf(0.16f, 0.54f)) {
+                    for (y in listOf(0.16f, 0.54f)) {
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(size.width * x, size.height * y),
+                            size = Size(size.width * 0.3f, size.height * 0.3f),
+                            cornerRadius = CornerRadius(size.width * 0.07f),
+                            style = Stroke(width = stroke),
+                        )
+                    }
                 }
             }
         }

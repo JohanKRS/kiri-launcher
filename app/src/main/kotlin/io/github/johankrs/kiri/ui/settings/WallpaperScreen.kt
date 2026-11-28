@@ -72,7 +72,8 @@ private enum class Applying { IDLE, WORKING, DONE, FAILED }
  *
  * [setup] is saved as it changes; nothing reaches the device before "apply" is pressed.
  * [screen] is the size of the screen in pixels. [onApplied] is told once the device has the
- * new wallpaper. [onOpenLive] opens Kiri's own live wallpaper.
+ * new wallpaper. [onOpenLive] opens Kiri's own live wallpaper, [onOpenRotation] the person's
+ * pictures taking turns on it, which [rotationSummary] sums up.
  */
 @Composable
 fun WallpaperScreen(
@@ -82,6 +83,8 @@ fun WallpaperScreen(
     onChange: (WallpaperSetup) -> Unit,
     onApplied: () -> Unit,
     onOpenLive: () -> Unit,
+    onOpenRotation: () -> Unit,
+    rotationSummary: String,
     onBack: () -> Unit,
 ) {
     val colors = KiriTheme.colors
@@ -216,6 +219,11 @@ fun WallpaperScreen(
                     title = stringResource(R.string.wallpaper_kiri_live),
                     summary = stringResource(R.string.wallpaper_kiri_live_summary),
                     onClick = onOpenLive,
+                )
+                SettingsLinkRow(
+                    title = stringResource(R.string.rotation_title),
+                    summary = rotationSummary,
+                    onClick = onOpenRotation,
                 )
                 SettingsLinkRow(
                     title = stringResource(R.string.wallpaper_live),

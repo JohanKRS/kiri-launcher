@@ -85,17 +85,8 @@
     <string name="tv_wallpaper_grafite">Grafite</string>
     <string name="tv_wallpaper_por_do_sol">Pôr do sol</string>
     <string name="tv_wallpaper_system">Da TV</string>
-    <string name="tv_wallpaper_own">Imagem sua</string>
+    <string name="tv_wallpaper_own">Suas imagens</string>
     <string name="tv_look_widgets">Widgets</string>
-    <string name="tv_wallpaper_pick">Escolher imagem</string>
-    <string name="tv_wallpaper_pick_summary">Da TV, de um pendrive ou de outro app</string>
-    <string name="tv_picker_title">Imagem sua</string>
-    <string name="tv_picker_other_app">Abrir com outro app</string>
-    <string name="tv_picker_other_app_summary">Uma galeria ou gerenciador de arquivos da TV</string>
-    <string name="tv_picker_allow">Deixar o Kiri ver as imagens</string>
-    <string name="tv_picker_allow_summary">Imagens da TV e de pendrives</string>
-    <string name="tv_picker_none">Ainda não há imagens na TV. Copie algumas para um pendrive ou para a pasta Pictures da TV.</string>
-    <string name="tv_picker_failed">Não deu para ler essa imagem</string>
     <string name="tv_settings_caption">Segure OK num banner da tela inicial da TV para mover, trocar o banner e o nome, ou tirar.</string>
 
     <!-- Animações, na TV: sem gaveta, e o app abre do banner -->
