@@ -1,9 +1,6 @@
 package io.github.johankrs.kiri.ui
 
-import android.graphics.LinearGradient
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Shader
+import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -16,16 +13,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import io.github.johankrs.kiri.core.look.GlassBevel
 import io.github.johankrs.kiri.core.look.GlassShine
+import io.github.johankrs.kiri.core.look.IconShape
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -109,68 +106,74 @@ internal fun rememberGlassMotion(horizontal: Boolean): GlassMotion {
 /** A quick but ordinary scroll: about a screen and a half in a second. */
 private const val FULL_SPEED_DP_PER_MS = 1.5f
 
-/** Leans this icon with [motion], as far as [shine] says. */
+/**
+ * Leans this icon with [motion], as far as [shine] says: its face turns a little the way it
+ * moves, up while a list moves up, left while pages move left. A positive rotation about X
+ * takes the top edge away, about Y the right edge away.
+ */
 internal fun Modifier.glassTilt(motion: GlassMotion, shine: GlassShine): Modifier = graphicsLayer {
     val lean = motion.lean
     if (lean != 0f) {
-        if (motion.horizontal) rotationY = lean * shine.tiltDegrees else rotationX = -lean * shine.tiltDegrees
+        if (motion.horizontal) rotationY = -lean * shine.tiltDegrees else rotationX = lean * shine.tiltDegrees
     }
 }
 
-private data class SheenOutlineKey(val width: Int, val height: Int, val shape: Shape, val direction: LayoutDirection)
-
-/** Shared outlines for icons of the same pixel size and shape, avoiding 30+ identical 120-vertex Paths. */
-private val SheenOutlines = LruCache<SheenOutlineKey, android.graphics.Path>(12)
-
-private val SHEEN_COLORS = intArrayOf(0x00FFFFFF, 0xFFFFFFFF.toInt(), 0x00FFFFFF)
-private val SHEEN_STOPS = floatArrayOf(0f, 0.5f, 1f)
+private data class TiltKey(
+    val size: Int,
+    val shape: IconShape,
+    val tile: GlassBevel.Tile,
+    val horizontal: Boolean,
+    val shine: GlassShine,
+)
 
 /**
- * The band of light that crosses an icon of [shape] while it moves: soft at both sides, a
- * little askew, as bright as [shine] says at full speed and gone at rest. It travels the way
- * the icons do.
- *
- * Drawn directly over content using a translated [LinearGradient] in `drawPath`, avoiding both
- * an extra child composable and GPU stencil `clipPath` passes.
+ * The light icons catch as they lean (see [GlassBevel.tiltLight]), one pair of pictures for
+ * every size, shape and tile, made away from the main thread the first time they are wanted.
+ * Until one is ready the icons lean without it.
  */
-internal fun Modifier.glassSheen(motion: GlassMotion, shine: GlassShine, shape: Shape): Modifier = drawWithCache {
-    val key = SheenOutlineKey(size.width.roundToInt(), size.height.roundToInt(), shape, layoutDirection)
-    val outline = SheenOutlines.get(key) ?: Path().apply {
-        addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
-    }.asAndroidPath().also { SheenOutlines.put(key, it) }
+private object TiltLights {
+    private class Pair(val forward: ImageBitmap, val backward: ImageBitmap)
 
-    val reach = size.minDimension * BAND_SHARE
-    val askew = reach * BAND_SLANT
-    val middle = Offset(size.width / 2f, size.height / 2f)
-    val along = if (motion.horizontal) Offset(reach, askew) else Offset(askew, reach)
-    val start = middle - along
-    val end = middle + along
-    val shader = LinearGradient(start.x, start.y, end.x, end.y, SHEEN_COLORS, SHEEN_STOPS, Shader.TileMode.CLAMP)
-    val matrix = Matrix()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
+    private val made = LruCache<TiltKey, Pair>(6)
+    private val asked = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<TiltKey, Boolean>())
+    private val maker = Executors.newSingleThreadExecutor { Thread(it, "kiri-tilt-light").apply { isDaemon = true } }
 
-    onDrawWithContent {
-        drawContent()
-        val lean = motion.lean
-        val strength = min(1f, abs(lean) * BAND_GAIN) * shine.glow
-        if (strength > 0.004f) {
-            val travel = lean * BAND_TRAVEL * (if (motion.horizontal) size.width else size.height)
-            matrix.setTranslate(if (motion.horizontal) travel else 0f, if (motion.horizontal) 0f else travel)
-            shader.setLocalMatrix(matrix)
-            paint.alpha = (strength * 255f).roundToInt().coerceIn(0, 255)
-            drawContext.canvas.nativeCanvas.drawPath(outline, paint)
+    fun forward(key: TiltKey, forward: Boolean): ImageBitmap? {
+        val pair = made.get(key)
+        if (pair == null) {
+            if (asked.add(key)) {
+                maker.execute {
+                    val light = GlassBevel.tiltLight(key.size, key.shape, key.tile, key.horizontal, key.shine.tiltDegrees, key.shine.glow)
+                    fun picture(pixels: IntArray) =
+                        Bitmap.createBitmap(pixels, light.size, light.size, Bitmap.Config.ARGB_8888).asImageBitmap()
+                    made.put(key, Pair(picture(light.forward), picture(light.backward)))
+                    asked.remove(key)
+                }
+            }
+            return null
         }
+        return if (forward) pair.forward else pair.backward
     }
 }
 
-/** Half the width of the band, as a share of the icon. */
-private const val BAND_SHARE = 0.3f
-
-/** How far the band is turned from square to the movement (about 20 degrees). */
-private const val BAND_SLANT = 0.36f
-
-/** The band is at its brightest well before the icons lean all the way. */
-private const val BAND_GAIN = 1.6f
-
-/** How far across the icon the band is carried at full lean, as a share of the icon. */
-private const val BAND_TRAVEL = 0.9f
+/**
+ * The light that an icon of [shape], a tile of glass as [tile] says, catches while it leans
+ * with [motion]: the edge that turns to the light shines and the other dims, and a soft window
+ * shows on the face, as bright as [shine] says at full lean and gone at rest. It is the same
+ * light the tile has at rest, only met at another angle, not a band passing over it.
+ */
+internal fun Modifier.glassLight(motion: GlassMotion, shine: GlassShine, shape: IconShape, tile: GlassBevel.Tile): Modifier =
+    if (shine.glow <= 0f || shine.tiltDegrees <= 0f) this else drawWithCache {
+        val side = size.width.roundToInt()
+        val key = TiltKey(side, shape, tile, motion.horizontal, shine)
+        val whole = IntSize(side, size.height.roundToInt())
+        onDrawWithContent {
+            drawContent()
+            val lean = motion.lean
+            val amount = min(1f, abs(lean))
+            if (amount > 0.004f && side > 0) {
+                val light = TiltLights.forward(key, lean > 0f) ?: return@onDrawWithContent
+                drawImage(image = light, dstSize = whole, alpha = amount, filterQuality = FilterQuality.Low)
+            }
+        }
+    }

@@ -90,18 +90,18 @@ enum class IconGround(val key: String) {
 
 /**
  * How much icons answer to being scrolled, as tiles of glass would: they lean a little with the
- * movement and a band of light crosses them. Still, they show none of it.
+ * movement and their edge meets the light at another angle. Still, they show none of it.
  *
- * [tiltDegrees] is how far an icon leans at full speed, and [glow] how bright the band is at
- * its brightest, from 0 to 1. Even the strongest is discreet.
+ * [tiltDegrees] is how far an icon leans at full speed, and [glow] how bright the light it then
+ * catches is at its brightest, from 0 to 1. Even the strongest is discreet.
  */
 enum class GlassShine(val key: String, val tiltDegrees: Float, val glow: Float) {
     OFF("off", 0f, 0f),
-    // On the picture of a real app a band of light reads fainter than on plain glass, so the
-    // lighter two are a little brighter than they were in the first preview.
-    LIGHT("light", 4.4f, 0.16f),
-    MEDIUM("medium", 5.5f, 0.24f),
-    STRONG("strong", 5.5f, 0.31f);
+    // The light now comes from the edge of the tile meeting the light at another angle, which
+    // reads fainter than a band over the whole icon: it is brighter, and the lean is smaller.
+    LIGHT("light", 3f, 0.24f),
+    MEDIUM("medium", 4.2f, 0.34f),
+    STRONG("strong", 5.5f, 0.44f);
 
     companion object {
         fun fromKey(key: String?): GlassShine? = entries.firstOrNull { it.key == key }
