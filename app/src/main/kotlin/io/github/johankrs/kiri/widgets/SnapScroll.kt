@@ -1,8 +1,10 @@
 package io.github.johankrs.kiri.widgets
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,13 +12,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,6 +43,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -207,21 +214,33 @@ fun Modifier.snapScroll(scroll: SnapScroll): Modifier {
 }
 
 /**
- * A thin mark along the right side that says there is more than what is on show, and where in
- * it one is: quiet at rest, clearer while moving. It stands [outside] the right edge of what it
- * is put on, and is only there while [scroll] has something hidden.
+ * A thin mark along the right side that says where in a longer list one is. It is only there
+ * while the list moves: it comes up softly when a finger or a screen reader starts
+ * moving [scroll], stays while it goes, and fades away softly a moment after it has come to
+ * rest. A widget standing still shows nothing of it. It stands [outside] the right edge of what
+ * it is put on, and is never there while [scroll] has nothing hidden.
  */
 @Composable
 fun Modifier.scrollMark(scroll: SnapScroll, color: Color, outside: Dp): Modifier {
-    val strength by animateFloatAsState(
-        targetValue = if (scroll.moving) MARK_MOVING else MARK_RESTING,
-        animationSpec = tween(durationMillis = if (scroll.moving) 120 else 600),
-        label = "scroll mark",
-    )
+    val strength = remember(scroll) { Animatable(0f) }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.moving }.collectLatest { moving ->
+            if (moving) {
+                strength.animateTo(MARK_MOVING, tween(durationMillis = MARK_IN_MS, easing = LinearOutSlowInEasing))
+            } else if (strength.value > 0f) {
+                // A list that stops and goes on again keeps its mark: it only goes once it has
+                // stood still for a moment.
+                delay(MARK_LINGER_MS)
+                strength.animateTo(0f, tween(durationMillis = MARK_OUT_MS, easing = FastOutLinearInEasing))
+            }
+        }
+    }
     return drawWithContent {
         drawContent()
         val hidden = scroll.hidden
-        if (hidden <= 0) return@drawWithContent
+        // Read while drawing only, so the mark coming and going never composes anything again.
+        val alpha = strength.value
+        if (hidden <= 0 || alpha <= 0f) return@drawWithContent
         val all = (scroll.shown + hidden).toFloat()
         val width = MarkWidth.toPx()
         // Shorter than the side it runs along, so it keeps clear of the corners of the pane.
@@ -230,7 +249,7 @@ fun Modifier.scrollMark(scroll: SnapScroll, color: Color, outside: Dp): Modifier
         val length = (track * scroll.shown / all).coerceAtLeast(width * 3f)
         val top = inset + (track - length) * (scroll.at / hidden)
         drawRoundRect(
-            color = color.copy(alpha = color.alpha * strength),
+            color = color.copy(alpha = color.alpha * alpha),
             topLeft = Offset(size.width + outside.toPx() - width / 2f, top),
             size = Size(width, length),
             cornerRadius = CornerRadius(width / 2f),
@@ -242,5 +261,13 @@ fun Modifier.scrollMark(scroll: SnapScroll, color: Color, outside: Dp): Modifier
 private const val QUICK_MS = 180L
 
 private val MarkWidth = 2.5.dp
-private const val MARK_RESTING = 0.38f
 private const val MARK_MOVING = 0.9f
+
+/** How long the mark takes to come up once the list starts moving. */
+private const val MARK_IN_MS = 180
+
+/** How long the mark stays after the list has come to rest, before it starts to go. */
+private const val MARK_LINGER_MS = 700L
+
+/** How long the mark takes to fade away. */
+private const val MARK_OUT_MS = 420
