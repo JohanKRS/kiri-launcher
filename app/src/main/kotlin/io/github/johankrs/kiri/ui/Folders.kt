@@ -238,7 +238,7 @@ internal fun FolderFace(
                     val app = apps[index]
                     key(app.key) {
                         val picture by rememberAppIcon(app, repository, iconSizePx)
-                        IconFace(picture, Modifier.fillMaxSize())
+                        IconFace(picture, Modifier.fillMaxSize(), appKey = app.key)
                     }
                 }
                 if (closed.more > 0) MoreBadge(closed.more, outline, ground)
@@ -1183,6 +1183,7 @@ internal fun FolderOverlay(
                     val picture by rememberAppIcon(app, repository, iconPx)
                     IconFace(
                         picture = picture,
+                        appKey = app.key,
                         modifier = Modifier
                             .offset { corner().rounded() }
                             .layout { measurable, _ ->
@@ -1455,7 +1456,7 @@ internal fun FolderPanelPicture(
                     key(app.key) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             val picture by rememberAppIcon(app, repository, iconPx)
-                            IconFace(picture, Modifier.size(cells.icon.dp))
+                            IconFace(picture, Modifier.size(cells.icon.dp), appKey = app.key)
                             if (look.panelNames) {
                                 Spacer(Modifier.height(LABEL_GAP))
                                 BasicText(

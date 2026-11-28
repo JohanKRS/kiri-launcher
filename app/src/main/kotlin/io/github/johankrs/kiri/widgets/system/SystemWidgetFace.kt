@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.layout.ItemContent
@@ -74,7 +75,7 @@ fun SystemWidgetFace(content: ItemContent.AppWidget, live: Boolean, modifier: Mo
     val press = rememberPanePress()
     val frame = if (glass != null) {
         Modifier
-            .kiriGlass(glass, WidgetShape)
+            .kiriGlass(glass, WidgetShape, finish = LocalGlassColors.current.finishOf(look.color))
             .then(if (live) Modifier.panePress(press, glass.spec().content) else Modifier)
             .padding(look.marginDp.dp)
     } else {

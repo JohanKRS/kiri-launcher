@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_color">Cor do vidro</string>
+    <string name="glass_color_of">Cor do vidro de %1$s</string>
+    <string name="glass_color_source">Cor</string>
+    <string name="glass_color_general">Como o geral</string>
+    <string name="glass_color_none">Sem cor</string>
+    <string name="glass_color_wallpaper">Do papel de parede</string>
+    <string name="glass_color_picked">Escolhida</string>
+    <string name="glass_color_light">Luz</string>
+    <string name="glass_color_clarity">Transparência</string>
+
+    <string name="glass_color_wheel">Roda de cores</string>
+    <string name="glass_color_wheel_state">%1$s, %2$d%%</string>
+    <string name="glass_color_wheel_hint">Arraste na roda: em volta muda a cor, para fora do meio fica mais forte.</string>
+    <string name="glass_color_wheel_hint_tv">Esquerda e direita giram a cor. Aperte OK para pegar o ponto e mexer com as quatro setas, e OK de novo para soltar.</string>
+    <string name="glass_color_wheel_held">As setas movem o ponto. OK ou Voltar solta.</string>
+    <string name="glass_color_wallpaper_hint">A cor acompanha o papel de parede. Na roda, só muda o quanto dela.</string>
+    <string name="glass_color_wallpaper_grey">O papel de parede quase não tem cor, então o vidro fica como está. Toque na roda para escolher uma.</string>
+
+    <string name="glass_color_icon_off_glass">Este ícone não está sobre vidro, então a cor ainda não aparece. Escolha vidro no Fundo dele, na tela anterior, ou para todos os ícones em Ícones.</string>
+    <string name="glass_color_summary_off_glass">Só aparece sobre vidro</string>
+
+    <string-array name="glass_hue_names">
+        <item>Rosa</item>
+        <item>Vermelho</item>
+        <item>Coral</item>
+        <item>Laranja</item>
+        <item>Âmbar</item>
+        <item>Amarelo</item>
+        <item>Lima</item>
+        <item>Verde</item>
+        <item>Menta</item>
+        <item>Verde-azulado</item>
+        <item>Celeste</item>
+        <item>Azul</item>
+        <item>Anil</item>
+        <item>Violeta</item>
+        <item>Roxo</item>
+        <item>Magenta</item>
+    </string-array>
+</resources>

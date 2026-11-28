@@ -106,7 +106,7 @@ private const val HOLD_REPEAT_MS = 70L
 
 enum class Glyph {
     MINUS, PLUS, BACK, FORWARD, CLOSE, INFO, SHAPES, TUNE, CHECK, WIDGETS, PICTURE, EDIT, STORE, UNINSTALL, EYE, HIDE,
-    PAGES, SAVE, OPEN, UNDO, FILE, HOME, CLOCK, DOWNLOAD, CAMERA, SCREENSHOT, DRIVE, PHONE, FOLDER, GRID,
+    PAGES, SAVE, OPEN, UNDO, FILE, HOME, CLOCK, DOWNLOAD, CAMERA, SCREENSHOT, DRIVE, PHONE, FOLDER, GRID, COLOR,
 }
 
 /** Small line icons drawn by hand, so no icon library is needed. Thin lines: they are quiet. */
@@ -350,6 +350,14 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
                 drawCircle(color = color, radius = size.minDimension * 0.37f, style = Stroke(width = stroke))
                 line(0.5f, 0.3f, 0.5f, 0.5f)
                 line(0.5f, 0.5f, 0.64f, 0.59f)
+            }
+
+            // A wheel of colours, cut in three.
+            Glyph.COLOR -> {
+                drawCircle(color = color, radius = size.minDimension * 0.37f, style = Stroke(width = stroke))
+                line(0.5f, 0.5f, 0.5f, 0.13f)
+                line(0.5f, 0.5f, 0.82f, 0.685f)
+                line(0.5f, 0.5f, 0.18f, 0.685f)
             }
 
             // A sheet with a folded corner: a file.

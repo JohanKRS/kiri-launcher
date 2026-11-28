@@ -74,12 +74,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.GridSpec
+import io.github.johankrs.kiri.core.look.GlassFinish
 import io.github.johankrs.kiri.core.look.GlassShine
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.IconPicture
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.backdrop
+import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import io.github.johankrs.kiri.ui.theme.kiriGlassPlate
 import kotlin.math.roundToInt
 
@@ -351,7 +353,7 @@ internal fun rememberAppIcon(app: AppEntry, repository: AppRepository, sizePx: I
  * shadow it casts when it is a tile of glass. The relief of the tile is in the picture itself.
  */
 @Composable
-internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier) {
+internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier, appKey: String? = null) {
     // While the icons are scrolled they answer like tiles of glass, where that was asked for.
     val motion = LocalGlassMotion.current?.takeIf { picture != null && picture.shine != GlassShine.OFF }
     val placed = if (motion != null && picture != null) modifier.glassTilt(motion, picture.shine) else modifier
@@ -373,7 +375,13 @@ internal fun IconFace(picture: IconPicture?, modifier: Modifier = Modifier) {
     }
     val dressed = when {
         picture == null -> shaded
-        picture.plate -> shaded.kiriGlassPlate(picture.glass, picture.shape.outline(), picture.glassOpacity, edge = false)
+        picture.plate -> shaded.kiriGlassPlate(
+            picture.glass,
+            picture.shape.outline(),
+            picture.glassOpacity,
+            edge = false,
+            finish = iconFinish(appKey),
+        )
         else -> shaded
     }
     if (picture == null) {
@@ -399,12 +407,23 @@ internal fun Modifier.squareUpTo(side: Dp): Modifier = layout { measurable, cons
     layout(fitted, fitted) { placeable.place(0, 0) }
 }
 
+/**
+ * How the glass under the icon of [appKey] ends up: with the colour and clarity chosen for that
+ * app, or else those of all glass.
+ */
+@Composable
+internal fun iconFinish(appKey: String?): GlassFinish {
+    val colors = LocalGlassColors.current
+    val own = appKey?.let { LocalIconSettings.current?.colors?.get(it) } ?: return colors.finish
+    return colors.finishOf(own)
+}
+
 /** Just the icon of [app], at [size]. */
 @Composable
 internal fun AppIcon(app: AppEntry, repository: AppRepository, size: Dp, modifier: Modifier = Modifier) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
     val icon by rememberAppIcon(app, repository, sizePx)
-    IconFace(icon, modifier.size(size))
+    IconFace(icon, modifier.size(size), appKey = app.key)
 }
 
 /**
@@ -489,7 +508,7 @@ internal fun AppCell(
         } else {
             iconTracked
         }
-        IconFace(picture = icon, modifier = iconModifier)
+        IconFace(picture = icon, modifier = iconModifier, appKey = app.key)
         if (spec.showLabels) {
             Spacer(Modifier.height(6.dp))
             val labelModifier = Modifier

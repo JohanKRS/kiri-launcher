@@ -242,6 +242,8 @@ data class IconSettings(
     val artPercents: Map<String, Int> = emptyMap(),
     /** What the icon of an app sits on, where that differs from the look all icons share. */
     val grounds: Map<String, IconGround> = emptyMap(),
+    /** The colour and clarity of the glass under the icon of an app, where one was chosen for it. */
+    val colors: Map<String, GlassColor> = emptyMap(),
 ) {
     /** Whether the icon of [appKey] goes on glass, given whether it has a background of its own. */
     fun onGlass(appKey: String, ownBackground: Boolean): Boolean = wantsGlass(look.glassUse, grounds[appKey], ownBackground)
