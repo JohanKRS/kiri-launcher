@@ -15,8 +15,8 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   baixo vão para o item de cima ou de baixo. O botão daquele lado acende enquanto a tecla anda, e
   no fim da escala a tecla não leva mais o foco para outro lugar, como o botão de voltar. No toque
   nada muda. Vale para todas as telas de configurações e para os seletores do menu dos widgets e
-  das pastas (#PR).
-- O anel do foco não some mais da linha do Tema quando o tema é trocado por ela (#PR).
+  das pastas (#31).
+- O anel do foco não some mais da linha do Tema quando o tema é trocado por ela (#31).
 
 ### TV
 - As sombras dos banners e dos widgets da tela inicial ficaram mais leves e sem faixas. Elas eram
