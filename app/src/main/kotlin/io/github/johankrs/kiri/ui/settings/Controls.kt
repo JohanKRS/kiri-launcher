@@ -5,7 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +53,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -66,12 +71,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -81,6 +93,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.ui.theme.KiriTheme
@@ -429,8 +442,10 @@ fun SettingsScaffold(
     // The steppers of this screen give their values the same room (see StepperCard).
     val stepRooms = remember { StepRooms() }
     // A shade that shows on either theme where a row or a button is pressed or has the focus.
-    val colors = KiriTheme.colors
-    val shade = remember(colors) { ShadeIndication.of(colors) }
+    // One for the life of the screen, in the colours of the moment: the theme can change from a
+    // row that has the focus (see ShadeIndication).
+    val colors by rememberUpdatedState(KiriTheme.colors)
+    val shade = remember { ShadeIndication.following { colors } }
     CompositionLocalProvider(LocalStepRooms provides stepRooms, LocalIndication provides shade) {
         ScaffoldColumn(title, onBack, focusFirst, content)
     }
@@ -698,6 +713,9 @@ private fun stepperLayout(nameAbove: Boolean) = MeasurePolicy { measurables, con
  * few names gone through with arrows either side. One tap is one step; holding a button keeps
  * stepping. The buttons are only their signs, with no background of their own.
  *
+ * With a remote or a keyboard the focus is on the whole row, never on a button: left and right
+ * change the value, and up and down go on to the next setting (see [stepperRow]).
+ *
  * The value always has the same room, centred in it: [StepValueRoom], or more if one of
  * [values] (all it can show) is wider, or more again if another stepper of the same screen
  * needs more. So the buttons never move as it changes, and the minus and the left arrow of every
@@ -720,8 +738,8 @@ fun StepperCard(
     values: List<String> = emptyList(),
     named: Boolean = false,
     nameAbove: Boolean = false,
-    /** Lets a screen put a remote's focus on the first button, for it to start there. */
-    firstButton: FocusRequester? = null,
+    /** Lets a screen put a remote's focus on this row, for it to start there. */
+    focus: FocusRequester? = null,
 ) {
     val colors = KiriTheme.colors
     val valueStyle = KiriType.value.copy(color = colors.onSurface)
@@ -736,6 +754,7 @@ fun StepperCard(
     val owner = remember { Any() }
     SideEffect { rooms?.claim(owner, room) }
     DisposableEffect(rooms, owner) { onDispose { rooms?.release(owner) } }
+    val keys = remember { StepperKeys() }
     GroupRow(modifier) { row ->
         Layout(
             content = {
@@ -749,7 +768,7 @@ fun StepperCard(
                         description = stringResource(if (named) R.string.action_previous else R.string.action_decrease, label),
                         enabled = canDecrease,
                         onStep = onDecrease,
-                        modifier = if (firstButton != null) Modifier.focusRequester(firstButton) else Modifier,
+                        lit = keys.lessLight,
                     )
                     BasicText(
                         text = valueText,
@@ -762,13 +781,131 @@ fun StepperCard(
                         description = stringResource(if (named) R.string.action_next else R.string.action_increase, label),
                         enabled = canIncrease,
                         onStep = onIncrease,
+                        lit = keys.moreLight,
                     )
                 }
             },
-            modifier = row,
+            modifier = row.stepperRow(keys, canDecrease, canIncrease, onDecrease, onIncrease, focus),
             measurePolicy = if (nameAbove) StepperNameAbove else StepperLayout,
         )
     }
+}
+
+/**
+ * What a remote or a keyboard does with a stepper: the focus is on its row, not on its buttons,
+ * which only a finger presses. Left and right change the value, as the button on that side
+ * does, and light it up while they are held; up and down go on to the row above or below, as
+ * they do everywhere else. On a TV there is no need to aim at a small button first.
+ *
+ * Held, a key keeps stepping at the pace of a held button. At an end it does nothing more.
+ * Where two steppers share a line, the screen links them with `focusProperties` (down from the
+ * one on the left goes to the one on the right, and up back), so that up and down still go
+ * through every setting in reading order.
+ */
+@Stable
+class StepperKeys {
+    /** Pressed while a key steps the value down, for the minus or the left arrow to light up. */
+    val lessLight = MutableInteractionSource()
+
+    /** As [lessLight], for the plus or the right arrow. */
+    val moreLight = MutableInteractionSource()
+
+    /** Which key started stepping this row and is still down: true for more, false for less. */
+    private var held: Boolean? = null
+    private var lastStep = 0L
+    private var lit: Pair<MutableInteractionSource, PressInteraction.Press>? = null
+
+    internal fun onKey(
+        event: KeyEvent,
+        rightIsMore: Boolean,
+        canDecrease: Boolean,
+        canIncrease: Boolean,
+        onDecrease: () -> Unit,
+        onIncrease: () -> Unit,
+    ): Boolean {
+        val more = when (event.key) {
+            Key.DirectionRight -> rightIsMore
+            Key.DirectionLeft -> !rightIsMore
+            else -> return false
+        }
+        val can = if (more) canIncrease else canDecrease
+        val native = event.nativeKeyEvent
+        // Left and right are always the stepper's, even at an end: let through, they would take
+        // the focus somewhere unexpected, such as the back button at the top of the screen.
+        return when (event.type) {
+            KeyEventType.KeyDown -> {
+                if (native.repeatCount == 0) {
+                    held = more
+                    lastStep = native.eventTime
+                    if (can) {
+                        light(if (more) moreLight else lessLight)
+                        if (more) onIncrease() else onDecrease()
+                    }
+                } else if (held == more) {
+                    if (!can) {
+                        unlight()
+                    } else if (native.eventTime - lastStep >= HOLD_REPEAT_MS) {
+                        lastStep = native.eventTime
+                        if (more) onIncrease() else onDecrease()
+                    }
+                }
+                true
+            }
+
+            KeyEventType.KeyUp -> {
+                val mine = held == more
+                if (mine) held = null
+                unlight()
+                mine
+            }
+
+            else -> false
+        }
+    }
+
+    private fun light(source: MutableInteractionSource) {
+        unlight()
+        val press = PressInteraction.Press(Offset.Zero)
+        source.tryEmit(press)
+        lit = source to press
+    }
+
+    /** Puts out the button a key lit, as when the row loses the focus while a key is down. */
+    internal fun unlight() {
+        val (source, press) = lit ?: return
+        source.tryEmit(PressInteraction.Release(press))
+        lit = null
+    }
+
+    internal fun forget() {
+        held = null
+        unlight()
+    }
+}
+
+/**
+ * The row of a stepper as a remote or a keyboard sees it: the one place it has the focus, with
+ * the ring of the focus around the whole row, and left and right changing its value through
+ * [keys] (see [StepperKeys]). [focus] lets a screen start there.
+ */
+@Composable
+fun Modifier.stepperRow(
+    keys: StepperKeys,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    focus: FocusRequester? = null,
+): Modifier {
+    // The minus is on the left, unless the language is written from right to left.
+    val rightIsMore = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val interactions = remember { MutableInteractionSource() }
+    return this
+        .onKeyEvent { keys.onKey(it, rightIsMore, canDecrease, canIncrease, onDecrease, onIncrease) }
+        .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+        .onFocusChanged { if (!it.isFocused) keys.forget() }
+        .focusable(interactionSource = interactions)
+        .indication(interactions, LocalIndication.current)
 }
 
 /** The room every stepper gives its value, enough for "Padrão", "100%" or "30 min". */
@@ -807,12 +944,17 @@ private fun Modifier.valueRoom(own: Int, rooms: StepRooms?): Modifier = layout {
     layout(width, placeable.height) { placeable.place(0, 0) }
 }
 
+/**
+ * A minus, a plus or an arrow of a stepper, for a finger: the focus of a remote stays on the
+ * row (see [stepperRow]), which lights the button up through [lit] as a key steps it.
+ */
 @Composable
 private fun StepButton(
     glyph: Glyph,
     description: String,
     enabled: Boolean,
     onStep: () -> Unit,
+    lit: MutableInteractionSource,
     modifier: Modifier = Modifier,
 ) {
     val colors = KiriTheme.colors
@@ -844,6 +986,8 @@ private fun StepButton(
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
+            .indication(lit, LocalIndication.current)
+            .focusProperties { canFocus = false }
             .clickable(
                 interactionSource = interactions,
                 indication = LocalIndication.current,
