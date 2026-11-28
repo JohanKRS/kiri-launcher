@@ -33,6 +33,9 @@ echo "Instalando $APK como $PKG..."
 a install -r "$APK" >>"$OUT" 2>&1 || { echo "falhou a instalação, veja $OUT"; exit 1; }
 a shell am start -W -n "$PKG/io.github.johankrs.kiri.MainActivity" >/dev/null
 sleep 6
+# A first run opens the offer of the Home button over the home screen: Back closes it.
+a shell input keyevent KEYCODE_BACK
+sleep 2
 a logcat -c
 a shell am start -n "$PKG/io.github.johankrs.kiri.MainActivity" --es kiri.probe sweep >/dev/null
 echo "Medindo (uns 4 minutos; a TV vai mexer o foco sozinha)..."
