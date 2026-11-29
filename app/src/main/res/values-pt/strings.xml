@@ -69,7 +69,7 @@
     <string name="settings_drawer_look">Vidro e desfoque</string>
     <string name="settings_drawer_look_summary">Tinta da gaveta, desfoque e de onde o desfoque vem</string>
     <string name="settings_motion">Animações</string>
-    <string name="settings_motion_summary">Abrir apps, voltar, a gaveta e a velocidade de tudo</string>
+    <string name="settings_motion_summary">A gaveta, a tela inicial e a velocidade de tudo</string>
     <string name="settings_theme">Tema</string>
     <string name="theme_system">Do sistema</string>
     <string name="theme_light">Claro</string>
@@ -77,10 +77,8 @@
 
     <string name="motion_speed">Velocidade das animações</string>
     <string name="motion_drawer">Abrir e fechar a gaveta</string>
-    <string name="motion_app_open">Abrir um app</string>
     <string name="motion_home">A tela inicial sai e volta</string>
-    <string name="motion_home_return_note">A tela inicial sai e volta do mesmo jeito para a gaveta e para os apps. Como o próprio app abre e fecha é desenhado pelo Android: o Kiri pede o jeito de abrir, e só o launcher que vem no aparelho consegue desenhar o app encolhendo de volta para o ícone.</string>
-    <string name="motion_app_open_icon">Revelar do ícone</string>
+    <string name="motion_home_return_note">A tela inicial sai e volta do mesmo jeito para a gaveta e para os apps. Como o próprio app abre e fecha é desenhado pelo Android, e só o launcher que vem no aparelho consegue desenhar o app encolhendo de volta para o ícone.</string>
     <string name="motion_rise">Subir</string>
     <string name="motion_fade">Esmaecer</string>
     <string name="motion_drawer_closer">Aproximar</string>
@@ -91,7 +89,6 @@
     <string name="motion_home_wave">Voo em onda</string>
     <string name="motion_home_focus">Foco</string>
     <string name="motion_none">Nenhuma</string>
-    <string name="motion_system">Padrão do aparelho</string>
 
     <string name="drawer_look_tint">Tinta da gaveta</string>
     <string name="drawer_look_opacity">Opacidade da tinta</string>

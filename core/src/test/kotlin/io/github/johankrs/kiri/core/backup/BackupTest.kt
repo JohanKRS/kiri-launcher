@@ -8,6 +8,7 @@ import io.github.johankrs.kiri.core.layout.HomeItem
 import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
+import io.github.johankrs.kiri.core.look.MotionSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -164,6 +165,18 @@ class BackupTest {
     fun `nothing asked, nothing changes`() {
         val current = mapOf("icons.shape" to text("circle"))
         assertEquals(current, BackupPlan.restore(current, mapOf("icons.shape" to text("square")), emptySet()))
+    }
+
+    @Test
+    fun `settings no longer read are not brought back by an older backup`() {
+        val retired = MotionSettings.RETIRED_KEY_APP_OPEN
+        val current = mapOf(retired to text("fade"), MotionSettings.KEY_DRAWER to text("slide"))
+        val backup = mapOf(retired to text("slideUp"), MotionSettings.KEY_DRAWER to text("reveal"))
+
+        val restored = BackupPlan.restore(current, backup, setOf(BackupPart.LOOK))
+
+        assertEquals(mapOf(MotionSettings.KEY_DRAWER to text("reveal")), restored)
+        assertEquals(BackupPart.LOOK, BackupPart.of(retired))
     }
 
     @Test

@@ -98,7 +98,6 @@
     <string name="tv_settings_caption">Segure OK num banner da tela inicial da TV para mover, trocar o banner e o nome, ou tirar.</string>
 
     <!-- Animações, na TV: sem gaveta, e o app abre do banner -->
-    <string name="settings_motion_summary_tv">Abrir apps, voltar e a velocidade de tudo</string>
-    <string name="motion_app_open_banner">Revelar do banner</string>
-    <string name="motion_home_return_note_tv">A tela inicial sai quando um app abre e volta quando ele fecha. Como o próprio app abre é desenhado pelo Android: o Kiri pede o jeito, e algumas TVs abrem todos os apps do mesmo jeito, seja qual for o pedido.</string>
+    <string name="settings_motion_summary_tv">A tela inicial e a velocidade de tudo</string>
+    <string name="motion_home_return_note_tv">A tela inicial sai quando um app abre e volta quando ele fecha. Como o próprio app abre é desenhado pela TV.</string>
 </resources>

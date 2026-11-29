@@ -29,7 +29,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   passa um pouco por cima da beirada do banner (e do widget), é branca de verdade (antes era um
   pouco transparente e ficava cinza num banner branco) e as curvas dos cantos acompanham as do
   banner. A espessura se escolhe em Configurações › Tela da TV › Borda do foco, de 0 (sem borda)
-  a 6; o padrão, 3, é um pouco mais fino que a borda de antes, que virou o 4.
+  a 6; o padrão, 3, é um pouco mais fino que a borda de antes, que virou o 4 (#40).
 
 ### Papel de parede
 - Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,
@@ -45,6 +45,19 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 - Com o controle (ou um teclado), voltar de uma tela põe o foco na linha que levou até ela:
   voltar de Tela da TV cai em Tela da TV, e não mais em Botão Home, no topo. Ao abrir as
   configurações de novo, o foco começa no topo como antes (#37).
+
+### Animações
+- Gaveta em **Revelar do dedo** e em **Cascata**: depois de rolar a lista da gaveta, os apps às
+  vezes não acompanhavam mais a animação. Ficavam todos à vista enquanto o círculo abria ou
+  fechava e sumiam de uma vez no fim, ou um app já estava no lugar enquanto os outros ainda
+  subiam. Cada app agora acompanha a gaveta sempre (#35).
+- Voltar de um app aberto pela gaveta não mostra mais o papel de parede sozinho antes da gaveta:
+  o vidro da gaveta já está lá, e só os apps dela fazem a volta escolhida em "A tela inicial sai
+  e volta" (#35).
+- Saiu a escolha de como um app abre (Revelar do ícone, Subir, Esmaecer, Padrão do aparelho):
+  quem desenha o app abrindo é o Android, e no One UI do S24 todas abriam igual. O Kiri continua
+  pedindo ao Android que o app abra a partir do ícone tocado. A escolha antiga é esquecida e não
+  volta com um backup antigo (#35).
 
 ## [0.5.0] - 2026-11-28
 

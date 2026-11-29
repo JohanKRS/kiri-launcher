@@ -98,7 +98,6 @@
     <string name="tv_settings_caption">Hold OK on a banner on the TV’s home screen to move it, change its banner and name, or remove it.</string>
 
     <!-- Animations, on a TV: no drawer, and apps open from their banner -->
-    <string name="settings_motion_summary_tv">Opening apps, going home and speed</string>
-    <string name="motion_app_open_banner">Reveal from the banner</string>
-    <string name="motion_home_return_note_tv">The home screen leaves when an app opens and comes back when it closes. How the app itself opens is drawn by Android: Kiri asks for a way, and some TVs open every app the same way, whatever is asked.</string>
+    <string name="settings_motion_summary_tv">The home screen and speed</string>
+    <string name="motion_home_return_note_tv">The home screen leaves when an app opens and comes back when it closes. How the app itself opens is drawn by the TV.</string>
 </resources>
