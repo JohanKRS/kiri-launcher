@@ -59,6 +59,7 @@ import androidx.compose.ui.zIndex
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.tv.TvArrange
 import io.github.johankrs.kiri.core.tv.TvBox
+import io.github.johankrs.kiri.core.tv.TvLook
 import io.github.johankrs.kiri.core.tv.TvWidget
 import io.github.johankrs.kiri.core.tv.TvWidgetKind
 import io.github.johankrs.kiri.widgets.market.MarketRow
@@ -138,7 +139,8 @@ private fun WidgetSlot(
         label = "widgetLift",
     )
     val ring by animateFloatAsState(if (focused || moving) 1f else 0f, tween(220), label = "widgetRing")
-    val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White.copy(alpha = 0.92f)
+    val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White
+    val ringWidth = LocalFocusRing.current.let { if (moving && it == 0f) TvLook().ringWidth else it }
     val corner = 22f
     val shape = RoundedCornerShape(units.dp(corner))
     val finish = LocalGlassColors.current.finish
@@ -198,7 +200,7 @@ private fun WidgetSlot(
         }
     }
     // The ring goes round the outside, over the glass's own edge.
-    if (ring > 0f) {
+    if (ring > 0f && ringWidth > 0f) {
         Box(
             Modifier
                 .offset(units.dp(x), units.dp(box.top))
@@ -210,14 +212,8 @@ private fun WidgetSlot(
                     translationY = if (moving) -units.px(4f) else 0f
                 }
                 .drawBehind {
-                    val line = units.px(2.5f)
-                    drawRoundRect(
-                        color = ringColor.copy(alpha = ringColor.alpha * ring),
-                        topLeft = Offset(-line / 2f, -line / 2f),
-                        size = Size(size.width + line, size.height + line),
-                        cornerRadius = CornerRadius(units.px(corner) + line),
-                        style = Stroke(line),
-                    )
+                    // A little into the glass's edge, so nothing shows between the two (see RING_INTO).
+                    focusRing(ringColor.copy(alpha = ringColor.alpha * ring), size, units.px(corner), units.px(ringWidth), units.px(RING_INTO))
                 },
         )
     }

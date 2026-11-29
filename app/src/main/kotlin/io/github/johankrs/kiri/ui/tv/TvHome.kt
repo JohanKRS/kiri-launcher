@@ -585,6 +585,7 @@ fun TvHome(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(look),
             LocalBannerRound provides look.corners.round,
+            LocalFocusRing provides look.ringWidth,
             // Panels are solid, and "All apps" lies on its own sheet: no glass there shows the wallpaper.
             LocalBackdrop provides null,
         ) {
@@ -899,7 +900,10 @@ private fun BannerSlot(
     )
     val bw = units.dp(width)
     val bh = TvArrange.heightOf(width)
-    val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White.copy(alpha = 0.92f)
+    // White through: a see-through one looked grey on a white banner.
+    val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White
+    // The one being moved always shows its line, the usual one if the person chose none.
+    val ringWidth = LocalFocusRing.current.let { if (moving && it == 0f) TvLook().ringWidth else it }
     val round = LocalBannerRound.current
     Box(
         Modifier
@@ -926,22 +930,17 @@ private fun BannerSlot(
                     // Only around the banner (hollow): glass banners would show it under them.
                     val near = if (shadow > 0f) SoftShadow(units.px(BANNER_SHADOW_BLUR), hollow = true) else null
                     val far = if (shadow > 0f) SoftShadow(units.px(BANNER_LIFT_BLUR), hollow = true) else null
-                    onDrawBehind {
+                    val line = units.px(ringWidth)
+                    onDrawWithContent {
                         val r = ring.value
                         if (near != null && far != null) {
                             near.draw(this, BANNER_SHADOW * shadow, units.px(BANNER_SHADOW_DROP), corner)
                             if (r > 0f) far.draw(this, BANNER_LIFT_SHADOW * shadow * r, units.px(BANNER_LIFT_DROP), corner)
                         }
-                        if (r > 0f) {
-                            val line = units.px(2.5f)
-                            drawRoundRect(
-                                color = ringColor.copy(alpha = ringColor.alpha * r),
-                                topLeft = Offset(-line / 2f, -line / 2f),
-                                size = Size(size.width + line, size.height + line),
-                                // Square banners get a square ring.
-                                cornerRadius = CornerRadius(if (corner > 0f) corner + line else 0f),
-                                style = Stroke(line),
-                            )
+                        drawContent()
+                        // Over the banner, a little into its edge (see RING_INTO).
+                        if (r > 0f && line > 0f) {
+                            focusRing(ringColor.copy(alpha = ringColor.alpha * r), size, corner, line, units.px(RING_INTO))
                         }
                     }
                 },
@@ -1407,6 +1406,7 @@ fun TvHomePreview(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(tv.look),
             LocalBannerRound provides tv.look.corners.round,
+            LocalFocusRing provides tv.look.ringWidth,
             LocalBackdrop provides frost,
         ) {
             // The TV's own wallpaper is not behind a preview: glass in it is only tinted then.

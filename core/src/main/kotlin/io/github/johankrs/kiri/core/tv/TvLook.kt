@@ -117,6 +117,8 @@ data class TvLook(
     val corners: TvCorners = TvCorners.ROUND,
     /** How much the banner with the focus grows, a level of [ZOOMS]: 0 is not at all. */
     val focusZoom: Int = DEFAULT_ZOOM,
+    /** How thick the line round the banner or the widget with the focus is, a level of [RINGS]: 0 is none. */
+    val focusRing: Int = DEFAULT_RING,
 ) {
     /** How wide a banner is, in dp, on a TV's usual 960 dp wide screen. They are 16:9. */
     val bannerWidthDp: Float get() = BANNER_WIDTHS[bannerSize.coerceIn(SIZES)]
@@ -126,6 +128,9 @@ data class TvLook(
 
     /** How much the banner with the focus grows, as a share of the usual: 1 at [DEFAULT_ZOOM], 0 is none. */
     val zoomShare: Float get() = ZOOM_SHARES[focusZoom.coerceIn(ZOOMS)]
+
+    /** How thick the line round what has the focus is, in units of the TV's 960 wide screen: 0 is none. */
+    val ringWidth: Float get() = RING_WIDTHS[focusRing.coerceIn(RINGS)]
 
     /** How dark the shadow is, as a share of the usual one: 0 is none. */
     val shadowAmount: Float get() = when (shadow) {
@@ -144,6 +149,8 @@ data class TvLook(
 
     fun withFocusZoom(level: Int): TvLook = copy(focusZoom = level.coerceIn(ZOOMS))
 
+    fun withFocusRing(level: Int): TvLook = copy(focusRing = level.coerceIn(RINGS))
+
     companion object {
         val SIZES = 1..5
         const val DEFAULT_SIZE = 2
@@ -159,6 +166,14 @@ data class TvLook(
         const val DEFAULT_ZOOM = 4
         private val ZOOM_SHARES = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f, 1.35f, 1.7f, 2.1f)
 
+        /**
+         * The line round what has the focus goes from none to twice the usual. The usual is a
+         * little finer than the 2.5 units it was before there was a choice (level 4 now).
+         */
+        val RINGS = 0..6
+        const val DEFAULT_RING = 3
+        private val RING_WIDTHS = floatArrayOf(0f, 1f, 1.5f, 2f, 2.5f, 3.25f, 4f)
+
         const val KEY_ARRANGEMENT = "tv.home.arrangement"
         const val KEY_ALIGN = "tv.home.align"
         const val KEY_SIZE = "tv.home.size"
@@ -168,6 +183,7 @@ data class TvLook(
         const val KEY_SHADOW = "tv.home.shadow"
         const val KEY_CORNERS = "tv.home.corners"
         const val KEY_ZOOM = "tv.home.zoom"
+        const val KEY_RING = "tv.home.ring"
         const val KEY_LIVE_COLOR = "tv.home.live.color"
         const val KEY_LIVE_MOTION = "tv.home.live.motion"
 
@@ -183,6 +199,7 @@ data class TvLook(
                 shadow = GlassLevel.fromKey(string(KEY_SHADOW)) ?: default.shadow,
                 corners = TvCorners.fromKey(string(KEY_CORNERS)) ?: default.corners,
                 focusZoom = (int(KEY_ZOOM) ?: default.focusZoom).coerceIn(ZOOMS),
+                focusRing = (int(KEY_RING) ?: default.focusRing).coerceIn(RINGS),
                 liveColor = LiveColor.fromKey(string(KEY_LIVE_COLOR)) ?: default.liveColor,
                 liveMotion = LiveMotion.fromKey(string(KEY_LIVE_MOTION)) ?: default.liveMotion,
             )

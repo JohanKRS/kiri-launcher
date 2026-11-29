@@ -184,6 +184,34 @@ internal sealed interface BannerArt {
 /** How round the corners of the banners are, as a share of a banner's width (see [TvCorners]). */
 internal val LocalBannerRound = staticCompositionLocalOf { TvCorners.ROUND.round }
 
+/** How thick the line round the banner or widget with the focus is, in units (see `TvLook.ringWidth`). */
+internal val LocalFocusRing = staticCompositionLocalOf { TvLook().ringWidth }
+
+/**
+ * How far the line of the focus comes in over the edge of what it goes round, in units. Were
+ * it only to meet the edge, both edges would be smoothed over the same pixel, and what is behind
+ * (the shadow) would show through that pixel as a thin dark line between the two: on a pale
+ * banner it was seen. Over the edge, the line covers it.
+ */
+internal const val RING_INTO = 0.75f
+
+/**
+ * The line of the focus round a box of [size] whose corners are [corner] round: [line] thick
+ * outside it and [into] over its edge, its corners going round with the box's.
+ */
+internal fun DrawScope.focusRing(color: Color, size: Size, corner: Float, line: Float, into: Float) {
+    // The middle of the band is out from the edge by half of what it has outside less what is inside.
+    val out = (line - into) / 2f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(-out, -out),
+        size = Size(size.width + 2f * out, size.height + 2f * out),
+        // Square boxes get a square line.
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(if (corner > 0f) corner + out else 0f),
+        style = Stroke(line + into),
+    )
+}
+
 /**
  * A rounding drawn for banners with the usual corners, as round as the corners chosen: the same
  * with the usual ones, less with softer ones, none with square ones.
