@@ -56,6 +56,7 @@ class TvTest {
             TvBanner.Kiri,
             TvBanner.Drawn(TvGlyph.CONTROLLER, TvColor.ROXO),
             TvBanner.Console("ps5", ConsoleStyle.RETRO),
+            TvBanner.Console("ps5d", ConsoleStyle.SIMBOLOS),
         )
         for (banner in banners) assertEquals(banner, TvBanner.fromStored(banner.stored))
         assertNull(TvBanner.fromStored("drawn:nothing:azul"))
@@ -143,6 +144,19 @@ class TvTest {
         val c1 = TvArrange.place(8, carousel, TvArrange.HEIGHT, 0, 0f).boxes
         val c7 = TvArrange.place(8, carousel.withGap(7), TvArrange.HEIGHT, 0, 0f).boxes
         assertTrue(step(c7) > step(c1))
+    }
+
+    @Test
+    fun `a symbol banner follows the model only when the next console has an emblem`() {
+        for (id in listOf("sw2", "ps5", "ps5d", "xsx")) {
+            val console = assertNotNull(TvConsoles.byId(id))
+            assertTrue(ConsoleStyle.SIMBOLOS in console.styles)
+            assertEquals(ConsoleStyle.SIMBOLOS, console.availableStyle(ConsoleStyle.SIMBOLOS))
+        }
+        val seriesS = assertNotNull(TvConsoles.byId("xss"))
+        assertTrue(ConsoleStyle.SIMBOLOS !in seriesS.styles)
+        assertEquals(ConsoleStyle.NOITE, seriesS.availableStyle(ConsoleStyle.SIMBOLOS))
+        assertEquals(TvBanner.Console("xss", ConsoleStyle.NOITE), TvBanner.fromStored("console:xss:simbolos"))
     }
 
     @Test

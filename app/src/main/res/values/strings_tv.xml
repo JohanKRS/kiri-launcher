@@ -61,6 +61,7 @@
     <string name="tv_style_vidro">Glass</string>
     <string name="tv_style_retro">Retro</string>
     <string name="tv_style_faixas">Stripes</string>
+    <string name="tv_style_simbolos">Symbols</string>
 
     <!-- Settings of the TV's home screen -->
     <string name="settings_tv_screen">TV screen</string>

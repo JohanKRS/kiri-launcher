@@ -82,7 +82,8 @@ sealed interface TvBanner {
                 }
                 "console" -> {
                     val console = parts.getOrNull(1)?.let(TvConsoles::byId) ?: return null
-                    Console(console.id, ConsoleStyle.fromKey(parts.getOrNull(2)) ?: ConsoleStyle.NOITE)
+                    val style = ConsoleStyle.fromKey(parts.getOrNull(2)) ?: ConsoleStyle.NOITE
+                    Console(console.id, console.availableStyle(style))
                 }
                 else -> null
             }
