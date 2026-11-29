@@ -48,6 +48,7 @@ import io.github.johankrs.kiri.core.look.LiveColor
 import io.github.johankrs.kiri.core.look.WallpaperHue
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * What glass shows through itself: the wallpaper, already blurred, as Kiri read it.
@@ -81,7 +82,21 @@ class Backdrop {
 
     /** Top-left corner of the root launcher view on screen, measured once at the root. */
     var windowOrigin: Offset by mutableStateOf(Offset.Zero)
+
+    /**
+     * The wallpaper that is taking the place of this one, if one is: glass shows it over [image]
+     * as far as it has come, as the wallpaper itself does. Only the TV's pictures turn so.
+     */
+    var turning: BackdropTurn? by mutableStateOf(null)
 }
+
+/**
+ * A wallpaper coming in over the one before: [image], blurred like the one it takes the place
+ * of, and how far it has come, from 0 to 1. [share] is read only while drawing, so glass follows
+ * the wallpaper without being rebuilt.
+ */
+@Stable
+class BackdropTurn(val image: ImageBitmap, val share: () -> Float)
 
 /**
  * Draws [image], a picture of the wallpaper, as the wallpaper lies right now on a screen of
@@ -159,8 +174,8 @@ private class BackdropNode(
         colorFilter = if (vivid) VividFilter else null
     }
 
-    private var cachedImage: ImageBitmap? = null
-    private var cachedShader: BitmapShader? = null
+    private val piece = Piece()
+    private val incoming = Piece()
 
     private var cachedPathShape: Shape? = null
     private var cachedPathSize: Size = Size.Unspecified
@@ -201,43 +216,59 @@ private class BackdropNode(
         val backdrop = currentValueOf(LocalBackdrop)
         if (backdrop != null) {
             val image = if (deep) backdrop.deepImage else backdrop.image
-            val screen = backdrop.screenSize
-            if (image != null && screen.width > 0 && screen.height > 0 && image.width > 0 && image.height > 0) {
-                val shader = shaderFor(image)
-                val screenW = screen.width.toFloat()
-                val screenH = screen.height.toFloat()
-                val fullWidth = max(image.width * screenH / image.height, screenW)
-                val travel = backdrop.travel
-                val win = backdrop.windowOrigin
-                val atX = originInRoot.x + win.x
-                val atY = originInRoot.y + win.y
-
-                matrix.setScale(fullWidth / image.width, screenH / image.height)
-                matrix.postTranslate(-(fullWidth - screenW) * travel - atX, -atY)
-                shader.setLocalMatrix(matrix)
-                paint.shader = shader
-
-                val native = drawContext.canvas.nativeCanvas
-                val targetShape = shape
-                if (targetShape != null) {
-                    val path = pathFor(targetShape, size, layoutDirection, density)
-                    native.drawPath(path, paint)
-                } else {
-                    native.drawRect(0f, 0f, size.width, size.height, paint)
-                }
+            if (image != null) drawPiece(backdrop, piece, image, 1f)
+            val turn = if (deep) null else backdrop.turning
+            if (turn != null) {
+                val share = turn.share().coerceIn(0f, 1f)
+                if (share > 0f) drawPiece(backdrop, incoming, turn.image, share)
             }
         }
         drawContent()
     }
 
-    private fun shaderFor(image: ImageBitmap): BitmapShader {
-        if (cachedImage === image) {
-            cachedShader?.let { return it }
+    /** Draws the piece of [image] that is behind this element, as opaque as [alpha]. */
+    private fun ContentDrawScope.drawPiece(backdrop: Backdrop, piece: Piece, image: ImageBitmap, alpha: Float) {
+        val screen = backdrop.screenSize
+        if (screen.width <= 0 || screen.height <= 0 || image.width <= 0 || image.height <= 0) return
+        val shader = piece.shaderFor(image)
+        val screenW = screen.width.toFloat()
+        val screenH = screen.height.toFloat()
+        val fullWidth = max(image.width * screenH / image.height, screenW)
+        val travel = backdrop.travel
+        val win = backdrop.windowOrigin
+        val atX = originInRoot.x + win.x
+        val atY = originInRoot.y + win.y
+
+        matrix.setScale(fullWidth / image.width, screenH / image.height)
+        matrix.postTranslate(-(fullWidth - screenW) * travel - atX, -atY)
+        shader.setLocalMatrix(matrix)
+        paint.shader = shader
+        paint.alpha = (alpha * 255f).roundToInt()
+
+        val native = drawContext.canvas.nativeCanvas
+        val targetShape = shape
+        if (targetShape != null) {
+            val path = pathFor(targetShape, size, layoutDirection, density)
+            native.drawPath(path, paint)
+        } else {
+            native.drawRect(0f, 0f, size.width, size.height, paint)
         }
-        val created = BitmapShader(image.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        cachedImage = image
-        cachedShader = created
-        return created
+    }
+
+    /** The shader of one picture, made again only when the picture changes. */
+    private class Piece {
+        private var image: ImageBitmap? = null
+        private var shader: BitmapShader? = null
+
+        fun shaderFor(image: ImageBitmap): BitmapShader {
+            if (this.image === image) {
+                shader?.let { return it }
+            }
+            val created = BitmapShader(image.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            this.image = image
+            shader = created
+            return created
+        }
     }
 
     private fun ContentDrawScope.pathFor(

@@ -89,6 +89,8 @@ import io.github.johankrs.kiri.core.tv.TvWidgets
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.TvInput
 import io.github.johankrs.kiri.ui.LocalOutOfSight
+import io.github.johankrs.kiri.ui.theme.Backdrop
+import io.github.johankrs.kiri.ui.theme.LocalBackdrop
 import io.github.johankrs.kiri.widgets.market.MarketRow
 import java.util.Date
 import kotlin.math.roundToInt
@@ -338,10 +340,15 @@ fun TvHome(
     val ok = remember { OkHold() }
     val keys = remember { TvKeys() }
     val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    // The glass of the home screen shows the wallpaper behind it blurred (see TvBackdrop): the
+    // TV's own wallpaper as Kiri read it, or a blurred copy of a still one of the person's.
+    val system = LocalBackdrop.current
+    val frost = remember { Backdrop() }
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
+            .frostOver(frost)
             .onKeyEvent { event ->
                 if (!active) return@onKeyEvent false
                 val key = event.tvKey() ?: return@onKeyEvent false
@@ -578,31 +585,35 @@ fun TvHome(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(look),
             LocalBannerRound provides look.corners.round,
+            // Panels are solid, and "All apps" lies on its own sheet: no glass there shows the wallpaper.
+            LocalBackdrop provides null,
         ) {
             TvWindow(showsSystem = look.wallpaper == TvWallpaper.SYSTEM)
-            TvBackdrop(look, running = active)
+            TvBackdrop(look, running = active, frost = frost, system = system)
             // "All apps" covers the home screen, which fades out under it.
             val allOpen = layer == TvLayer.ALL || (layer != TvLayer.HOME && (menu?.from == TvLayer.ALL || editor?.from == TvLayer.ALL))
             val homeAway by animateFloatAsState(if (allOpen) 1f else 0f, tween(220), label = "homeAway")
             if (homeAway < 1f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - homeAway }) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
-                    TvBanners(
-                        shown = shown,
-                        placement = placement,
-                        look = look,
-                        focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
-                        moving = moving,
-                        repository = repository,
-                    )
-                    TvWidgetsBand(
-                        widgets = widgets.list,
-                        boxes = widgetBoxes,
-                        focused = widgetFocus.takeIf { homeFocus },
-                        moving = moving,
-                        marketRows = marketRows,
-                        shadow = look.shadowAmount,
-                    )
+                    CompositionLocalProvider(LocalBackdrop provides frost) {
+                        TvBanners(
+                            shown = shown,
+                            placement = placement,
+                            look = look,
+                            focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
+                            moving = moving,
+                            repository = repository,
+                        )
+                        TvWidgetsBand(
+                            widgets = widgets.list,
+                            boxes = widgetBoxes,
+                            focused = widgetFocus.takeIf { homeFocus },
+                            moving = moving,
+                            marketRows = marketRows,
+                            shadow = look.shadowAmount,
+                        )
+                    }
                     TopBar(gearFocused = onGear && layer == TvLayer.HOME)
                 }
             }
@@ -937,7 +948,7 @@ private fun BannerSlot(
         ) {
             // Still, the banner is drawn once and kept (see [kept]); lifted, it is drawn as large
             // as it is shown, so the one with the focus stays sharp.
-            TvBannerFace(item.art, bw, repository, modifier = Modifier.kept(!focused && !moving))
+            TvBannerFace(item.art, bw, repository, keep = !focused && !moving)
         }
         if (moving) {
             BasicText(
@@ -1326,7 +1337,8 @@ private fun AllTile(item: TvShown, tile: TvBox, focused: Boolean, onHome: Boolea
             units.dp(bannerW),
             repository,
             corner = likeBanners(units.dp(9f)),
-            modifier = Modifier.offset(units.dp(pad), units.dp(pad)).kept(!focused),
+            modifier = Modifier.offset(units.dp(pad), units.dp(pad)),
+            keep = !focused,
         )
         BasicText(
             item.name,
@@ -1380,7 +1392,9 @@ fun TvHomePreview(
         home.items.mapNotNull { shownOf(it, appsByKey, inputsById, tv) } +
             TvShown(ALL_APPS, null, allLabel, BannerArt.AllApps(allLabel))
     }
-    BoxWithConstraints(modifier.clearAndSetSemantics { }) {
+    // The glass in it shows the wallpaper blurred as on the TV, laid over the preview alone.
+    val frost = remember { Backdrop() }
+    BoxWithConstraints(modifier.clearAndSetSemantics { }.frostOver(frost)) {
         val density = LocalDensity.current
         val units = remember(maxWidth, density) { TvUnits(maxWidth / TvArrange.WIDTH, density) }
         val screenH = maxHeight / units.unit
@@ -1393,8 +1407,10 @@ fun TvHomePreview(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(tv.look),
             LocalBannerRound provides tv.look.corners.round,
+            LocalBackdrop provides frost,
         ) {
-            TvBackdrop(tv.look, running = false, small = true)
+            // The TV's own wallpaper is not behind a preview: glass in it is only tinted then.
+            TvBackdrop(tv.look, running = false, small = true, frost = frost)
             TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository)
             TvWidgetsBand(widgets, widgetBoxes, focused = null, moving = null, marketRows = marketRows, shadow = tv.look.shadowAmount)
             TopBar(gearFocused = false)

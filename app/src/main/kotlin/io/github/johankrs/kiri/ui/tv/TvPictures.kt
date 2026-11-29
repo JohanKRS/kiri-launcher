@@ -1,5 +1,6 @@
 package io.github.johankrs.kiri.ui.tv
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
@@ -18,30 +19,49 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.johankrs.kiri.core.look.BoxBlur
 import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.data.PictureAlbum
 import io.github.johankrs.kiri.data.SettingsStore
 import io.github.johankrs.kiri.data.WallpaperRotation
+import io.github.johankrs.kiri.ui.theme.Backdrop
+import io.github.johankrs.kiri.ui.theme.BackdropTurn
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
-/** One of the person's pictures on screen, and how far it has come through the one before. */
+/**
+ * One of the person's pictures on screen, and how far it has come through the one before;
+ * [frosted] is the same blurred, for the glass over it, when there is glass to show it.
+ */
 @Stable
-private class ShownPicture(val id: String, val image: ImageBitmap, val fade: Animatable<Float, AnimationVector1D>)
+private class ShownPicture(
+    val id: String,
+    val image: ImageBitmap,
+    val frosted: ImageBitmap?,
+    val fade: Animatable<Float, AnimationVector1D>,
+)
 
 /**
  * The person's pictures behind the TV's home screen, taking turns as [WallpaperRotation] says
@@ -51,9 +71,14 @@ private class ShownPicture(val id: String, val image: ImageBitmap, val fade: Ani
  * Light on purpose: each picture is drawn once into a layer of its own and only laid down at
  * every frame, as a still wallpaper is (see `kept`). While one turns into the next, two layers
  * are on screen and only the new one's opacity changes; once it is through, the old one goes.
+ *
+ * With [frost], the glass over the pictures shows them blurred. Each is blurred once, small
+ * and away from the screen's thread, as soon as it is read and before it starts to come in;
+ * while it comes in, the glass lays its blurred copy over the one before as far as the picture
+ * has come, and nothing is blurred while it moves.
  */
 @Composable
-internal fun TvPictures(running: Boolean, small: Boolean) {
+internal fun TvPictures(running: Boolean, small: Boolean, frost: Backdrop? = null) {
     val context = LocalContext.current
     val album = remember(context) { PictureAlbum.of(context) }
     val rotation = remember(context) { WallpaperRotation.of(context) }
@@ -72,27 +97,43 @@ internal fun TvPictures(running: Boolean, small: Boolean) {
         }
     }
 
+    val blur = LocalTvUnits.current.px(TV_FROST_BLUR)
     var size by remember { mutableStateOf(IntSize.Zero) }
     var layers by remember { mutableStateOf(emptyList<ShownPicture>()) }
-    LaunchedEffect(now, size) {
+    LaunchedEffect(now, size, frost) {
         val id = now
         if (id == null) {
             layers = emptyList()
+            frost?.turning = null
+            frost?.image = null
             return@LaunchedEffect
         }
-        if (size.width <= 0 || size.height <= 0 || layers.lastOrNull()?.id == id) return@LaunchedEffect
+        if (layers.isEmpty()) frost?.image = null
+        val shown = layers.lastOrNull()
+        if (size.width <= 0 || size.height <= 0 || shown?.id == id) return@LaunchedEffect
         val image = if (small) {
             album.thumbnail(id, size.width, size.height)
         } else {
             album.load(id, size.width, size.height)?.asImageBitmap()
         } ?: return@LaunchedEffect
+        val screen = size
+        val frosted = if (frost == null) null else withContext(Dispatchers.Default) { frostedCopy(image, screen, blur) }
         // One turning into the next when a new one comes meanwhile is let through at once.
-        layers.lastOrNull()?.fade?.snapTo(1f)
+        shown?.fade?.snapTo(1f)
         val millis = lookNow.fade.millis
-        val first = layers.isEmpty()
-        val incoming = ShownPicture(id, image, Animatable(if (first || millis == 0 || small) 1f else 0f))
+        val incoming = ShownPicture(id, image, frosted, Animatable(if (shown == null || millis == 0 || small) 1f else 0f))
         layers = layers.takeLast(1) + incoming
-        if (incoming.fade.value < 1f) incoming.fade.animateTo(1f, tween(millis, easing = LinearEasing))
+        if (incoming.fade.value < 1f) {
+            if (frost != null && frosted != null) {
+                frost.image = shown?.frosted
+                frost.turning = BackdropTurn(frosted) { incoming.fade.value }
+            }
+            incoming.fade.animateTo(1f, tween(millis, easing = LinearEasing))
+        }
+        if (frost != null) {
+            frost.image = frosted
+            frost.turning = null
+        }
         layers = listOf(incoming)
     }
 
@@ -128,6 +169,27 @@ internal fun TvPictures(running: Boolean, small: Boolean) {
             }
         }
     }
+}
+
+/**
+ * [image] as [cover] lays it on a screen of [screen] px, small and blurred by about [blurPx],
+ * for the glass over it: the same picture under it, the same shade. Takes a few milliseconds;
+ * call it away from the screen's thread.
+ */
+private fun frostedCopy(image: ImageBitmap, screen: IntSize, blurPx: Float): ImageBitmap {
+    // The more it is blurred, the less of it is needed: as the phone's glass, at most an eighth.
+    val shrink = (blurPx / 4f).coerceIn(2f, 8f)
+    val width = (screen.width / shrink).roundToInt().coerceAtLeast(1)
+    val height = (screen.height / shrink).roundToInt().coerceAtLeast(1)
+    val small = ImageBitmap(width, height)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(small), Size(width.toFloat(), height.toFloat())) {
+        cover(image)
+    }
+    val pixels = IntArray(width * height)
+    small.readPixels(pixels)
+    // Three passes of this reach look like a lens blur of about twice the reach.
+    BoxBlur.blur(pixels, width, height, radius = (blurPx / shrink / 2f).roundToInt().coerceAtLeast(1))
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap().also { it.prepareToDraw() }
 }
 
 /** [image] over the whole screen from its middle, a little darker, with the shade of a still wallpaper. */
