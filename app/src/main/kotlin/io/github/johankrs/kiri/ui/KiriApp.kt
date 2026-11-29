@@ -67,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -744,6 +745,9 @@ fun KiriApp(
     }
     val latestRefresh = rememberUpdatedState(refreshTick)
     val appAwayNow: () -> Float = remember { { if (arrivedTick.intValue == latestRefresh.value) appAway.value else 1f } }
+    // Whether the drawer is all the way open, so that an app opened from it and closed again
+    // takes only the drawer's apps away and back: the sheet itself stays (see [DrawerSurface]).
+    val drawerHeld: () -> Boolean = { drawerMotion.progress >= 1f }
 
     // Where the circle of the drawer opens from (see [DrawerStyle.REVEAL]): where the finger
     // last went down while the drawer was closed. Read only while drawing.
@@ -1183,7 +1187,7 @@ fun KiriApp(
                         .graphicsLayer {
                             if (covered) {
                                 alpha = 0f
-                            } else {
+                            } else if (!drawerHeld()) {
                                 homeAway(
                                     style = motion.home,
                                     away = appAwayNow(),
@@ -1283,6 +1287,20 @@ fun KiriApp(
                                 // down to, and no home screen to carry apps to yet.
                                 pull = if (root == Screen.HOME) drawerPull else null,
                                 settle = if (motion.drawer.arrivesWhole) ({ drawerMotion.progress }) else null,
+                                // Over the open drawer only its apps go and come back with an
+                                // app: its glass stays, so coming back never shows the bare
+                                // wallpaper first.
+                                contentsAway = {
+                                    if (drawerHeld()) {
+                                        homeAway(
+                                            style = motion.home,
+                                            away = appAwayNow(),
+                                            pivot = appPivot,
+                                            fades = !leavingForApp,
+                                            byItem = root == Screen.HOME,
+                                        )
+                                    }
+                                },
                                 // The sheet is what blurs the wallpaper: the blurred picture is part
                                 // of it, cut to it, and stays put on the screen while the sheet moves.
                                 // As it rises its top edge is soft, never a line.
@@ -2562,6 +2580,9 @@ class DrawerPull(
  *
  * [sheet] draws the glass of the sheet, given its tint: what it shows through itself (the
  * blurred wallpaper) under the tint. Without it the sheet is only the tint, as in a preview.
+ *
+ * [contentsAway] moves the apps alone, over a sheet that stays: as an app opened from the
+ * drawer comes and goes.
  */
 @Composable
 fun DrawerSurface(
@@ -2576,6 +2597,7 @@ fun DrawerSurface(
     onLongPress: ((app: AppEntry, iconBounds: Rect) -> Unit)? = null,
     settle: (() -> Float)? = null,
     sheet: (DrawScope.(tint: Color) -> Unit)? = null,
+    contentsAway: (GraphicsLayerScope.() -> Unit)? = null,
 ) {
     // The sheet is glass too: it takes the colour and clarity of all glass.
     val finish = LocalGlassColors.current.finish
@@ -2639,7 +2661,10 @@ fun DrawerSurface(
                 Modifier
                     .fillMaxSize()
                     // Read only while drawing: the apps follow the sheet without being rebuilt.
-                    .graphicsLayer { settle?.let { drawerContents(it()) } },
+                    .graphicsLayer {
+                        settle?.let { drawerContents(it()) }
+                        contentsAway?.invoke(this)
+                    },
             ) {
                 AppGrid(
                     apps = apps,

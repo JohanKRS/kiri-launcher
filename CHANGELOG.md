@@ -14,6 +14,9 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   vezes não acompanhavam mais a animação. Ficavam todos à vista enquanto o círculo abria ou
   fechava e sumiam de uma vez no fim, ou um app já estava no lugar enquanto os outros ainda
   subiam. Cada app agora acompanha a gaveta sempre.
+- Voltar de um app aberto pela gaveta não mostra mais o papel de parede sozinho antes da gaveta:
+  o vidro da gaveta já está lá, e só os apps dela fazem a volta escolhida em "A tela inicial sai
+  e volta".
 - Saiu a escolha de como um app abre (Revelar do ícone, Subir, Esmaecer, Padrão do aparelho):
   quem desenha o app abrindo é o Android, e no One UI do S24 todas abriam igual. O Kiri continua pedindo ao Android que o app abra a partir do ícone tocado. A escolha
   antiga é esquecida e não volta com um backup antigo.
