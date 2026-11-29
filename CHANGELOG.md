@@ -9,6 +9,8 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.6.0] - 2026-11-29
+
 ### TV
 - Altura do carrossel, em Configurações › Tela da TV (aparece com o arranjo Carrossel): de 1 (mais
   baixo) a 7. O padrão agora é 3, em que sobra embaixo dos banners o mesmo espaço que sobra à
