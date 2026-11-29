@@ -102,6 +102,22 @@ class TvTest {
     }
 
     @Test
+    fun `the zoom of the focus is read within its levels, and grows the banner with the focus`() {
+        assertEquals(TvLook.DEFAULT_ZOOM, TvLook.fromStored({ null }, { null }).focusZoom)
+        assertEquals(TvLook.ZOOMS.last, TvLook.fromStored({ null }, { if (it == TvLook.KEY_ZOOM) 99 else null }).focusZoom)
+        assertEquals(TvLook.ZOOMS.first, TvLook().withFocusZoom(-2).focusZoom)
+        assertTrue(TvLook.KEY_ZOOM.startsWith("tv.home."))
+        for (arrangement in TvArrangement.entries) {
+            fun scale(level: Int) = TvArrange.place(8, TvLook(arrangement = arrangement, focusZoom = level), TvArrange.HEIGHT, 0, 0f).focusScale
+            val usual = if (arrangement == TvArrangement.GRID) TvArrange.GRID_FOCUS_SCALE else TvArrange.CAROUSEL_FOCUS_SCALE
+            assertEquals(1f, scale(0))
+            assertEquals(usual, scale(TvLook.DEFAULT_ZOOM), 0.0001f)
+            assertTrue(scale(1) in 1f..usual)
+            assertTrue(scale(TvLook.ZOOMS.last) > usual)
+        }
+    }
+
+    @Test
     fun `the corners of the banners are round unless chosen, and saved with the look`() {
         assertEquals(TvCorners.ROUND, TvLook.fromStored({ null }, { null }).corners)
         assertEquals(TvCorners.SQUARE, TvLook.fromStored({ if (it == TvLook.KEY_CORNERS) "square" else null }, { null }).corners)

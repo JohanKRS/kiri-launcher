@@ -9,6 +9,17 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### TV
+- Zoom no foco, em Configurações › Tela da TV: quanto o banner com o foco cresce, de 0 (não
+  cresce, só ganha o contorno) a 7. O 4 é o padrão e é o zoom de antes, na grade e no carrossel. O
+  nome embaixo do banner se afasta na mesma medida (#36).
+- Vidro com desfoque na tela inicial da TV: com "Suas imagens" de papel de parede (ou o papel da
+  própria TV, quando o Kiri consegue lê-lo), os widgets, os banners de vidro e os das entradas
+  mostram o papel desfocado atrás, e não mais nítido. Cada imagem é desfocada uma vez, pequena e
+  fora da tela, antes de entrar no rodízio; durante a troca o vidro só dissolve as duas cópias
+  prontas, junto com o papel. Os papéis desenhados pelo Kiri são lisos e ficam iguais desfocados,
+  e o papel vivo continua só com a tinta do vidro (#38).
+
 ### Papel de parede
 - Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,
   com Mostrar agora, Apagar e Marcar várias numa coluna ao lado, e as setas não saem dali até

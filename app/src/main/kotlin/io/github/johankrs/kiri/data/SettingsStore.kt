@@ -556,6 +556,7 @@ class SettingsStore private constructor(context: Context) {
             preferences[intKey(TvLook.KEY_GAP)] = look.gap
             preferences[strKey(TvLook.KEY_SHADOW)] = look.shadow.key
             preferences[strKey(TvLook.KEY_CORNERS)] = look.corners.key
+            preferences[intKey(TvLook.KEY_ZOOM)] = look.focusZoom
             preferences[strKey(TvLook.KEY_LIVE_COLOR)] = look.liveColor.key
             preferences[strKey(TvLook.KEY_LIVE_MOTION)] = look.liveMotion.key
         }

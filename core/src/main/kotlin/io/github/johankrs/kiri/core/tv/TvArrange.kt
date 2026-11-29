@@ -31,7 +31,7 @@ class TvPlacement(
     val scroll: Float,
     /** In the grid, a banner whose top is above this went under the top of the screen: it is not shown. */
     val shownFrom: Float,
-    /** How much larger the banner with the focus is. */
+    /** How much larger the banner with the focus is: 1 when it does not grow. */
     val focusScale: Float,
 )
 
@@ -114,9 +114,15 @@ object TvArrange {
         val focused = focus.coerceIn(0, max(0, count - 1))
         return when (look.arrangement) {
             TvArrangement.GRID -> grid(count, look.align, bw, bh, nameRoom, height, focused, scroll, withWidgets, look.gapScale)
+                .zoomed(GRID_FOCUS_SCALE, look.zoomShare)
             TvArrangement.CAROUSEL -> carousel(count, look.align, bw, bh, nameRoom, height, focused, scroll, look.gapScale)
+                .zoomed(CAROUSEL_FOCUS_SCALE, look.zoomShare)
         }
     }
+
+    /** This, with the banner with the focus [share] of the [usual] growth larger. */
+    private fun TvPlacement.zoomed(usual: Float, share: Float): TvPlacement =
+        TvPlacement(boxes, bannerWidth, bannerHeight, scroll, shownFrom, focusScale = 1f + (usual - 1f) * share)
 
     private fun grid(
         count: Int,
@@ -170,7 +176,7 @@ object TvArrange {
             y0 = top - moved
         }
         val boxes = List(count) { i -> TvBox(xs[i], y0 + (i / cols) * (cellH + gy), bw, bh) }
-        return TvPlacement(boxes, bw, bh, moved, shownFrom = top - 12f, focusScale = GRID_FOCUS_SCALE)
+        return TvPlacement(boxes, bw, bh, moved, shownFrom = top - 12f, focusScale = 1f)
     }
 
     private fun carousel(
@@ -190,7 +196,7 @@ object TvArrange {
         if (align == TvAlign.CENTER) {
             // The banner with the focus stays in the middle and the others slide past it.
             val boxes = List(count) { i -> TvBox((WIDTH - bw) / 2f + (i - focus) * (bw + g), y, bw, bh) }
-            return TvPlacement(boxes, bw, bh, 0f, shownFrom = Float.NEGATIVE_INFINITY, focusScale = CAROUSEL_FOCUS_SCALE)
+            return TvPlacement(boxes, bw, bh, 0f, shownFrom = Float.NEGATIVE_INFINITY, focusScale = 1f)
         }
         var step = bw + g
         var left = MARGIN
@@ -209,7 +215,7 @@ object TvArrange {
         if (fx - moved > travel - peek) moved = fx - (travel - peek)
         moved = moved.coerceIn(0f, max(0f, (count - 1) * step - travel))
         val boxes = List(count) { i -> TvBox(left + i * step - moved, y, bw, bh) }
-        return TvPlacement(boxes, bw, bh, moved, shownFrom = Float.NEGATIVE_INFINITY, focusScale = CAROUSEL_FOCUS_SCALE)
+        return TvPlacement(boxes, bw, bh, moved, shownFrom = Float.NEGATIVE_INFINITY, focusScale = 1f)
     }
 }
 

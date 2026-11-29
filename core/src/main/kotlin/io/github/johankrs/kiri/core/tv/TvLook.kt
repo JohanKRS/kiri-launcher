@@ -115,12 +115,17 @@ data class TvLook(
     val shadow: GlassLevel = GlassLevel.MEDIUM,
     /** How round the corners of the banners are. */
     val corners: TvCorners = TvCorners.ROUND,
+    /** How much the banner with the focus grows, a level of [ZOOMS]: 0 is not at all. */
+    val focusZoom: Int = DEFAULT_ZOOM,
 ) {
     /** How wide a banner is, in dp, on a TV's usual 960 dp wide screen. They are 16:9. */
     val bannerWidthDp: Float get() = BANNER_WIDTHS[bannerSize.coerceIn(SIZES)]
 
     /** How much the room between banners is of the usual: 1 at [DEFAULT_GAP]. */
     val gapScale: Float get() = GAP_SCALES[gap.coerceIn(GAPS)]
+
+    /** How much the banner with the focus grows, as a share of the usual: 1 at [DEFAULT_ZOOM], 0 is none. */
+    val zoomShare: Float get() = ZOOM_SHARES[focusZoom.coerceIn(ZOOMS)]
 
     /** How dark the shadow is, as a share of the usual one: 0 is none. */
     val shadowAmount: Float get() = when (shadow) {
@@ -137,6 +142,8 @@ data class TvLook(
 
     fun withGap(level: Int): TvLook = copy(gap = level.coerceIn(GAPS))
 
+    fun withFocusZoom(level: Int): TvLook = copy(focusZoom = level.coerceIn(ZOOMS))
+
     companion object {
         val SIZES = 1..5
         const val DEFAULT_SIZE = 2
@@ -147,6 +154,11 @@ data class TvLook(
         const val DEFAULT_GAP = 4
         private val GAP_SCALES = floatArrayOf(0f, 0.35f, 0.6f, 0.8f, 1f, 1.25f, 1.55f, 1.9f)
 
+        /** The banner with the focus goes from not growing at all to growing twice the usual. */
+        val ZOOMS = 0..7
+        const val DEFAULT_ZOOM = 4
+        private val ZOOM_SHARES = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f, 1.35f, 1.7f, 2.1f)
+
         const val KEY_ARRANGEMENT = "tv.home.arrangement"
         const val KEY_ALIGN = "tv.home.align"
         const val KEY_SIZE = "tv.home.size"
@@ -155,6 +167,7 @@ data class TvLook(
         const val KEY_GAP = "tv.home.gap"
         const val KEY_SHADOW = "tv.home.shadow"
         const val KEY_CORNERS = "tv.home.corners"
+        const val KEY_ZOOM = "tv.home.zoom"
         const val KEY_LIVE_COLOR = "tv.home.live.color"
         const val KEY_LIVE_MOTION = "tv.home.live.motion"
 
@@ -169,6 +182,7 @@ data class TvLook(
                 gap = (int(KEY_GAP) ?: default.gap).coerceIn(GAPS),
                 shadow = GlassLevel.fromKey(string(KEY_SHADOW)) ?: default.shadow,
                 corners = TvCorners.fromKey(string(KEY_CORNERS)) ?: default.corners,
+                focusZoom = (int(KEY_ZOOM) ?: default.focusZoom).coerceIn(ZOOMS),
                 liveColor = LiveColor.fromKey(string(KEY_LIVE_COLOR)) ?: default.liveColor,
                 liveMotion = LiveMotion.fromKey(string(KEY_LIVE_MOTION)) ?: default.liveMotion,
             )

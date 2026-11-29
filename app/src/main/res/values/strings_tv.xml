@@ -74,6 +74,7 @@
     <string name="tv_align_spread">Justified</string>
     <string name="tv_look_size">Banner size</string>
     <string name="tv_look_gap">Space between banners</string>
+    <string name="tv_look_zoom">Focus zoom</string>
     <string name="tv_look_corners">Banner corners</string>
     <string name="tv_corners_square">Square</string>
     <string name="tv_corners_soft">Slightly rounded</string>
