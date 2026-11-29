@@ -3,6 +3,7 @@ package io.github.johankrs.kiri.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -161,11 +162,14 @@ fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit) {
                     style = KiriType.body.copy(color = colors.onSurface),
                 )
                 if (arrived.isNotEmpty()) {
-                    // The last ones that came, small.
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.clearAndSetSemantics { }) {
-                        for (id in arrived.takeLast(4).reversed()) {
-                            Box(Modifier.width(120.dp)) {
-                                PictureTile(key = id, load = { album.thumbnail(id, 240, 135) }, onClick = {})
+                    // The last ones that came, small: four always fit, each no wider than a tile.
+                    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+                        val tile = ((maxWidth - ArrivedGap * (ARRIVED_SHOWN - 1)) / ARRIVED_SHOWN).coerceAtMost(ArrivedTile)
+                        Row(horizontalArrangement = Arrangement.spacedBy(ArrivedGap)) {
+                            for (id in arrived.takeLast(ARRIVED_SHOWN).reversed()) {
+                                Box(Modifier.width(tile)) {
+                                    PictureTile(key = id, load = { album.thumbnail(id, 240, 135) }, onClick = {})
+                                }
                             }
                         }
                     }
@@ -250,3 +254,6 @@ private fun QrBox(address: String?, modifier: Modifier) {
 }
 
 private const val RETRY_MILLIS = 3_000L
+private const val ARRIVED_SHOWN = 4
+private val ArrivedTile = 120.dp
+private val ArrivedGap = 10.dp
