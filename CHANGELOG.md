@@ -30,6 +30,11 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   ganham uma borda clara com o foco, como as miniaturas. Em Mandar do celular, a fileira das
   últimas imagens que chegaram mostra as quatro inteiras, sem a última espremida na borda (#37).
 
+### Configurações
+- Com o controle (ou um teclado), voltar de uma tela põe o foco na linha que levou até ela:
+  voltar de Tela da TV cai em Tela da TV, e não mais em Botão Home, no topo. Ao abrir as
+  configurações de novo, o foco começa no topo como antes (#37).
+
 ## [0.5.0] - 2026-11-28
 
 ### Nomes dos apps

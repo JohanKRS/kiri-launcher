@@ -529,9 +529,38 @@ private class GlyphPath(private val path: Path, private val width: Float, privat
 }
 
 /**
+ * Which row led away from each settings screen, by the screen's title, so that coming back to it
+ * with a remote puts the focus on that row again instead of on the top setting. Whoever shows
+ * the settings [clear]s it when they close, for them to open at the top again.
+ */
+class SettingsTrail {
+    private val left = mutableMapOf<String, String>()
+
+    internal fun leave(screen: String, row: String) {
+        left[screen] = row
+    }
+
+    /** The row that led away from [screen], once: coming to it again later starts afresh. */
+    internal fun back(screen: String): String? = left.remove(screen)
+
+    fun clear() = left.clear()
+}
+
+/** The [SettingsTrail] of the settings: one for the app unless a screen is given its own. */
+val LocalSettingsTrail = staticCompositionLocalOf { SettingsTrail() }
+
+/** The rows of one screen that lead to another, by their titles, to give the focus back to. */
+private class LinkRows(val screen: String) {
+    val rows = mutableMapOf<String, FocusRequester>()
+}
+
+private val LocalLinkRows = staticCompositionLocalOf<LinkRows?> { null }
+
+/**
  * A settings screen: back button, title, then [content]. It has no background of its own: all
  * settings lie on one sheet of glass, drawn once behind them (see `kiriSheet`). With
  * [focusFirst], a remote or a keyboard starts on the first setting instead of on nothing.
+ * Coming back to it from a screen one of its rows led to, the focus goes to that row.
  */
 @Composable
 fun SettingsScaffold(
@@ -547,8 +576,9 @@ fun SettingsScaffold(
     // row that has the focus (see ShadeIndication).
     val colors by rememberUpdatedState(KiriTheme.colors)
     val shade = remember { ShadeIndication.following { colors } }
-    CompositionLocalProvider(LocalStepRooms provides stepRooms, LocalIndication provides shade) {
-        ScaffoldColumn(title, onBack, focusFirst, content)
+    val linkRows = remember(title) { LinkRows(title) }
+    CompositionLocalProvider(LocalStepRooms provides stepRooms, LocalIndication provides shade, LocalLinkRows provides linkRows) {
+        ScaffoldColumn(title, onBack, focusFirst, linkRows, content)
     }
 }
 
@@ -557,6 +587,7 @@ private fun ScaffoldColumn(
     title: String,
     onBack: () -> Unit,
     focusFirst: Boolean,
+    linkRows: LinkRows,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = KiriTheme.colors
@@ -586,16 +617,22 @@ private fun ScaffoldColumn(
             Spacer(Modifier.width(4.dp))
             BasicText(text = title, style = KiriType.title.copy(color = colors.onSurface))
         }
-        if (focusFirst) {
-            val first = remember { FocusRequester() }
-            val inputMode = LocalInputModeManager.current
-            LaunchedEffect(Unit) {
-                if (inputMode.inputMode == InputMode.Keyboard) {
-                    // Once laid out, as if coming down from the title: the top setting.
-                    withFrameNanos { }
-                    runCatching { first.requestFocus(FocusDirection.Down) }
-                }
+        val first = remember { FocusRequester() }
+        val inputMode = LocalInputModeManager.current
+        // Back from where one of its rows led: that row, once it is laid out.
+        val trail = LocalSettingsTrail.current
+        val returnTo = remember { trail.back(title) }
+        LaunchedEffect(Unit) {
+            if (inputMode.inputMode != InputMode.Keyboard) return@LaunchedEffect
+            withFrameNanos { }
+            val row = returnTo?.let { linkRows.rows[it] }
+            when {
+                row != null -> runCatching { row.requestFocus() }
+                // As if coming down from the title: the top setting.
+                focusFirst -> runCatching { first.requestFocus(FocusDirection.Down) }
             }
+        }
+        if (focusFirst) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -738,11 +775,25 @@ fun InfoCard(title: String, text: String, modifier: Modifier = Modifier) {
 @Composable
 fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KiriTheme.colors
+    // The screen remembers this row while it is shown, and which row led away (see SettingsTrail).
+    val rows = LocalLinkRows.current
+    val trail = LocalSettingsTrail.current
+    val requester = remember { FocusRequester() }
+    if (rows != null) {
+        DisposableEffect(rows, title) {
+            rows.rows[title] = requester
+            onDispose { if (rows.rows[title] === requester) rows.rows.remove(title) }
+        }
+    }
     GroupRow(modifier) { row ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = row
-                .clickable(role = Role.Button, onClick = onClick)
+                .focusRequester(requester)
+                .clickable(role = Role.Button) {
+                    if (rows != null) trail.leave(rows.screen, title)
+                    onClick()
+                }
                 .heightIn(min = 56.dp)
                 .padding(start = 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         ) {
