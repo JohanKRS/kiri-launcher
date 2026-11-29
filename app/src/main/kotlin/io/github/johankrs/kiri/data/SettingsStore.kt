@@ -368,7 +368,7 @@ class SettingsStore private constructor(context: Context) {
 
     suspend fun setMotion(motion: MotionSettings) {
         store.edit { preferences ->
-            preferences[KEY_APP_OPEN] = motion.appOpen.key
+            preferences.remove(RETIRED_APP_OPEN)
             preferences[KEY_HOME] = motion.home.key
             preferences[KEY_DRAWER] = motion.drawer.key
             preferences[KEY_SPEED] = motion.speed
@@ -681,7 +681,11 @@ class SettingsStore private constructor(context: Context) {
 
     private fun Preferences.dump(): Map<String, StoredValue> {
         val values = LinkedHashMap<String, StoredValue>()
-        for ((key, value) in asMap()) StoredValue.of(value)?.let { values[key.name] = it }
+        for ((key, value) in asMap()) {
+            // What the launcher no longer reads is neither backed up nor kept by a restore.
+            if (key.name in BackupPlan.RETIRED) continue
+            StoredValue.of(value)?.let { values[key.name] = it }
+        }
         return values
     }
 
@@ -819,7 +823,7 @@ class SettingsStore private constructor(context: Context) {
         /** How the name of every setting that holds a home layout ends. */
         private const val LAYOUT_SUFFIX = ".layout"
 
-        private val KEY_APP_OPEN = stringPreferencesKey(MotionSettings.KEY_APP_OPEN)
+        private val RETIRED_APP_OPEN = stringPreferencesKey(MotionSettings.RETIRED_KEY_APP_OPEN)
         private val KEY_HOME = stringPreferencesKey(MotionSettings.KEY_HOME)
         private val KEY_DRAWER = stringPreferencesKey(MotionSettings.KEY_DRAWER)
         private val KEY_SPEED = intPreferencesKey(MotionSettings.KEY_SPEED)

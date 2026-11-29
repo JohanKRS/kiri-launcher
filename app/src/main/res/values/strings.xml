@@ -71,7 +71,7 @@
     <string name="settings_drawer_look">Glass and blur</string>
     <string name="settings_drawer_look_summary">Drawer tint, blur and where the blur comes from</string>
     <string name="settings_motion">Animations</string>
-    <string name="settings_motion_summary">Opening apps, going home, the drawer and speed</string>
+    <string name="settings_motion_summary">The drawer, the home screen and speed</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
@@ -79,10 +79,8 @@
 
     <string name="motion_speed">Animation speed</string>
     <string name="motion_drawer">Opening and closing the drawer</string>
-    <string name="motion_app_open">Opening an app</string>
     <string name="motion_home">The home screen leaving and coming back</string>
-    <string name="motion_home_return_note">The home screen leaves and comes back the same way for the drawer and for apps. How an app itself opens and closes is drawn by Android: Kiri asks for the way it opens, and only the launcher that came with the device can draw an app shrinking back into its icon.</string>
-    <string name="motion_app_open_icon">Reveal from the icon</string>
+    <string name="motion_home_return_note">The home screen leaves and comes back the same way for the drawer and for apps. How an app itself opens and closes is drawn by Android, and only the launcher that came with the device can draw an app shrinking back into its icon.</string>
     <string name="motion_rise">Rise</string>
     <string name="motion_fade">Fade</string>
     <string name="motion_drawer_closer">Come closer</string>
@@ -93,7 +91,6 @@
     <string name="motion_home_wave">Fly back in a wave</string>
     <string name="motion_home_focus">Focus</string>
     <string name="motion_none">None</string>
-    <string name="motion_system">Device default</string>
 
     <string name="drawer_look_tint">Drawer tint</string>
     <string name="drawer_look_opacity">Tint opacity</string>

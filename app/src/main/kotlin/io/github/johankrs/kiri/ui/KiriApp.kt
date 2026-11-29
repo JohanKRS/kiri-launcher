@@ -629,7 +629,7 @@ fun KiriApp(
 
     val launch: (AppEntry, Rect?) -> Unit = { app, iconBounds ->
         val started = runCatching {
-            val options = appOpenOptions(motion.appOpen, view, iconBounds)
+            val options = appOpenOptions(view, iconBounds)
             context.startActivity(repository.launchIntent(app), options?.toBundle())
         }.isSuccess
         if (started && motion.home != HomeStyle.NONE) {

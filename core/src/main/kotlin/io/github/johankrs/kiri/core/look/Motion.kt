@@ -1,16 +1,5 @@
 package io.github.johankrs.kiri.core.look
 
-/** How an app comes on screen when it is opened from the launcher. Android draws it. */
-enum class AppOpenStyle(val key: String) {
-    /** A frame opens out of the icon that was tapped and shows the app at its own size. */
-    FROM_ICON("icon"),
-    SLIDE_UP("slideUp"),
-    FADE("fade"),
-
-    /** Whatever the device does by itself. */
-    SYSTEM("system"),
-}
-
 /**
  * How the launcher's own screen goes out of sight when the drawer or an app comes over it, and
  * how it comes back. The same for the drawer and for apps.
@@ -52,9 +41,11 @@ enum class DrawerStyle(val key: String) {
     FADE("fade"),
 }
 
-/** The person's choices for how things move. */
+/**
+ * The person's choices for how things move. How an app itself opens is not one: the device
+ * draws that, and most draw it their own way whatever a launcher asks.
+ */
 data class MotionSettings(
-    val appOpen: AppOpenStyle = AppOpenStyle.FROM_ICON,
     val home: HomeStyle = HomeStyle.RECEDE,
     val drawer: DrawerStyle = DrawerStyle.SLIDE,
     /** From [SPEED] : 1 is calm, 3 is the standard, 5 is brisk. */
@@ -80,7 +71,11 @@ data class MotionSettings(
         val SPEED = 1..5
         const val DEFAULT_SPEED = 3
 
-        const val KEY_APP_OPEN = "motion.appOpen"
+        /**
+         * Where 0.5.0 and before kept how apps opened, when that was a choice. It is forgotten
+         * when found, and a backup that has it does not bring it back (see `BackupPlan`).
+         */
+        const val RETIRED_KEY_APP_OPEN = "motion.appOpen"
         /** Named for what it first chose: how the home screen came back after an app. */
         const val KEY_HOME = "motion.homeReturn"
         const val KEY_DRAWER = "motion.drawer"
@@ -90,7 +85,6 @@ data class MotionSettings(
         fun fromStored(string: (key: String) -> String?, int: (key: String) -> Int?): MotionSettings {
             val defaults = MotionSettings()
             return MotionSettings(
-                appOpen = AppOpenStyle.entries.firstOrNull { it.key == string(KEY_APP_OPEN) } ?: defaults.appOpen,
                 home = HomeStyle.entries.firstOrNull { it.key == string(KEY_HOME) } ?: defaults.home,
                 drawer = DrawerStyle.entries.firstOrNull { it.key == string(KEY_DRAWER) } ?: defaults.drawer,
                 speed = (int(KEY_SPEED) ?: defaults.speed).coerceIn(SPEED),

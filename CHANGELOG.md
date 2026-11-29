@@ -9,6 +9,15 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Animações
+- Gaveta em **Revelar do dedo** e em **Cascata**: depois de rolar a lista da gaveta, os apps às
+  vezes não acompanhavam mais a animação. Ficavam todos à vista enquanto o círculo abria ou
+  fechava e sumiam de uma vez no fim, ou um app já estava no lugar enquanto os outros ainda
+  subiam. Cada app agora acompanha a gaveta sempre.
+- Saiu a escolha de como um app abre (Revelar do ícone, Subir, Esmaecer, Padrão do aparelho):
+  quem desenha o app abrindo é o Android, e no One UI do S24 todas abriam igual. O Kiri continua pedindo ao Android que o app abra a partir do ícone tocado. A escolha
+  antiga é esquecida e não volta com um backup antigo.
+
 ## [0.5.0] - 2026-11-28
 
 ### Nomes dos apps
