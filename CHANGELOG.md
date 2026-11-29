@@ -16,7 +16,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   ("Ti") e a seta para o lado tirava o foco deles. Com Marcar várias, OK marca as imagens e
   "Apagar N imagens", em cima, apaga todas de uma vez. Apagar tira só a cópia do Kiri: o original
   continua onde estava. Os botões desse tipo (como Adicionar N imagens e Pronto) agora crescem e
-  ganham uma borda clara com o foco, como as miniaturas.
+  ganham uma borda clara com o foco, como as miniaturas (#37).
 
 ## [0.5.0] - 2026-11-28
 
