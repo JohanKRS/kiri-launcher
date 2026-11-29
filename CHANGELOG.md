@@ -19,6 +19,17 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   fora da tela, antes de entrar no rodízio; durante a troca o vidro só dissolve as duas cópias
   prontas, junto com o papel. Os papéis desenhados pelo Kiri são lisos e ficam iguais desfocados,
   e o papel vivo continua só com a tinta do vidro (#38).
+- Seu vídeo de papel de parede na TV: um vídeo curto, sem som, em loop sem emenda atrás da tela
+  inicial, em Configurações › Tela da TV › Seu vídeo. Chega pelo celular ("Mandar do celular",
+  pelo QR na rede da casa, até 300 MB) ou de um app da TV; o Kiri recusa o que a TV não consegue
+  tocar. O vídeo é decodificado pelo chip da TV e vai direto ao plano de vídeo: num painel 4K, um
+  vídeo 4K sai em 4K de verdade, mesmo com a interface em 1080p, e não passa pela GPU. O vidro
+  fica sem desfoque sobre ele, só com a tinta. O primeiro quadro aparece enquanto o vídeo começa,
+  e o decodificador é liberado assim que um app abre por cima.
+- Esmaecer os banners sem uso, em Configurações › Tela da TV: com a TV parada na tela inicial por
+  1 a 30 minutos (Nunca é o padrão), os banners ficam bem transparentes, devagar, e o papel de
+  parede aparece; os widgets continuam. Qualquer tecla traz tudo de volta na hora, e essa tecla
+  só acorda a tela: não move o foco nem abre um app.
 
 ## [0.5.0] - 2026-11-28
 
