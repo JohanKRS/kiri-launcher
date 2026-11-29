@@ -18,7 +18,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   mostram o papel desfocado atrás, e não mais nítido. Cada imagem é desfocada uma vez, pequena e
   fora da tela, antes de entrar no rodízio; durante a troca o vidro só dissolve as duas cópias
   prontas, junto com o papel. Os papéis desenhados pelo Kiri são lisos e ficam iguais desfocados,
-  e o papel vivo continua só com a tinta do vidro (#PR).
+  e o papel vivo continua só com a tinta do vidro (#38).
 
 ## [0.5.0] - 2026-11-28
 
