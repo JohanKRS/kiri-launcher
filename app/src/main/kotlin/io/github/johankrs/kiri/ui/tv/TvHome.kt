@@ -325,6 +325,9 @@ fun TvHome(
         }
     }
 
+    // Left alone, the banners fade back and let the wallpaper show (see TvRest).
+    val rest = rememberTvRest(look, may = active && layer == TvLayer.HOME && moving == null, homeTick = homeTick)
+
     val rootFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var rootFocused by remember { mutableStateOf(false) }
@@ -351,6 +354,8 @@ fun TvHome(
             .frostOver(frost)
             .onKeyEvent { event ->
                 if (!active) return@onKeyEvent false
+                // The banners faded back: a key brings them back, and does only that.
+                if (rest.wake(event)) return@onKeyEvent true
                 val key = event.tvKey() ?: return@onKeyEvent false
                 val handler = keys.screen ?: keys.panel
                 if (key == TvKey.OK) {
@@ -585,6 +590,7 @@ fun TvHome(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(look),
             LocalBannerRound provides look.corners.round,
+            LocalFocusRing provides look.ringWidth,
             // Panels are solid, and "All apps" lies on its own sheet: no glass there shows the wallpaper.
             LocalBackdrop provides null,
         ) {
@@ -597,14 +603,17 @@ fun TvHome(
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - homeAway }) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
                     CompositionLocalProvider(LocalBackdrop provides frost) {
-                        TvBanners(
-                            shown = shown,
-                            placement = placement,
-                            look = look,
-                            focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
-                            moving = moving,
-                            repository = repository,
-                        )
+                        // Faded back as a whole while the screen rests; drawn once, only its opacity changes.
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = rest.opacity.value }) {
+                            TvBanners(
+                                shown = shown,
+                                placement = placement,
+                                look = look,
+                                focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
+                                moving = moving,
+                                repository = repository,
+                            )
+                        }
                         TvWidgetsBand(
                             widgets = widgets.list,
                             boxes = widgetBoxes,
@@ -899,7 +908,10 @@ private fun BannerSlot(
     )
     val bw = units.dp(width)
     val bh = TvArrange.heightOf(width)
-    val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White.copy(alpha = 0.92f)
+    // White through: a see-through one looked grey on a white banner.
+    val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White
+    // The one being moved always shows its line, the usual one if the person chose none.
+    val ringWidth = LocalFocusRing.current.let { if (moving && it == 0f) TvLook().ringWidth else it }
     val round = LocalBannerRound.current
     Box(
         Modifier
@@ -926,22 +938,17 @@ private fun BannerSlot(
                     // Only around the banner (hollow): glass banners would show it under them.
                     val near = if (shadow > 0f) SoftShadow(units.px(BANNER_SHADOW_BLUR), hollow = true) else null
                     val far = if (shadow > 0f) SoftShadow(units.px(BANNER_LIFT_BLUR), hollow = true) else null
-                    onDrawBehind {
+                    val line = units.px(ringWidth)
+                    onDrawWithContent {
                         val r = ring.value
                         if (near != null && far != null) {
                             near.draw(this, BANNER_SHADOW * shadow, units.px(BANNER_SHADOW_DROP), corner)
                             if (r > 0f) far.draw(this, BANNER_LIFT_SHADOW * shadow * r, units.px(BANNER_LIFT_DROP), corner)
                         }
-                        if (r > 0f) {
-                            val line = units.px(2.5f)
-                            drawRoundRect(
-                                color = ringColor.copy(alpha = ringColor.alpha * r),
-                                topLeft = Offset(-line / 2f, -line / 2f),
-                                size = Size(size.width + line, size.height + line),
-                                // Square banners get a square ring.
-                                cornerRadius = CornerRadius(if (corner > 0f) corner + line else 0f),
-                                style = Stroke(line),
-                            )
+                        drawContent()
+                        // Over the banner, a little into its edge (see RING_INTO).
+                        if (r > 0f && line > 0f) {
+                            focusRing(ringColor.copy(alpha = ringColor.alpha * r), size, corner, line, units.px(RING_INTO))
                         }
                     }
                 },
@@ -969,7 +976,8 @@ private fun BannerSlot(
         if (names != TvNameShow.NEVER) {
             // Out of the way of the banner as it grows: as far as the usual growth needs, in step with it.
             val usual = if (carousel) TvArrange.CAROUSEL_FOCUS_SCALE else TvArrange.GRID_FOCUS_SCALE
-            val shift = if (focused) (if (carousel) 12f else 6f) * (focusScale - 1f) / (usual - 1f) else 0f
+            val most = if (carousel) TvArrange.CAROUSEL_NAME_SHIFT else TvArrange.GRID_NAME_SHIFT
+            val shift = if (focused) most * (focusScale - 1f) / (usual - 1f) else 0f
             val nameShift = animateFloatAsState(shift, spring(dampingRatio = 0.6f, stiffness = 420f), label = "nameShift")
             val ink = LocalTvInk.current
             BasicText(
@@ -991,7 +999,7 @@ private fun BannerSlot(
                     .wrapContentWidth(unbounded = true)
                     .graphicsLayer {
                         alpha = nameSeen.value
-                        translationY = units.px(bh + 10f + nameShift.value - 4f * (1f - nameSeen.value))
+                        translationY = units.px(bh + TvArrange.NAME_GAP + nameShift.value - 4f * (1f - nameSeen.value))
                     },
             )
         }
@@ -1407,6 +1415,7 @@ fun TvHomePreview(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(tv.look),
             LocalBannerRound provides tv.look.corners.round,
+            LocalFocusRing provides tv.look.ringWidth,
             LocalBackdrop provides frost,
         ) {
             // The TV's own wallpaper is not behind a preview: glass in it is only tinted then.

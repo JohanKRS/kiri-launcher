@@ -1,0 +1,6 @@
+• TV: your own looping video as the wallpaper, in true 4K on 4K TVs.
+• TV: banners can fade when the TV sits idle on the home screen.
+• TV: choose the carousel height and the focus border thickness, with a cleaner border on pale banners.
+• TV: delete pictures with the remote, and redrawn console banners.
+• Drawer: Reveal from the finger and Cascade always keep up, even after scrolling.
+• Settings: going back, the focus stays on the row you came from.

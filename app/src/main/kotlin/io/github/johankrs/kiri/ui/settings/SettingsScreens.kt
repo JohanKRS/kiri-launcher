@@ -54,7 +54,6 @@ import io.github.johankrs.kiri.core.Surface
 import io.github.johankrs.kiri.core.gesture.Gesture
 import io.github.johankrs.kiri.core.gesture.GestureMap
 import io.github.johankrs.kiri.core.gesture.LauncherAction
-import io.github.johankrs.kiri.core.look.AppOpenStyle
 import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.DrawerStyle
 import io.github.johankrs.kiri.core.look.HomeStyle
@@ -291,8 +290,8 @@ fun MotionSettingsScreen(
     onChange: (MotionSettings) -> Unit,
     onBack: () -> Unit,
     /**
-     * On a TV there is no drawer, the screen goes as a whole (a wave would only be the flight
-     * back again) and apps open from their banner.
+     * On a TV there is no drawer, and the screen goes as a whole (a wave would only be the
+     * flight back again).
      */
     tv: Boolean = false,
 ) {
@@ -342,14 +341,6 @@ fun MotionSettingsScreen(
                 choices = homeStyles.map { stringResource(it.labelRes()) },
                 chosen = homeStyles.indexOf(homeNow),
                 onChoose = { change(draft.copy(home = homeStyles[it])) },
-            )
-
-            val openStyles = AppOpenStyle.entries
-            NamedChoice(
-                label = stringResource(R.string.motion_app_open),
-                choices = openStyles.map { stringResource(if (tv && it == AppOpenStyle.FROM_ICON) R.string.motion_app_open_banner else it.labelRes()) },
-                chosen = openStyles.indexOf(draft.appOpen),
-                onChoose = { change(draft.copy(appOpen = openStyles[it])) },
             )
             }
             BasicText(
@@ -567,13 +558,6 @@ private fun DrawerLookControls(
         }
         Spacer(Modifier.height(16.dp))
     }
-}
-
-private fun AppOpenStyle.labelRes(): Int = when (this) {
-    AppOpenStyle.FROM_ICON -> R.string.motion_app_open_icon
-    AppOpenStyle.SLIDE_UP -> R.string.motion_rise
-    AppOpenStyle.FADE -> R.string.motion_fade
-    AppOpenStyle.SYSTEM -> R.string.motion_system
 }
 
 private fun HomeStyle.labelRes(): Int = when (this) {

@@ -77,13 +77,17 @@ class PictureAlbum private constructor(private val appContext: Context) {
     suspend fun addAll(uris: List<Uri>): Int = uris.count { add(it) != null }
 
     /** Lets the picture [id] go. */
-    suspend fun remove(id: String) {
+    suspend fun remove(id: String) = removeAll(setOf(id))
+
+    /** Lets every picture of [ids] go at once. */
+    suspend fun removeAll(ids: Set<String>) {
+        if (ids.isEmpty()) return
         withContext(Dispatchers.IO) {
             lock.withLock {
-                val left = kept.value - id
+                val left = kept.value - ids
                 writeIndex(left)
-                file(id).delete()
-                thumbnails.snapshot().keys.filter { it.startsWith("$id@") }.forEach { thumbnails.remove(it) }
+                for (id in ids) file(id).delete()
+                thumbnails.snapshot().keys.filter { it.substringBefore('@') in ids }.forEach { thumbnails.remove(it) }
                 kept.value = left
             }
         }

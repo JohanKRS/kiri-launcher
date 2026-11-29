@@ -41,6 +41,7 @@ import io.github.johankrs.kiri.core.look.LiveColor
 import io.github.johankrs.kiri.core.look.LiveMotion
 import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.tv.TvAlign
+import io.github.johankrs.kiri.core.tv.TvArrange
 import io.github.johankrs.kiri.core.tv.TvArrangement
 import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvLook
@@ -50,16 +51,17 @@ import io.github.johankrs.kiri.core.tv.TvWidget
 import io.github.johankrs.kiri.core.tv.TvWidgetKind
 import io.github.johankrs.kiri.core.tv.TvWidgets
 import io.github.johankrs.kiri.data.PictureAlbum
+import io.github.johankrs.kiri.data.VideoWallpaper
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
 
 /**
- * How the TV's home screen looks as a whole: a grid or a carousel, where the banners sit, how
- * large they are and how far apart, when their names show, how dark their shadow is, the
- * wallpaper and the widgets over it. [preview] is
+ * How the TV's home screen looks as a whole: a grid or a carousel (and how high it sits), where
+ * the banners sit, how large they are and how far apart, when their names show, how dark their
+ * shadow is, the wallpaper and the widgets over it. [preview] is
  * the TV's home screen small, which follows every change as soon as it is saved.
  * [onOpenPictures] opens the person's pictures, which take turns as the wallpaper as
- * [rotation] says.
+ * [rotation] says; [onOpenVideo], the person's video.
  */
 @Composable
 fun TvScreenSettings(
@@ -70,6 +72,7 @@ fun TvScreenSettings(
     rotation: RotationLook,
     onRotation: (RotationLook) -> Unit,
     onOpenPictures: () -> Unit,
+    onOpenVideo: () -> Unit,
     onBack: () -> Unit,
     preview: @Composable (Modifier) -> Unit,
 ) {
@@ -115,6 +118,7 @@ fun TvScreenSettings(
             rotation = rotationDraft,
             changeRotation = changeRotation,
             onOpenPictures = onOpenPictures,
+            onOpenVideo = onOpenVideo,
             first = first,
             modifier = modifier,
         )
@@ -173,11 +177,13 @@ private fun TvLookControls(
     rotation: RotationLook,
     changeRotation: (RotationLook) -> Unit,
     onOpenPictures: () -> Unit,
+    onOpenVideo: () -> Unit,
     first: FocusRequester,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     val pictures by remember(context) { PictureAlbum.of(context) }.pictures.collectAsState()
+    val video by remember(context) { VideoWallpaper.of(context) }.video.collectAsState()
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.verticalScroll(rememberScrollState()),
@@ -198,6 +204,21 @@ private fun TvLookControls(
                 name = { alignName(it) },
                 onPick = { change(look.copy(align = it)) },
             )
+            // How high the carousel sits. Never so low that the name under the banner with the
+            // focus would leave the screen: then minus stops where it still shows whole.
+            if (look.arrangement == TvArrangement.CAROUSEL) {
+                val level = TvArrange.carouselLevel(look)
+                StepperCard(
+                    label = stringResource(R.string.tv_look_carousel_height),
+                    valueText = level.toString(),
+                    canDecrease = level > TvArrange.lowestCarouselLevel(look),
+                    canIncrease = level < TvLook.CAROUSEL_HEIGHTS.last,
+                    onDecrease = { change(look.withCarouselHeight(level - 1)) },
+                    onIncrease = { change(look.withCarouselHeight(level + 1)) },
+                    values = TvLook.CAROUSEL_HEIGHTS.map { it.toString() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             StepperCard(
                 label = stringResource(R.string.tv_look_size),
                 valueText = look.bannerSize.toString(),
@@ -229,6 +250,17 @@ private fun TvLookControls(
                 values = TvLook.ZOOMS.map { it.toString() },
                 modifier = Modifier.fillMaxWidth(),
             )
+            // How thick the line round the focus is: 0 none, the middle level the usual.
+            StepperCard(
+                label = stringResource(R.string.tv_look_ring),
+                valueText = look.focusRing.toString(),
+                canDecrease = look.focusRing > TvLook.RINGS.first,
+                canIncrease = look.focusRing < TvLook.RINGS.last,
+                onDecrease = { change(look.withFocusRing(look.focusRing - 1)) },
+                onIncrease = { change(look.withFocusRing(look.focusRing + 1)) },
+                values = TvLook.RINGS.map { it.toString() },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Named(
                 label = stringResource(R.string.tv_look_corners),
                 values = TvCorners.entries,
@@ -249,6 +281,18 @@ private fun TvLookControls(
                 value = look.shadow,
                 name = { shadowName(it) },
                 onPick = { change(look.copy(shadow = it)) },
+            )
+            // Left alone this long, the banners fade back and let the wallpaper show.
+            val restNames = TvLook.restMinutesByLevel.map { restName(it) }
+            StepperCard(
+                label = stringResource(R.string.tv_look_rest),
+                valueText = restNames[look.rest.coerceIn(TvLook.RESTS)],
+                canDecrease = look.rest > TvLook.RESTS.first,
+                canIncrease = look.rest < TvLook.RESTS.last,
+                onDecrease = { change(look.withRest(look.rest - 1)) },
+                onIncrease = { change(look.withRest(look.rest + 1)) },
+                values = restNames,
+                modifier = Modifier.fillMaxWidth(),
             )
             Named(
                 label = stringResource(R.string.tv_look_wallpaper),
@@ -288,6 +332,17 @@ private fun TvLookControls(
             if (look.wallpaper == TvWallpaper.OWN && pictures.size >= 2) {
                 RotationControls(rotation, changeRotation)
             }
+            val clip = video
+            SettingsLinkRow(
+                title = stringResource(R.string.video_title),
+                summary = if (clip == null) {
+                    stringResource(R.string.video_row_none)
+                } else {
+                    stringResource(R.string.video_row_summary, clip.sharpness, clip.seconds)
+                },
+                onClick = onOpenVideo,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         SectionTitle(stringResource(R.string.tv_look_widgets))
         SettingsGroup {
@@ -382,6 +437,10 @@ private fun shadowName(value: GlassLevel): String = stringResource(
 )
 
 @Composable
+private fun restName(minutes: Int): String =
+    if (minutes == 0) stringResource(R.string.tv_rest_never) else stringResource(R.string.tv_rest_minutes, minutes)
+
+@Composable
 private fun wallpaperName(value: TvWallpaper): String = stringResource(
     when (value) {
         TvWallpaper.LIVE_AURORA -> R.string.live_scene_aurora
@@ -396,6 +455,7 @@ private fun wallpaperName(value: TvWallpaper): String = stringResource(
         TvWallpaper.POR_DO_SOL -> R.string.tv_wallpaper_por_do_sol
         TvWallpaper.SYSTEM -> R.string.tv_wallpaper_system
         TvWallpaper.OWN -> R.string.tv_wallpaper_own
+        TvWallpaper.VIDEO -> R.string.tv_wallpaper_video
     },
 )
 

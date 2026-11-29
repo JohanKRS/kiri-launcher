@@ -11,6 +11,7 @@ import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconLook
 import io.github.johankrs.kiri.core.look.LiveLook
+import io.github.johankrs.kiri.core.look.MotionSettings
 import io.github.johankrs.kiri.core.look.PictureWallpaper
 import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.look.WallpaperSetup
@@ -88,6 +89,12 @@ enum class BackupPart(val key: String) {
 /** How restoring a backup changes the saved settings. */
 object BackupPlan {
     /**
+     * Settings the launcher no longer reads. A backup leaves them out, and restoring one,
+     * even an older backup that has them, leaves none of them saved.
+     */
+    val RETIRED: Set<String> = setOf(MotionSettings.RETIRED_KEY_APP_OPEN)
+
+    /**
      * The launcher settings after the [parts] of [backup] are put over [current].
      *
      * A part restored is restored whole: what it holds now and the backup does not is gone
@@ -107,6 +114,7 @@ object BackupPlan {
         val devicesInBackup = backup.keys.mapNotNullTo(HashSet()) { BackupPart.formFactorOf(it) }
         val result = LinkedHashMap<String, StoredValue>()
         for ((key, value) in current) {
+            if (key in RETIRED) continue
             val part = BackupPart.of(key)
             val replaced = part in parts && when (part) {
                 BackupPart.HOME -> BackupPart.formFactorOf(key)?.let { it in devicesInBackup } ?: false
@@ -115,6 +123,7 @@ object BackupPlan {
             if (!replaced) result[key] = value
         }
         for ((key, value) in backup) {
+            if (key in RETIRED) continue
             val part = BackupPart.of(key)
             if (part in parts && part != BackupPart.MARKET) result[key] = value
         }

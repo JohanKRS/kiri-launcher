@@ -184,6 +184,34 @@ internal sealed interface BannerArt {
 /** How round the corners of the banners are, as a share of a banner's width (see [TvCorners]). */
 internal val LocalBannerRound = staticCompositionLocalOf { TvCorners.ROUND.round }
 
+/** How thick the line round the banner or widget with the focus is, in units (see `TvLook.ringWidth`). */
+internal val LocalFocusRing = staticCompositionLocalOf { TvLook().ringWidth }
+
+/**
+ * How far the line of the focus comes in over the edge of what it goes round, in units. Were
+ * it only to meet the edge, both edges would be smoothed over the same pixel, and what is behind
+ * (the shadow) would show through that pixel as a thin dark line between the two: on a pale
+ * banner it was seen. Over the edge, the line covers it.
+ */
+internal const val RING_INTO = 0.75f
+
+/**
+ * The line of the focus round a box of [size] whose corners are [corner] round: [line] thick
+ * outside it and [into] over its edge, its corners going round with the box's.
+ */
+internal fun DrawScope.focusRing(color: Color, size: Size, corner: Float, line: Float, into: Float) {
+    // The middle of the band is out from the edge by half of what it has outside less what is inside.
+    val out = (line - into) / 2f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(-out, -out),
+        size = Size(size.width + 2f * out, size.height + 2f * out),
+        // Square boxes get a square line.
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(if (corner > 0f) corner + out else 0f),
+        style = Stroke(line + into),
+    )
+}
+
 /**
  * A rounding drawn for banners with the usual corners, as round as the corners chosen: the same
  * with the usual ones, less with softer ones, none with square ones.
@@ -482,7 +510,14 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
     val lines = remember(console.id) { consoleLines(console.id, console.drawing) }
     val long = style.isLong(name)
     val beside = if (style == ConsoleStyle.NOITE && !long) console.beside() else BesideDrawing.GENERIC
-    val nameSize = cqw(width, style.nameSize(name, beside))
+    // Each model in the refined set uses the same title scale within a style.
+    val modelPercent = if (console.refined) when (style) {
+        ConsoleStyle.NOITE -> 10.8f
+        ConsoleStyle.COR -> 16f
+        ConsoleStyle.VIDRO -> 12f
+        ConsoleStyle.RETRO, ConsoleStyle.FAIXAS -> 12.8f
+    } else style.nameSize(name, beside)
+    val nameSize = cqw(width, modelPercent)
     val brandStyle = TextStyle(
         fontFamily = TvFont,
         fontWeight = FontWeight(600),
@@ -507,13 +542,12 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
                 .fillMaxSize()
                 .drawWithCache {
                     val base = cssLinear(140f, size, 0f to Color(0xFF05070B), 1f to lerp(Color(0xFF070A10), light, 0.16f))
-                    val bar = Brush.horizontalGradient(listOf(light, second))
                     onDrawBehind {
                         drawRect(base)
                         ellipseGlow(size.width * 0.78f, size.height * 0.52f, size.width * 0.52f, size.height * 0.92f, light.copy(alpha = 0.46f), 0.72f)
-                        val drawing = noiteDrawingBox(lines.own, console.id, long, size)
-                        drawConsole(lines, drawing.first, drawing.second, drawing.third, Color.White, light, second, glow = light)
-                        drawRect(bar, topLeft = Offset(0f, size.height - size.width * 0.011f), size = Size(size.width, size.width * 0.011f))
+                        val drawing = noiteDrawingBox(lines.own, console, long, size)
+                        drawConsole(lines, drawing.first, drawing.second, drawing.third, Color.White, light, second,
+                            glow = if (console.refined) null else light)
                     }
                 },
         ) {
@@ -641,11 +675,12 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
                                 val y = horizon + (size.height - horizon) * (k / 7f).pow(1.7f)
                                 drawLine(grid, Offset(0f, y), Offset(w, y), line)
                             }
+                            // Mirror the floor about the sun, including a spoke on its centreline.
                             val step = w * 0.06f
-                            var x = -w * 1.4f
-                            while (x < w * 2.4f) {
-                                drawLine(grid, Offset(w / 2f + (x - w / 2f) * 0.32f, horizon), Offset(w / 2f + (x - w / 2f) * 1.5f, size.height), line)
-                                x += step
+                            for (column in -27..27) {
+                                val distance = column * step
+                                drawLine(grid, Offset(w / 2f + distance * 0.32f, horizon),
+                                    Offset(w / 2f + distance * 1.5f, size.height), line)
                             }
                         }
                     }
@@ -668,12 +703,15 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
                     style = brandStyle.copy(letterSpacing = 0.3.em, color = Color.White),
                     modifier = Modifier
                         .background(Color(0x9E07030F), RoundedCornerShape(width * 0.012f))
-                        .padding(start = width * 0.018f, end = width * 0.014f, top = width * 0.009f, bottom = width * 0.009f),
+                        .padding(horizontal = width * 0.016f, vertical = width * 0.009f),
                 )
                 Spacer(Modifier.height(gap))
                 val shadow = with(LocalDensity.current) { (width * 0.007f).toPx() }
+                // The italic ink and its right-hand shadow extend beyond the centred text advance.
+                val inkOffset = with(LocalDensity.current) { -nameSize.toDp() * 0.085f - (shadow / 2f).toDp() }
                 BasicText(
                     name.uppercase(),
+                    modifier = Modifier.offset(x = inkOffset),
                     maxLines = 1,
                     softWrap = false,
                     style = nameStyle.copy(
@@ -691,22 +729,24 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
                 .fillMaxSize()
                 .drawWithCache {
                     val base = cssLinear(135f, size, 0f to ground, 1f to deep)
-                    val clear = Color.Transparent
-                    val third = text.copy(alpha = 0.5f)
-                    val stripes = cssLinear(
-                        68f,
-                        size,
-                        0f to clear, 0.58f to clear,
-                        0.58f to light, 0.66f to light,
-                        0.66f to clear, 0.69f to clear,
-                        0.69f to second, 0.75f to second,
-                        0.75f to clear, 0.78f to clear,
-                        0.78f to third, 0.8f to third,
-                        0.8f to clear, 1f to clear,
-                    )
+                    // Keep the 68-degree layout. Filled paths give the diagonal edges pixel coverage.
+                    val slant = size.height * 0.404026f // tan(22 degrees)
+                    val span = size.width + slant
+                    fun stripe(from: Float, to: Float) = Path().apply {
+                        moveTo(span * from - slant, 0f)
+                        lineTo(span * to - slant, 0f)
+                        lineTo(span * to, size.height)
+                        lineTo(span * from, size.height)
+                        close()
+                    }
+                    val first = stripe(0.58f, 0.66f)
+                    val middle = stripe(0.69f, 0.75f)
+                    val last = stripe(0.78f, 0.80f)
                     onDrawBehind {
                         drawRect(base)
-                        drawRect(stripes)
+                        drawPath(first, light)
+                        drawPath(middle, second)
+                        drawPath(last, text.copy(alpha = 0.5f))
                     }
                 },
         ) {
@@ -717,10 +757,13 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
             ) {
                 BasicText(brand.uppercase(), maxLines = 1, style = brandStyle)
                 Spacer(Modifier.height(gap))
+                // Longer model names wrap before reaching the first stripe.
+                val fixedScale = console.refined
                 BasicText(
                     name,
-                    maxLines = 1,
-                    softWrap = false,
+                    modifier = if (fixedScale) Modifier.widthIn(max = width * 0.51f) else Modifier,
+                    maxLines = if (fixedScale) 2 else 1,
+                    softWrap = fixedScale,
                     style = nameStyle.copy(fontWeight = FontWeight(800), fontStyle = FontStyle.Italic),
                 )
             }
@@ -729,10 +772,12 @@ internal fun ConsoleFace(console: Console, style: ConsoleStyle, width: Dp) {
 }
 
 /** Where the drawing stands beside the name in Noite: left, top and width, on a banner of [size]. */
-private fun noiteDrawingBox(own: Boolean, id: String, long: Boolean, size: Size): Triple<Float, Float, Float> {
+private fun noiteDrawingBox(own: Boolean, console: Console, long: Boolean, size: Size): Triple<Float, Float, Float> {
     val w = size.width
     val (right, width, height) = when {
-        own && (id == "sw2" || id == "xss") -> Triple(0.05f, 0.32f, 0.24f)
+        console.refined && console.id == "sw2" -> Triple(0.045f, 0.405f, 0.30375f)
+        console.refined -> Triple(-0.01f, 0.49f, 0.3675f)
+        own && console.id == "xss" -> Triple(0.05f, 0.32f, 0.24f)
         own && long -> Triple(0.03f, 0.32f, 0.24f)
         own -> Triple(0.04f, 0.42f, 0.315f)
         long -> Triple(0.05f, 0.24f, 0.24f)
@@ -857,6 +902,10 @@ internal fun TvBackdrop(
             }
         }
     }
+    if (look.wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.VIDEO) {
+        TvVideo(running = running, small = small)
+        return
+    }
     if (live == null) {
         TvWallpaperArt(look.wallpaper)
         return
@@ -915,6 +964,8 @@ internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpap
                         io.github.johankrs.kiri.core.tv.TvWallpaper.LIVE_FLORES,
                         -> Unit
                         io.github.johankrs.kiri.core.tv.TvWallpaper.OWN -> ownFallback()
+                        // Drawn by TvVideo, on a surface of its own.
+                        io.github.johankrs.kiri.core.tv.TvWallpaper.VIDEO -> ownFallback()
                     }
                     if (drawn) drawRect(STILL_SHADE) else wallpaperShade()
                 }

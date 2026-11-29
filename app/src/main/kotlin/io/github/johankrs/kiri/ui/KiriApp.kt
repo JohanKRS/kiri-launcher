@@ -67,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -142,6 +143,7 @@ import io.github.johankrs.kiri.core.tv.TvWidgetKind
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.AutoBackups
 import io.github.johankrs.kiri.data.Backups
+import io.github.johankrs.kiri.data.DropKind
 import io.github.johankrs.kiri.data.HomeButton
 import io.github.johankrs.kiri.data.InstalledCheck
 import io.github.johankrs.kiri.data.LauncherSettings
@@ -165,6 +167,7 @@ import io.github.johankrs.kiri.ui.settings.glassColorSummary
 import io.github.johankrs.kiri.ui.settings.Glyph
 import io.github.johankrs.kiri.ui.settings.GridSettingsScreen
 import io.github.johankrs.kiri.ui.settings.HiddenAppsScreen
+import io.github.johankrs.kiri.ui.settings.LocalSettingsTrail
 import io.github.johankrs.kiri.ui.settings.IconLookScreen
 import io.github.johankrs.kiri.ui.settings.IconPickerScreen
 import io.github.johankrs.kiri.ui.settings.MotionSettingsScreen
@@ -178,6 +181,7 @@ import io.github.johankrs.kiri.ui.settings.RotationScreen
 import io.github.johankrs.kiri.ui.settings.TvAlbumScreen
 import io.github.johankrs.kiri.ui.settings.TvPictureScreen
 import io.github.johankrs.kiri.ui.settings.TvSendScreen
+import io.github.johankrs.kiri.ui.settings.TvVideoScreen
 import io.github.johankrs.kiri.ui.settings.everyName
 import io.github.johankrs.kiri.ui.settings.TvScreenSettings
 import io.github.johankrs.kiri.ui.settings.TypographyScreen
@@ -271,6 +275,12 @@ private enum class Screen {
 
     /** Sending pictures from a phone to the TV, over the home network. */
     TV_SEND,
+
+    /** The person's video, over and over as the TV's wallpaper. */
+    TV_VIDEO,
+
+    /** Sending a video from a phone to the TV, over the home network. */
+    TV_VIDEO_SEND,
 
     /** The person's pictures taking turns as Kiri's live wallpaper, on a phone or tablet. */
     WALLPAPER_ROTATION,
@@ -510,6 +520,12 @@ fun KiriApp(
             scope.launch { settings.setTvLook(loaded.tv.look.copy(wallpaper = TvWallpaper.OWN)) }
         }
     }
+    // A video sent to the TV, or one shown now: its wallpaper is the person's video from then on.
+    val showOwnVideo: () -> Unit = {
+        if (loaded.tv.look.wallpaper != TvWallpaper.VIDEO) {
+            scope.launch { settings.setTvLook(loaded.tv.look.copy(wallpaper = TvWallpaper.VIDEO)) }
+        }
+    }
     val backups = remember { Backups.of(context) }
     val autoBackups = remember { AutoBackups.of(context) }
     val systemBlur = rememberSystemBlurEnabled()
@@ -629,7 +645,7 @@ fun KiriApp(
 
     val launch: (AppEntry, Rect?) -> Unit = { app, iconBounds ->
         val started = runCatching {
-            val options = appOpenOptions(motion.appOpen, view, iconBounds)
+            val options = appOpenOptions(view, iconBounds)
             context.startActivity(repository.launchIntent(app), options?.toBundle())
         }.isSuccess
         if (started && motion.home != HomeStyle.NONE) {
@@ -744,6 +760,9 @@ fun KiriApp(
     }
     val latestRefresh = rememberUpdatedState(refreshTick)
     val appAwayNow: () -> Float = remember { { if (arrivedTick.intValue == latestRefresh.value) appAway.value else 1f } }
+    // Whether the drawer is all the way open, so that an app opened from it and closed again
+    // takes only the drawer's apps away and back: the sheet itself stays (see [DrawerSurface]).
+    val drawerHeld: () -> Boolean = { drawerMotion.progress >= 1f }
 
     // Where the circle of the drawer opens from (see [DrawerStyle.REVEAL]): where the finger
     // last went down while the drawer was closed. Read only while drawing.
@@ -1057,8 +1076,13 @@ fun KiriApp(
         val settingsOpen = current != Screen.HOME && current != Screen.DRAWER && current != Screen.TV_HOME
         // The list keeps its place between its own screens, and starts from the top the next
         // time the settings are opened.
+        val settingsTrail = LocalSettingsTrail.current
         LaunchedEffect(settingsOpen) {
-            if (!settingsOpen) settingsIndexScroll.scrollTo(0)
+            if (!settingsOpen) {
+                settingsIndexScroll.scrollTo(0)
+                // Opened again, they start at the top, not on the row last left from.
+                settingsTrail.clear()
+            }
         }
         val settingsVisibility = remember { MutableTransitionState(settingsOpen) }
         settingsVisibility.targetState = settingsOpen
@@ -1183,7 +1207,7 @@ fun KiriApp(
                         .graphicsLayer {
                             if (covered) {
                                 alpha = 0f
-                            } else {
+                            } else if (!drawerHeld()) {
                                 homeAway(
                                     style = motion.home,
                                     away = appAwayNow(),
@@ -1283,6 +1307,20 @@ fun KiriApp(
                                 // down to, and no home screen to carry apps to yet.
                                 pull = if (root == Screen.HOME) drawerPull else null,
                                 settle = if (motion.drawer.arrivesWhole) ({ drawerMotion.progress }) else null,
+                                // Over the open drawer only its apps go and come back with an
+                                // app: its glass stays, so coming back never shows the bare
+                                // wallpaper first.
+                                contentsAway = {
+                                    if (drawerHeld()) {
+                                        homeAway(
+                                            style = motion.home,
+                                            away = appAwayNow(),
+                                            pivot = appPivot,
+                                            fades = !leavingForApp,
+                                            byItem = root == Screen.HOME,
+                                        )
+                                    }
+                                },
                                 // The sheet is what blurs the wallpaper: the blurred picture is part
                                 // of it, cut to it, and stays put on the screen while the sheet moves.
                                 // As it rises its top edge is soft, never a line.
@@ -1430,6 +1468,8 @@ fun KiriApp(
                                 (targetState == Screen.TV_ALBUM && initialState == Screen.TV_PICTURE) ||
                                 (targetState == Screen.TV_ALBUM && initialState == Screen.TV_SEND) ||
                                 (targetState == Screen.TV_PICTURE && initialState == Screen.TV_SEND) ||
+                                (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_VIDEO) ||
+                                (targetState == Screen.TV_VIDEO && initialState == Screen.TV_VIDEO_SEND) ||
                                 (targetState == Screen.WALLPAPER_SETTINGS && initialState == Screen.WALLPAPER_ROTATION) ||
                                 (targetState == Screen.ICON_PICKER && initialState == Screen.GLASS_COLOR_SETTINGS) ||
                                 initialState == Screen.LOCK_DISCLOSURE
@@ -1499,6 +1539,7 @@ fun KiriApp(
                                 rotation = loaded.pictures.rotation,
                                 onRotation = { next -> scope.launch { settings.setRotation(next) } },
                                 onOpenPictures = { push(Screen.TV_ALBUM) },
+                                onOpenVideo = { push(Screen.TV_VIDEO) },
                                 onBack = pop,
                                 preview = { modifier ->
                                     TvHomePreview(
@@ -1531,6 +1572,21 @@ fun KiriApp(
                             Screen.TV_SEND -> TvSendScreen(
                                 onAdded = showOwnPictures,
                                 onDone = { popTo(Screen.TV_ALBUM) },
+                                onBack = pop,
+                            )
+
+                            // A video sent or shown now: the wallpaper is the person's video from then on.
+                            Screen.TV_VIDEO -> TvVideoScreen(
+                                shown = loaded.tv.look.wallpaper == TvWallpaper.VIDEO,
+                                onShow = showOwnVideo,
+                                onSend = { push(Screen.TV_VIDEO_SEND) },
+                                onBack = pop,
+                            )
+
+                            Screen.TV_VIDEO_SEND -> TvSendScreen(
+                                kind = DropKind.VIDEO,
+                                onAdded = showOwnVideo,
+                                onDone = { popTo(Screen.TV_VIDEO) },
                                 onBack = pop,
                             )
 
@@ -2562,6 +2618,9 @@ class DrawerPull(
  *
  * [sheet] draws the glass of the sheet, given its tint: what it shows through itself (the
  * blurred wallpaper) under the tint. Without it the sheet is only the tint, as in a preview.
+ *
+ * [contentsAway] moves the apps alone, over a sheet that stays: as an app opened from the
+ * drawer comes and goes.
  */
 @Composable
 fun DrawerSurface(
@@ -2576,6 +2635,7 @@ fun DrawerSurface(
     onLongPress: ((app: AppEntry, iconBounds: Rect) -> Unit)? = null,
     settle: (() -> Float)? = null,
     sheet: (DrawScope.(tint: Color) -> Unit)? = null,
+    contentsAway: (GraphicsLayerScope.() -> Unit)? = null,
 ) {
     // The sheet is glass too: it takes the colour and clarity of all glass.
     val finish = LocalGlassColors.current.finish
@@ -2639,7 +2699,10 @@ fun DrawerSurface(
                 Modifier
                     .fillMaxSize()
                     // Read only while drawing: the apps follow the sheet without being rebuilt.
-                    .graphicsLayer { settle?.let { drawerContents(it()) } },
+                    .graphicsLayer {
+                        settle?.let { drawerContents(it()) }
+                        contentsAway?.invoke(this)
+                    },
             ) {
                 AppGrid(
                     apps = apps,

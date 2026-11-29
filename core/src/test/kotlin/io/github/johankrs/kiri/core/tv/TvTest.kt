@@ -56,6 +56,7 @@ class TvTest {
             TvBanner.Kiri,
             TvBanner.Drawn(TvGlyph.CONTROLLER, TvColor.ROXO),
             TvBanner.Console("ps5", ConsoleStyle.RETRO),
+            TvBanner.Console("ps5d", ConsoleStyle.FAIXAS),
         )
         for (banner in banners) assertEquals(banner, TvBanner.fromStored(banner.stored))
         assertNull(TvBanner.fromStored("drawn:nothing:azul"))
@@ -118,6 +119,19 @@ class TvTest {
     }
 
     @Test
+    fun `the line round the focus is read within its levels, from none to thicker than the usual`() {
+        assertEquals(TvLook.DEFAULT_RING, TvLook.fromStored({ null }, { null }).focusRing)
+        assertEquals(TvLook.RINGS.last, TvLook.fromStored({ null }, { if (it == TvLook.KEY_RING) 99 else null }).focusRing)
+        assertEquals(TvLook.RINGS.first, TvLook().withFocusRing(-2).focusRing)
+        assertTrue(TvLook.KEY_RING.startsWith("tv.home."))
+        assertEquals(0f, TvLook(focusRing = 0).ringWidth)
+        // Each level a little thicker than the one before.
+        val widths = TvLook.RINGS.map { TvLook(focusRing = it).ringWidth }
+        assertEquals(widths.sorted().distinct(), widths)
+        assertTrue(TvLook(focusRing = TvLook.RINGS.last).ringWidth > TvLook().ringWidth)
+    }
+
+    @Test
     fun `the corners of the banners are round unless chosen, and saved with the look`() {
         assertEquals(TvCorners.ROUND, TvLook.fromStored({ null }, { null }).corners)
         assertEquals(TvCorners.SQUARE, TvLook.fromStored({ if (it == TvLook.KEY_CORNERS) "square" else null }, { null }).corners)
@@ -143,6 +157,12 @@ class TvTest {
         val c1 = TvArrange.place(8, carousel, TvArrange.HEIGHT, 0, 0f).boxes
         val c7 = TvArrange.place(8, carousel.withGap(7), TvArrange.HEIGHT, 0, 0f).boxes
         assertTrue(step(c7) > step(c1))
+    }
+
+    @Test
+    fun `the refined consoles are the current ones, and a style that left falls back to Noite`() {
+        assertEquals(listOf("sw2", "ps5", "ps5d", "xsx"), TvConsoles.ALL.filter { it.refined }.map { it.id })
+        assertEquals(TvBanner.Console("ps5", ConsoleStyle.NOITE), TvBanner.fromStored("console:ps5:simbolos"))
     }
 
     @Test
@@ -219,6 +239,54 @@ class TvTest {
         assertEquals(0f, TvArrange.place(20, look, TvArrange.HEIGHT, 0, third.scroll).scroll, 0.01f)
         val centered = TvArrange.place(20, look.copy(align = TvAlign.CENTER), TvArrange.HEIGHT, 7, 0f)
         assertEquals(TvArrange.WIDTH / 2f, centered.boxes[7].centerX, 0.01f)
+    }
+
+    @Test
+    fun `the carousel sits as high as chosen, with as much room under it as beside it by default`() {
+        assertEquals(TvLook.DEFAULT_CAROUSEL_HEIGHT, TvLook.fromStored({ null }, { null }).carouselHeight)
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.last, TvLook.fromStored({ null }, { if (it == TvLook.KEY_CAROUSEL_HEIGHT) 40 else null }).carouselHeight)
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.first, TvLook().withCarouselHeight(-1).carouselHeight)
+        assertTrue(TvLook.KEY_CAROUSEL_HEIGHT.startsWith("tv.home."))
+
+        val look = TvLook(arrangement = TvArrangement.CAROUSEL)
+        val usual = TvArrange.place(8, look, TvArrange.HEIGHT, 0, 0f).boxes[0]
+        assertEquals(usual.left, TvArrange.HEIGHT - usual.bottom, 0.01f)
+        // Each level higher moves it up, and only up.
+        var last = Float.MAX_VALUE
+        for (level in TvLook.CAROUSEL_HEIGHTS) {
+            val box = TvArrange.place(8, look.copy(names = TvNameShow.NEVER, carouselHeight = level), TvArrange.HEIGHT, 0, 0f).boxes[0]
+            assertTrue(box.top < last)
+            assertEquals(usual.left, box.left, 0.01f)
+            last = box.top
+        }
+        // The grid does not move.
+        val grid = TvLook()
+        assertEquals(
+            TvArrange.place(8, grid, TvArrange.HEIGHT, 0, 0f).boxes,
+            TvArrange.place(8, grid.withCarouselHeight(7), TvArrange.HEIGHT, 0, 0f).boxes,
+        )
+    }
+
+    @Test
+    fun `the carousel never goes so low that the name under the focus leaves the screen`() {
+        val low = TvLook(arrangement = TvArrangement.CAROUSEL, carouselHeight = TvLook.CAROUSEL_HEIGHTS.first)
+        // With no names, it goes as low as there is.
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.first, TvArrange.lowestCarouselLevel(low.copy(names = TvNameShow.NEVER)))
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.first, TvArrange.carouselLevel(low.copy(names = TvNameShow.NEVER)))
+        // With names, one level under the usual, as long as the focus grows no more than usual.
+        assertEquals(TvLook.DEFAULT_CAROUSEL_HEIGHT - 1, TvArrange.lowestCarouselLevel(low))
+        for (names in listOf(TvNameShow.FOCUS, TvNameShow.ALWAYS)) {
+            for (zoom in TvLook.ZOOMS) {
+                val look = low.copy(names = names, focusZoom = zoom)
+                // The usual level is always there.
+                assertTrue(TvArrange.lowestCarouselLevel(look) <= TvLook.DEFAULT_CAROUSEL_HEIGHT)
+                val box = TvArrange.place(8, look, TvArrange.HEIGHT, 0, 0f).boxes[0]
+                val nameBottom = box.bottom + TvArrange.NAME_GAP + TvArrange.CAROUSEL_NAME_SHIFT * look.zoomShare + 17f
+                assertTrue(nameBottom <= TvArrange.HEIGHT, "names $names, zoom $zoom")
+                // What was chosen is kept: higher levels are where they were chosen.
+                assertEquals(TvLook.CAROUSEL_HEIGHTS.last, TvArrange.carouselLevel(look.withCarouselHeight(7)))
+            }
+        }
     }
 
     @Test

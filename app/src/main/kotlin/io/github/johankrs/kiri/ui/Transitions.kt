@@ -37,14 +37,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidatePlacement
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import io.github.johankrs.kiri.R
-import io.github.johankrs.kiri.core.look.AppOpenStyle
 import io.github.johankrs.kiri.core.look.DrawerStyle
 import io.github.johankrs.kiri.core.look.HomeStyle
 import java.util.function.Consumer
@@ -53,29 +56,20 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * How an app should come on screen, to hand to `startActivity`. Null leaves it to the device.
+ * How an app should come on screen, to hand to `startActivity`: out of the icon that was
+ * tapped, at [iconBounds] inside [view]. Null, without an icon, leaves it to the device.
  *
- * [iconBounds] is where the tapped icon is inside [view]; without it an app cannot open out of
- * its icon, so the device's own way is used.
+ * It is only asked for: the device draws the app opening, and many (One UI, most TVs) draw
+ * every app opening their own way whatever a launcher asks. So it is not a choice in Kiri.
  */
-internal fun appOpenOptions(style: AppOpenStyle, view: View, iconBounds: Rect?): ActivityOptions? = when (style) {
-    AppOpenStyle.FROM_ICON -> iconBounds?.let { bounds ->
-        ActivityOptions.makeClipRevealAnimation(
-            view,
-            bounds.left.roundToInt(),
-            bounds.top.roundToInt(),
-            bounds.width.roundToInt(),
-            bounds.height.roundToInt(),
-        )
-    }
-
-    AppOpenStyle.SLIDE_UP ->
-        ActivityOptions.makeCustomAnimation(view.context, R.anim.kiri_app_slide_up, R.anim.kiri_stay)
-
-    AppOpenStyle.FADE ->
-        ActivityOptions.makeCustomAnimation(view.context, R.anim.kiri_app_fade_in, R.anim.kiri_stay)
-
-    AppOpenStyle.SYSTEM -> null
+internal fun appOpenOptions(view: View, iconBounds: Rect?): ActivityOptions? = iconBounds?.let { bounds ->
+    ActivityOptions.makeClipRevealAnimation(
+        view,
+        bounds.left.roundToInt(),
+        bounds.top.roundToInt(),
+        bounds.width.roundToInt(),
+        bounds.height.roundToInt(),
+    )
 }
 
 /** The drawer sheet when it is [progress] of the way open (0 closed, 1 open). */
@@ -498,13 +492,60 @@ internal val LocalItemMove = staticCompositionLocalOf<ItemMove?> { null }
  * Lets [move] move this item while it is drawn. Where it is is read only then, so moving
  * never measures or composes anything.
  */
-@Composable
-internal fun Modifier.itemMove(move: ItemMove?): Modifier {
-    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    if (move == null) return this
-    return onPlaced { placed[0] = it }.graphicsLayer {
-        val center = placed[0]?.takeIf { it.isAttached }?.boundsInRoot()?.center ?: return@graphicsLayer
-        move(center)
+internal fun Modifier.itemMove(move: ItemMove?): Modifier = if (move == null) this else this then ItemMoveElement(move)
+
+private class ItemMoveElement(private val move: ItemMove) : ModifierNodeElement<ItemMoveNode>() {
+    override fun create() = ItemMoveNode(move)
+
+    override fun update(node: ItemMoveNode) = node.update(move)
+
+    override fun equals(other: Any?): Boolean = other is ItemMoveElement && other.move === move
+
+    override fun hashCode(): Int = System.identityHashCode(move)
+}
+
+/**
+ * Moves its item by a layer of its own, worked out from where the item itself is laid out.
+ *
+ * That place is there every time the layer is worked out, so the layer always reads what
+ * [move] follows (how far the drawer is open) and is worked out again as it changes. Before,
+ * the place was kept apart and could still be missing then, for an app the drawer's list had
+ * just reused for another: that layer read nothing, never moved again, and the app stayed in
+ * plain sight while the others came and went.
+ */
+private class ItemMoveNode(private var move: ItemMove) : Modifier.Node(), LayoutModifierNode {
+    override val shouldAutoInvalidate: Boolean get() = false
+
+    private var layerBlock = layerBlockFor(move)
+    private var attachedBefore = false
+
+    private fun layerBlockFor(move: ItemMove): GraphicsLayerScope.() -> Unit = {
+        if (isAttached) move(requireLayoutCoordinates().boundsInRoot().center)
+    }
+
+    fun update(next: ItemMove) {
+        if (next === move) return
+        move = next
+        renewLayer()
+    }
+
+    override fun onAttach() {
+        // Back from the list's pool of reused items: the layer was made again without what
+        // it showed, so it is worked out again when the item is next placed.
+        if (attachedBefore) renewLayer()
+        attachedBefore = true
+    }
+
+    private fun renewLayer() {
+        layerBlock = layerBlockFor(move)
+        invalidatePlacement()
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0, layerBlock = layerBlock)
+        }
     }
 }
 

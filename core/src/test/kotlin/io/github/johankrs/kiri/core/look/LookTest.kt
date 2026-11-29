@@ -13,14 +13,13 @@ class LookTest {
         assertEquals(DrawerLook(), DrawerLook.fromStored({ null }, { null }))
 
         val odd = MotionSettings.fromStored({ "sideways" }, { 99 })
-        assertEquals(MotionSettings().appOpen, odd.appOpen)
+        assertEquals(MotionSettings().drawer, odd.drawer)
         assertEquals(5, odd.speed)
     }
 
     @Test
     fun `saved choices are read back`() {
         val strings = mapOf(
-            MotionSettings.KEY_APP_OPEN to AppOpenStyle.SLIDE_UP.key,
             MotionSettings.KEY_HOME to HomeStyle.WAVE.key,
             MotionSettings.KEY_DRAWER to DrawerStyle.REVEAL.key,
             DrawerLook.KEY_GLASS to GlassStyle.NEVOA.key,
@@ -28,7 +27,7 @@ class LookTest {
         val ints = mapOf(MotionSettings.KEY_SPEED to 4, DrawerLook.KEY_OPACITY to 30, DrawerLook.KEY_BLUR to 12)
 
         assertEquals(
-            MotionSettings(AppOpenStyle.SLIDE_UP, HomeStyle.WAVE, DrawerStyle.REVEAL, speed = 4),
+            MotionSettings(HomeStyle.WAVE, DrawerStyle.REVEAL, speed = 4),
             MotionSettings.fromStored(strings::get, ints::get),
         )
         assertEquals(DrawerLook(GlassStyle.NEVOA, 30, 12), DrawerLook.fromStored(strings::get, ints::get))
@@ -37,12 +36,12 @@ class LookTest {
     @Test
     fun `choices saved before there were more of them still read the same`() {
         val strings = mapOf(
-            MotionSettings.KEY_APP_OPEN to "icon",
+            MotionSettings.RETIRED_KEY_APP_OPEN to "slideUp",
             MotionSettings.KEY_HOME to "zoom",
             MotionSettings.KEY_DRAWER to "slide",
         )
         assertEquals(
-            MotionSettings(AppOpenStyle.FROM_ICON, HomeStyle.RECEDE, DrawerStyle.SLIDE),
+            MotionSettings(HomeStyle.RECEDE, DrawerStyle.SLIDE),
             MotionSettings.fromStored(strings::get) { null },
         )
     }

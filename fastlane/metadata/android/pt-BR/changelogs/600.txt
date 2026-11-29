@@ -1,0 +1,6 @@
+• TV: seu vídeo em loop como papel de parede, em 4K de verdade nas TVs 4K.
+• TV: os banners podem esmaecer quando a TV fica parada na tela inicial.
+• TV: altura do carrossel e espessura da borda do foco à escolha, com a borda mais limpa em banners claros.
+• TV: apagar imagens pelo controle, e banners de consoles redesenhados.
+• Gaveta: Revelar do dedo e Cascata sempre acompanham, mesmo depois de rolar.
+• Configurações: ao voltar, o foco fica na linha de onde você saiu.

@@ -9,7 +9,14 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.6.0] - 2026-11-29
+
 ### TV
+- Altura do carrossel, em Configurações › Tela da TV (aparece com o arranjo Carrossel): de 1 (mais
+  baixo) a 7. O padrão agora é 3, em que sobra embaixo dos banners o mesmo espaço que sobra à
+  esquerda deles; antes o carrossel ficava mais alto, onde hoje é o 5. Com os nomes aparecendo, ele
+  não desce tanto que o nome do banner com o foco saia da tela: o menos para no nível mais baixo em
+  que o nome ainda cabe inteiro (o 2, com o zoom padrão). Sem nomes, desce até o 1 (#39).
 - Zoom no foco, em Configurações › Tela da TV: quanto o banner com o foco cresce, de 0 (não
   cresce, só ganha o contorno) a 7. O 4 é o padrão e é o zoom de antes, na grade e no carrossel. O
   nome embaixo do banner se afasta na mesma medida (#36).
@@ -19,6 +26,56 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   fora da tela, antes de entrar no rodízio; durante a troca o vidro só dissolve as duas cópias
   prontas, junto com o papel. Os papéis desenhados pelo Kiri são lisos e ficam iguais desfocados,
   e o papel vivo continua só com a tinta do vidro (#38).
+- Borda do foco mais limpa: num banner claro aparecia um fio escuro entre a borda e o banner,
+  porque as duas bordas se encostavam no meio de um pixel e o fundo vazava ali. Agora a borda
+  passa um pouco por cima da beirada do banner (e do widget), é branca de verdade (antes era um
+  pouco transparente e ficava cinza num banner branco) e as curvas dos cantos acompanham as do
+  banner. A espessura se escolhe em Configurações › Tela da TV › Borda do foco, de 0 (sem borda)
+  a 6; o padrão, 3, é um pouco mais fino que a borda de antes, que virou o 4 (#40).
+- Banners prontos de consoles: o Switch 2, o PS5, o PS5 Digital e o Xbox Series X ganharam
+  desenhos em linha mais simples no estilo Noite (os dois PS5 com a mesma silhueta de frente) e o
+  mesmo tamanho de nome em cada estilo; o modelo do PlayStation 5 aparece como "PS5". O Noite
+  perdeu a faixa colorida de baixo em todos os consoles. As diagonais do Faixas não serrilham mais
+  e, no Retrô, a grade fica centrada no sol e o nome em itálico não pende mais para o lado (#41).
+- Seu vídeo de papel de parede na TV: um vídeo curto, sem som, em loop sem emenda atrás da tela
+  inicial, em Configurações › Tela da TV › Seu vídeo. Chega pelo celular ("Mandar do celular",
+  pelo QR na rede da casa, até 300 MB) ou de um app da TV; o Kiri recusa o que a TV não consegue
+  tocar. O vídeo é decodificado pelo chip da TV e vai direto ao plano de vídeo: num painel 4K, um
+  vídeo 4K sai em 4K de verdade, mesmo com a interface em 1080p, e não passa pela GPU. O vidro
+  fica sem desfoque sobre ele, só com a tinta. O primeiro quadro aparece enquanto o vídeo começa,
+  e o decodificador é liberado assim que um app abre por cima (#43).
+- Esmaecer os banners sem uso, em Configurações › Tela da TV: com a TV parada na tela inicial por
+  1 a 30 minutos (Nunca é o padrão), os banners ficam bem transparentes, devagar, e o papel de
+  parede aparece; os widgets continuam. Qualquer tecla traz tudo de volta na hora, e essa tecla
+  só acorda a tela: não move o foco nem abre um app (#43).
+
+### Papel de parede
+- Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,
+  com Mostrar agora, Apagar e Marcar várias numa coluna ao lado, e as setas não saem dali até
+  escolher ou voltar. Antes os botões ficavam dentro da miniatura: o "Tirar" aparecia cortado
+  ("Ti") e a seta para o lado tirava o foco deles. Com Marcar várias, OK marca as imagens e
+  "Apagar N imagens", em cima, apaga todas de uma vez. Apagar tira só a cópia do Kiri: o original
+  continua onde estava. Os botões desse tipo (como Adicionar N imagens e Pronto) agora crescem e
+  ganham uma borda clara com o foco, como as miniaturas. Em Mandar do celular, a fileira das
+  últimas imagens que chegaram mostra as quatro inteiras, sem a última espremida na borda (#37).
+
+### Configurações
+- Com o controle (ou um teclado), voltar de uma tela põe o foco na linha que levou até ela:
+  voltar de Tela da TV cai em Tela da TV, e não mais em Botão Home, no topo. Ao abrir as
+  configurações de novo, o foco começa no topo como antes (#37).
+
+### Animações
+- Gaveta em **Revelar do dedo** e em **Cascata**: depois de rolar a lista da gaveta, os apps às
+  vezes não acompanhavam mais a animação. Ficavam todos à vista enquanto o círculo abria ou
+  fechava e sumiam de uma vez no fim, ou um app já estava no lugar enquanto os outros ainda
+  subiam. Cada app agora acompanha a gaveta sempre (#35).
+- Voltar de um app aberto pela gaveta não mostra mais o papel de parede sozinho antes da gaveta:
+  o vidro da gaveta já está lá, e só os apps dela fazem a volta escolhida em "A tela inicial sai
+  e volta" (#35).
+- Saiu a escolha de como um app abre (Revelar do ícone, Subir, Esmaecer, Padrão do aparelho):
+  quem desenha o app abrindo é o Android, e no One UI do S24 todas abriam igual. O Kiri continua
+  pedindo ao Android que o app abra a partir do ícone tocado. A escolha antiga é esquecida e não
+  volta com um backup antigo (#35).
 
 ## [0.5.0] - 2026-11-28
 
