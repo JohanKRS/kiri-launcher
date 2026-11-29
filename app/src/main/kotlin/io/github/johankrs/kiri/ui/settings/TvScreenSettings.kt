@@ -218,6 +218,17 @@ private fun TvLookControls(
                 values = TvLook.GAPS.map { it.toString() },
                 modifier = Modifier.fillMaxWidth(),
             )
+            // How much the banner with the focus grows: 0 not at all, the middle level the usual.
+            StepperCard(
+                label = stringResource(R.string.tv_look_zoom),
+                valueText = look.focusZoom.toString(),
+                canDecrease = look.focusZoom > TvLook.ZOOMS.first,
+                canIncrease = look.focusZoom < TvLook.ZOOMS.last,
+                onDecrease = { change(look.withFocusZoom(look.focusZoom - 1)) },
+                onIncrease = { change(look.withFocusZoom(look.focusZoom + 1)) },
+                values = TvLook.ZOOMS.map { it.toString() },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Named(
                 label = stringResource(R.string.tv_look_corners),
                 values = TvCorners.entries,
