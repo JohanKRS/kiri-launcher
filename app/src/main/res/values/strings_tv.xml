@@ -72,6 +72,7 @@
     <string name="tv_align_start">Left</string>
     <string name="tv_align_center">Center</string>
     <string name="tv_align_spread">Justified</string>
+    <string name="tv_look_carousel_height">Carousel height</string>
     <string name="tv_look_size">Banner size</string>
     <string name="tv_look_gap">Space between banners</string>
     <string name="tv_look_zoom">Focus zoom</string>

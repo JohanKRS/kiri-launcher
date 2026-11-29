@@ -11,7 +11,10 @@ enum class TvArrangement(val key: String) {
     /** Rows of banners, as many to a row as fit, under the top of the screen. */
     GRID("grid"),
 
-    /** One row low on the screen that slides along, so the wallpaper shows above it. */
+    /**
+     * One row low on the screen that slides along, so the wallpaper shows above it. How low is
+     * [TvLook.carouselHeight].
+     */
     CAROUSEL("carousel"),
     ;
 
@@ -101,6 +104,12 @@ enum class TvWallpaper(val key: String, val live: LiveScene? = null) {
 data class TvLook(
     val arrangement: TvArrangement = TvArrangement.GRID,
     val align: TvAlign = TvAlign.START,
+    /**
+     * How high the carousel sits, a level of [CAROUSEL_HEIGHTS] from the lowest: at
+     * [DEFAULT_CAROUSEL_HEIGHT] there is as much room under its banners as beside them on the
+     * left. Where it really is, see [TvArrange.carouselLevel].
+     */
+    val carouselHeight: Int = DEFAULT_CAROUSEL_HEIGHT,
     /** How large the banners are, a level of [SIZES]. */
     val bannerSize: Int = DEFAULT_SIZE,
     val names: TvNameShow = TvNameShow.FOCUS,
@@ -138,6 +147,8 @@ data class TvLook(
     /** The moving wallpaper, when the one chosen moves. */
     val live: LiveLook? get() = wallpaper.live?.let { LiveLook(it, liveColor, liveMotion) }
 
+    fun withCarouselHeight(level: Int): TvLook = copy(carouselHeight = level.coerceIn(CAROUSEL_HEIGHTS))
+
     fun withBannerSize(level: Int): TvLook = copy(bannerSize = level.coerceIn(SIZES))
 
     fun withGap(level: Int): TvLook = copy(gap = level.coerceIn(GAPS))
@@ -145,6 +156,13 @@ data class TvLook(
     fun withFocusZoom(level: Int): TvLook = copy(focusZoom = level.coerceIn(ZOOMS))
 
     companion object {
+        /**
+         * The carousel goes from close to the bottom of the screen to a little higher than it
+         * was at first, which is 5 (see `TvArrange.CAROUSEL_ROOMS`).
+         */
+        val CAROUSEL_HEIGHTS = 1..7
+        const val DEFAULT_CAROUSEL_HEIGHT = 3
+
         val SIZES = 1..5
         const val DEFAULT_SIZE = 2
         private val BANNER_WIDTHS = floatArrayOf(0f, 128f, 148f, 170f, 196f, 226f)
@@ -161,6 +179,7 @@ data class TvLook(
 
         const val KEY_ARRANGEMENT = "tv.home.arrangement"
         const val KEY_ALIGN = "tv.home.align"
+        const val KEY_CAROUSEL_HEIGHT = "tv.home.carousel.height"
         const val KEY_SIZE = "tv.home.size"
         const val KEY_NAMES = "tv.home.names"
         const val KEY_WALLPAPER = "tv.home.wallpaper"
@@ -176,6 +195,7 @@ data class TvLook(
             return TvLook(
                 arrangement = TvArrangement.fromKey(string(KEY_ARRANGEMENT)) ?: default.arrangement,
                 align = TvAlign.fromKey(string(KEY_ALIGN)) ?: default.align,
+                carouselHeight = (int(KEY_CAROUSEL_HEIGHT) ?: default.carouselHeight).coerceIn(CAROUSEL_HEIGHTS),
                 bannerSize = (int(KEY_SIZE) ?: default.bannerSize).coerceIn(SIZES),
                 names = TvNameShow.fromKey(string(KEY_NAMES)) ?: default.names,
                 wallpaper = TvWallpaper.fromKey(string(KEY_WALLPAPER)) ?: default.wallpaper,

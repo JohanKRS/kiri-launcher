@@ -222,6 +222,54 @@ class TvTest {
     }
 
     @Test
+    fun `the carousel sits as high as chosen, with as much room under it as beside it by default`() {
+        assertEquals(TvLook.DEFAULT_CAROUSEL_HEIGHT, TvLook.fromStored({ null }, { null }).carouselHeight)
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.last, TvLook.fromStored({ null }, { if (it == TvLook.KEY_CAROUSEL_HEIGHT) 40 else null }).carouselHeight)
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.first, TvLook().withCarouselHeight(-1).carouselHeight)
+        assertTrue(TvLook.KEY_CAROUSEL_HEIGHT.startsWith("tv.home."))
+
+        val look = TvLook(arrangement = TvArrangement.CAROUSEL)
+        val usual = TvArrange.place(8, look, TvArrange.HEIGHT, 0, 0f).boxes[0]
+        assertEquals(usual.left, TvArrange.HEIGHT - usual.bottom, 0.01f)
+        // Each level higher moves it up, and only up.
+        var last = Float.MAX_VALUE
+        for (level in TvLook.CAROUSEL_HEIGHTS) {
+            val box = TvArrange.place(8, look.copy(names = TvNameShow.NEVER, carouselHeight = level), TvArrange.HEIGHT, 0, 0f).boxes[0]
+            assertTrue(box.top < last)
+            assertEquals(usual.left, box.left, 0.01f)
+            last = box.top
+        }
+        // The grid does not move.
+        val grid = TvLook()
+        assertEquals(
+            TvArrange.place(8, grid, TvArrange.HEIGHT, 0, 0f).boxes,
+            TvArrange.place(8, grid.withCarouselHeight(7), TvArrange.HEIGHT, 0, 0f).boxes,
+        )
+    }
+
+    @Test
+    fun `the carousel never goes so low that the name under the focus leaves the screen`() {
+        val low = TvLook(arrangement = TvArrangement.CAROUSEL, carouselHeight = TvLook.CAROUSEL_HEIGHTS.first)
+        // With no names, it goes as low as there is.
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.first, TvArrange.lowestCarouselLevel(low.copy(names = TvNameShow.NEVER)))
+        assertEquals(TvLook.CAROUSEL_HEIGHTS.first, TvArrange.carouselLevel(low.copy(names = TvNameShow.NEVER)))
+        // With names, one level under the usual, as long as the focus grows no more than usual.
+        assertEquals(TvLook.DEFAULT_CAROUSEL_HEIGHT - 1, TvArrange.lowestCarouselLevel(low))
+        for (names in listOf(TvNameShow.FOCUS, TvNameShow.ALWAYS)) {
+            for (zoom in TvLook.ZOOMS) {
+                val look = low.copy(names = names, focusZoom = zoom)
+                // The usual level is always there.
+                assertTrue(TvArrange.lowestCarouselLevel(look) <= TvLook.DEFAULT_CAROUSEL_HEIGHT)
+                val box = TvArrange.place(8, look, TvArrange.HEIGHT, 0, 0f).boxes[0]
+                val nameBottom = box.bottom + TvArrange.NAME_GAP + TvArrange.CAROUSEL_NAME_SHIFT * look.zoomShare + 17f
+                assertTrue(nameBottom <= TvArrange.HEIGHT, "names $names, zoom $zoom")
+                // What was chosen is kept: higher levels are where they were chosen.
+                assertEquals(TvLook.CAROUSEL_HEIGHTS.last, TvArrange.carouselLevel(look.withCarouselHeight(7)))
+            }
+        }
+    }
+
+    @Test
     fun `the focus goes to the nearest box ahead`() {
         val boxes = TvArrange.place(11, TvLook(), TvArrange.HEIGHT, 0, 0f).boxes
         assertEquals(1, TvFocus.nearest(boxes[0], boxes, TvDirection.RIGHT))

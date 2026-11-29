@@ -51,11 +51,30 @@ object TvArrange {
 
     /** The room under a banner for its name. */
     const val NAME_ROOM = 30f
+
+    /** How far under its banner a name starts, before the banner with the focus pushes its own lower. */
+    const val NAME_GAP = 10f
+
+    /** How much lower the name of the banner with the focus goes at the usual zoom, out of its way. */
+    const val GRID_NAME_SHIFT = 6f
+    const val CAROUSEL_NAME_SHIFT = 12f
+
+    /** How high the name of the banner with the focus is in the carousel (its line, larger there). */
+    private const val CAROUSEL_NAME_LINE = 17f
+
+    /** What is left under that name when the carousel is as low as it goes. */
+    private const val CAROUSEL_NAME_EDGE = 3f
     private const val GRID_GAP_X = 26f
     private const val GRID_GAP_Y = 30f
     private const val GRID_GAP_Y_WITH_WIDGETS = 22f
     private const val CAROUSEL_GAP = 30f
-    private const val CAROUSEL_FLOOR = 46f
+
+    /**
+     * The room under the carousel's banners at each level of [TvLook.carouselHeight], from the
+     * lowest. At the usual one it is [MARGIN], the room beside them on the left; 5 is where the
+     * carousel was at first.
+     */
+    private val CAROUSEL_ROOMS = floatArrayOf(0f, 36f, 46f, MARGIN, 66f, 76f, 86f, 96f)
 
     const val GRID_FOCUS_SCALE = 1.1f
     const val CAROUSEL_FOCUS_SCALE = 1.16f
@@ -115,9 +134,27 @@ object TvArrange {
         return when (look.arrangement) {
             TvArrangement.GRID -> grid(count, look.align, bw, bh, nameRoom, height, focused, scroll, withWidgets, look.gapScale)
                 .zoomed(GRID_FOCUS_SCALE, look.zoomShare)
-            TvArrangement.CAROUSEL -> carousel(count, look.align, bw, bh, nameRoom, height, focused, scroll, look.gapScale)
+            TvArrangement.CAROUSEL -> carousel(count, look.align, bw, bh, CAROUSEL_ROOMS[carouselLevel(look)], height, focused, scroll, look.gapScale)
                 .zoomed(CAROUSEL_FOCUS_SCALE, look.zoomShare)
         }
+    }
+
+    /**
+     * The level of [TvLook.carouselHeight] the carousel is at: the one chosen, unless it is
+     * lower than [lowestCarouselLevel].
+     */
+    fun carouselLevel(look: TvLook): Int =
+        max(look.carouselHeight.coerceIn(TvLook.CAROUSEL_HEIGHTS), lowestCarouselLevel(look))
+
+    /**
+     * The lowest the carousel can be with [look]: where the name under the banner with the focus
+     * still shows whole. The more that banner grows, the lower its name goes; with no names
+     * shown, it is the lowest level of all.
+     */
+    fun lowestCarouselLevel(look: TvLook): Int {
+        if (look.names == TvNameShow.NEVER) return TvLook.CAROUSEL_HEIGHTS.first
+        val reach = NAME_GAP + CAROUSEL_NAME_SHIFT * look.zoomShare + CAROUSEL_NAME_LINE + CAROUSEL_NAME_EDGE
+        return TvLook.CAROUSEL_HEIGHTS.firstOrNull { CAROUSEL_ROOMS[it] >= reach } ?: TvLook.CAROUSEL_HEIGHTS.last
     }
 
     /** This, with the banner with the focus [share] of the [usual] growth larger. */
@@ -184,7 +221,8 @@ object TvArrange {
         align: TvAlign,
         bw: Float,
         bh: Float,
-        nameRoom: Float,
+        /** The room under the banners, down to the bottom of the screen. */
+        below: Float,
         height: Float,
         focus: Int,
         scroll: Float,
@@ -192,7 +230,7 @@ object TvArrange {
     ): TvPlacement {
         val g = CAROUSEL_GAP * gapScale
         // Low on the screen, so the wallpaper shows above it.
-        val y = height - CAROUSEL_FLOOR - bh - max(nameRoom, 26f)
+        val y = height - below - bh
         if (align == TvAlign.CENTER) {
             // The banner with the focus stays in the middle and the others slide past it.
             val boxes = List(count) { i -> TvBox((WIDTH - bw) / 2f + (i - focus) * (bw + g), y, bw, bh) }
