@@ -165,6 +165,7 @@ import io.github.johankrs.kiri.ui.settings.glassColorSummary
 import io.github.johankrs.kiri.ui.settings.Glyph
 import io.github.johankrs.kiri.ui.settings.GridSettingsScreen
 import io.github.johankrs.kiri.ui.settings.HiddenAppsScreen
+import io.github.johankrs.kiri.ui.settings.LocalSettingsTrail
 import io.github.johankrs.kiri.ui.settings.IconLookScreen
 import io.github.johankrs.kiri.ui.settings.IconPickerScreen
 import io.github.johankrs.kiri.ui.settings.MotionSettingsScreen
@@ -1057,8 +1058,13 @@ fun KiriApp(
         val settingsOpen = current != Screen.HOME && current != Screen.DRAWER && current != Screen.TV_HOME
         // The list keeps its place between its own screens, and starts from the top the next
         // time the settings are opened.
+        val settingsTrail = LocalSettingsTrail.current
         LaunchedEffect(settingsOpen) {
-            if (!settingsOpen) settingsIndexScroll.scrollTo(0)
+            if (!settingsOpen) {
+                settingsIndexScroll.scrollTo(0)
+                // Opened again, they start at the top, not on the row last left from.
+                settingsTrail.clear()
+            }
         }
         val settingsVisibility = remember { MutableTransitionState(settingsOpen) }
         settingsVisibility.targetState = settingsOpen

@@ -4,7 +4,16 @@
     <string name="pictures_add">Adicionar</string>
     <string name="pictures_now">Agora</string>
     <string name="pictures_show_now">Mostrar agora</string>
-    <string name="pictures_remove">Tirar</string>
+    <string name="pictures_on_screen">Na tela agora</string>
+    <string name="pictures_remove">Apagar</string>
+    <string name="pictures_remove_note">Apagar tira a imagem só do Kiri. O original continua onde estava.</string>
+    <string name="pictures_mark">Marcar várias</string>
+    <string name="pictures_mark_hint">OK marca as imagens para apagar.</string>
+    <plurals name="pictures_remove_marked">
+        <item quantity="one">Apagar %d imagem</item>
+        <item quantity="other">Apagar %d imagens</item>
+    </plurals>
+    <string name="pictures_cancel">Cancelar</string>
     <plurals name="pictures_count">
         <item quantity="one">1 imagem</item>
         <item quantity="other">%d imagens</item>
@@ -13,7 +22,7 @@
     <string name="pictures_empty_phone">Ainda não há imagens. Adicione das suas fotos.</string>
     <string name="pictures_turns">Com duas ou mais, elas se revezam no papel de parede.</string>
     <string name="pictures_row_none">Da TV, de um pendrive ou do celular</string>
-    <string name="pictures_row_summary">%1$s. Adicionar, tirar ou mostrar uma agora</string>
+    <string name="pictures_row_summary">%1$s. Adicionar, apagar ou mostrar uma agora</string>
 
     <string name="pick_title">Escolher imagens</string>
     <string name="pick_all">Todas</string>

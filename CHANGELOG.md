@@ -20,6 +20,21 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   prontas, junto com o papel. Os papéis desenhados pelo Kiri são lisos e ficam iguais desfocados,
   e o papel vivo continua só com a tinta do vidro (#38).
 
+### Papel de parede
+- Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,
+  com Mostrar agora, Apagar e Marcar várias numa coluna ao lado, e as setas não saem dali até
+  escolher ou voltar. Antes os botões ficavam dentro da miniatura: o "Tirar" aparecia cortado
+  ("Ti") e a seta para o lado tirava o foco deles. Com Marcar várias, OK marca as imagens e
+  "Apagar N imagens", em cima, apaga todas de uma vez. Apagar tira só a cópia do Kiri: o original
+  continua onde estava. Os botões desse tipo (como Adicionar N imagens e Pronto) agora crescem e
+  ganham uma borda clara com o foco, como as miniaturas. Em Mandar do celular, a fileira das
+  últimas imagens que chegaram mostra as quatro inteiras, sem a última espremida na borda (#37).
+
+### Configurações
+- Com o controle (ou um teclado), voltar de uma tela põe o foco na linha que levou até ela:
+  voltar de Tela da TV cai em Tela da TV, e não mais em Botão Home, no topo. Ao abrir as
+  configurações de novo, o foco começa no topo como antes (#37).
+
 ## [0.5.0] - 2026-11-28
 
 ### Nomes dos apps
