@@ -2,6 +2,7 @@ package io.github.johankrs.kiri.ui.settings
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
 
 private val TileShape = RoundedCornerShape(14.dp)
+private val PillShape = RoundedCornerShape(22.dp)
 
 /**
  * One picture, small and 16:9 like the screen it would cover, read by [load] once it is shown.
@@ -125,9 +127,9 @@ fun PictureTile(
     }
 }
 
-/** The first tile of a list of pictures: a plus and [label], to add more. */
+/** The first tile of a list of pictures: a plus and [label], to add more. Faint and passed over by the focus when not [enabled]. */
 @Composable
-fun AddPictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AddPictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = KiriTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -141,11 +143,12 @@ fun AddPictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modi
             .graphicsLayer {
                 scaleX = grow
                 scaleY = grow
+                alpha = if (enabled) 1f else 0.4f
             }
             .clip(TileShape)
             .background(colors.card)
             .then(if (focused) Modifier.border(3.dp, colors.onSurface, TileShape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
         GlyphIcon(Glyph.PLUS, colors.onSurface, Modifier.size(28.dp))
         Spacer(Modifier.height(6.dp))
@@ -153,7 +156,11 @@ fun AddPictureTile(label: String, onClick: () -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** A button of its own, filled with the accent when it is the one to press ([strong]). */
+/**
+ * A button of its own, filled with the accent when it is the one to press ([strong]). With the
+ * remote's focus it grows a little and gets a bright edge, like a picture's tile: a shade alone
+ * does not show on the accent.
+ */
 @Composable
 fun PillButton(
     text: String,
@@ -163,6 +170,9 @@ fun PillButton(
     enabled: Boolean = true,
 ) {
     val colors = KiriTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val grow by animateFloatAsState(if (focused) 1.05f else 1f, label = "pillGrow")
     val fill = when {
         !enabled -> colors.control
         strong -> colors.accent
@@ -178,9 +188,20 @@ fun PillButton(
         style = KiriType.body.copy(color = ink, textAlign = TextAlign.Center),
         maxLines = 1,
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .graphicsLayer {
+                scaleX = grow
+                scaleY = grow
+            }
+            .clip(PillShape)
             .background(fill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (focused) Modifier.border(3.dp, colors.onSurface, PillShape) else Modifier)
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .heightIn(min = 44.dp)
             .padding(horizontal = 20.dp, vertical = 11.dp),
     )

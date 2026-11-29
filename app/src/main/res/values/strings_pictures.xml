@@ -5,7 +5,16 @@
     <string name="pictures_add">Add</string>
     <string name="pictures_now">Now</string>
     <string name="pictures_show_now">Show now</string>
-    <string name="pictures_remove">Remove</string>
+    <string name="pictures_on_screen">On screen now</string>
+    <string name="pictures_remove">Delete</string>
+    <string name="pictures_remove_note">Deleting takes it out of Kiri only. The original stays where it was.</string>
+    <string name="pictures_mark">Mark several</string>
+    <string name="pictures_mark_hint">OK marks the pictures to delete.</string>
+    <plurals name="pictures_remove_marked">
+        <item quantity="one">Delete %d picture</item>
+        <item quantity="other">Delete %d pictures</item>
+    </plurals>
+    <string name="pictures_cancel">Cancel</string>
     <plurals name="pictures_count">
         <item quantity="one">1 picture</item>
         <item quantity="other">%d pictures</item>
@@ -15,7 +24,7 @@
     <string name="pictures_turns">With two or more, they take turns as the wallpaper.</string>
     <string name="pictures_row_none">From the TV, a USB drive or your phone</string>
     <!-- %1$s is how many pictures there are ("3 pictures"). -->
-    <string name="pictures_row_summary">%1$s. Add, remove or show one now</string>
+    <string name="pictures_row_summary">%1$s. Add, delete or show one now</string>
 
     <!-- Choosing pictures on the TV: the TV's own and those of a USB drive, by where they are. -->
     <string name="pick_title">Choose pictures</string>

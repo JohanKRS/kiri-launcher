@@ -9,6 +9,15 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Papel de parede
+- Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,
+  com Mostrar agora, Apagar e Marcar várias numa coluna ao lado, e as setas não saem dali até
+  escolher ou voltar. Antes os botões ficavam dentro da miniatura: o "Tirar" aparecia cortado
+  ("Ti") e a seta para o lado tirava o foco deles. Com Marcar várias, OK marca as imagens e
+  "Apagar N imagens", em cima, apaga todas de uma vez. Apagar tira só a cópia do Kiri: o original
+  continua onde estava. Os botões desse tipo (como Adicionar N imagens e Pronto) agora crescem e
+  ganham uma borda clara com o foco, como as miniaturas.
+
 ## [0.5.0] - 2026-11-28
 
 ### Nomes dos apps
