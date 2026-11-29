@@ -1,7 +1,6 @@
 package io.github.johankrs.kiri.ui.tv
 
 import io.github.johankrs.kiri.core.tv.ConsoleDrawing
-import io.github.johankrs.kiri.core.tv.ConsoleSymbol
 import io.github.johankrs.kiri.core.tv.TvGlyph
 
 // The line drawings of the TV's home screen, as SVG path data. Made from the preview of the TV's
@@ -64,23 +63,6 @@ private val OwnConsoleLines: Map<String, List<ConsoleStroke>> = mapOf(
 internal fun consoleLines(consoleId: String, drawing: ConsoleDrawing): ConsoleLines =
     OwnConsoleLines[consoleId]?.let { ConsoleLines(it, own = true) }
         ?: ConsoleLines(listOf(ConsoleStroke(StrokeKind.LINE, kindLines(drawing))), own = false)
-
-/** Single-weight platform marks, optically centred on a 48 by 48 grid. */
-internal fun symbolLines(symbol: ConsoleSymbol): String = when (symbol) {
-    ConsoleSymbol.JOY_CON ->
-        "M21.1 8.7H16A7.7 7.7 0 0 0 8.3 16.4V31.6A7.7 7.7 0 0 0 16 39.3H21.1Z" +
-        "M27.1 8.7H32A7.7 7.7 0 0 1 39.7 16.4V31.6A7.7 7.7 0 0 1 32 39.3H27.1Z" +
-        "M12.4 17.4a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" +
-        "M31.2 29.1a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z"
-    ConsoleSymbol.FACE_BUTTONS ->
-        "M24 6.8L29.5 16.3H18.5Z M7.7 19.7H16.4V28.4H7.7Z" +
-        "M31.2 24a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0Z" +
-        "M19.9 32.3L28.1 40.5M28.1 32.3L19.9 40.5"
-    ConsoleSymbol.XBOX ->
-        "M24 7.4a16.6 16.6 0 1 0 0 33.2a16.6 16.6 0 1 0 0 -33.2Z" +
-        "M13.9 12Q21.3 11.4 29.2 22.5Q34.8 30.1 36.1 35.3" +
-        "M34.1 12Q26.7 11.4 18.8 22.5Q13.2 30.1 11.9 35.3"
-}
 
 /** A drawing for each kind of console, on a 48 by 48 box. */
 private fun kindLines(drawing: ConsoleDrawing): String = when (drawing) {

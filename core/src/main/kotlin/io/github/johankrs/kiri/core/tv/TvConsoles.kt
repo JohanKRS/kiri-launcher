@@ -34,8 +34,6 @@ enum class ConsoleStyle(val key: String, private val room: Float, private val le
 
     /** Slanted stripes of the console's colors beside the name. */
     FAIXAS("faixas", 50f, 0.6f, floatArrayOf(26f, 17f, 13.5f)),
-    /** A single platform emblem beside the model name. */
-    SIMBOLOS("simbolos", 53f, 0.56f, floatArrayOf(12f, 12f, 12f)),
     ;
 
     /**
@@ -65,8 +63,6 @@ enum class ConsoleStyle(val key: String, private val room: Float, private val le
     }
 
     companion object {
-        internal val withoutSymbols = entries.filter { it != SIMBOLOS }
-
         private const val LONG_NAME = 8
         private const val LONG_ROOM = 62f
         private const val TALL_ROOM = 46f
@@ -79,14 +75,13 @@ enum class ConsoleStyle(val key: String, private val room: Float, private val le
 /** The shape of the drawing beside the name, which decides how much room the name keeps. */
 enum class BesideDrawing { GENERIC, TALL, WIDE }
 
-/** Emblems available in the Symbols style. */
-enum class ConsoleSymbol { JOY_CON, FACE_BUTTONS, XBOX }
-
 /**
  * A console or computer with a ready-made banner. [brandLine] is the small line above the big
  * [nameLine]; [pickerName] is how it is named where it is chosen. Colors are 0xRRGGBB: two for
  * the ground, two lights, and [lightGround] when the ground is light (the text is then dark in
- * the styles that sit on it).
+ * the styles that sit on it). [refined] marks the consoles whose banners were drawn again
+ * together (Switch 2, PlayStation 5, PlayStation 5 Digital, Xbox Series X): simpler lines in
+ * [ConsoleStyle.NOITE], and one size of name for all of them in each style.
  */
 data class Console(
     val id: String,
@@ -101,14 +96,8 @@ data class Console(
     val lightSecond: Int,
     val lightGround: Boolean,
     val pickerName: String = nameLine,
-    val symbol: ConsoleSymbol? = null,
-) {
-    val styles: List<ConsoleStyle>
-        get() = if (symbol == null) ConsoleStyle.withoutSymbols else ConsoleStyle.entries
-
-    fun availableStyle(style: ConsoleStyle): ConsoleStyle =
-        if (style in styles) style else ConsoleStyle.NOITE
-}
+    val refined: Boolean = false,
+)
 
 /** Every console and computer there is a ready-made banner for, in the order they are offered. */
 object TvConsoles {
@@ -117,7 +106,7 @@ object TvConsoles {
     const val WORD_CLASSIC = "@classic"
 
     val ALL: List<Console> = listOf(
-        Console("sw2", ConsoleFamily.NINTENDO, "Switch 2", "Nintendo", "Switch 2", ConsoleDrawing.HYBRID, 0x2A2D34, 0x131519, 0xFF4B5C, 0x22C3EE, false, symbol = ConsoleSymbol.JOY_CON),
+        Console("sw2", ConsoleFamily.NINTENDO, "Switch 2", "Nintendo", "Switch 2", ConsoleDrawing.HYBRID, 0x2A2D34, 0x131519, 0xFF4B5C, 0x22C3EE, false, refined = true),
         Console("swo", ConsoleFamily.NINTENDO, "Switch OLED", "Nintendo", "Switch OLED", ConsoleDrawing.HYBRID, 0xF5F6F8, 0xD6DAE1, 0xFF4B5C, 0x22C3EE, true),
         Console("sw", ConsoleFamily.NINTENDO, "Switch", "Nintendo", "Switch", ConsoleDrawing.HYBRID, 0xE4323F, 0xA3101C, 0xFF5D69, 0x22C1EE, false),
         Console("wiiu", ConsoleFamily.NINTENDO, "Wii U", "Nintendo", "Wii U", ConsoleDrawing.FLAT, 0x1A9CD4, 0x0A6AA3, 0x5FD0FF, 0xFFFFFF, false),
@@ -127,16 +116,16 @@ object TvConsoles {
         Console("snes", ConsoleFamily.NINTENDO, "Super Nintendo", "Super", "Nintendo", ConsoleDrawing.CARTRIDGE, 0xE2E2E8, 0xC2C2CD, 0x6B56C6, 0xA99BEA, true, "Super Nintendo"),
         Console("nes", ConsoleFamily.NINTENDO, "NES", "Nintendo", "NES", ConsoleDrawing.CARTRIDGE, 0xD9D9D9, 0xB5B5B5, 0xD1262E, 0x3A3A3A, true),
         Console("ps5p", ConsoleFamily.PLAYSTATION, "PlayStation 5 Pro", "PlayStation", "5 Pro", ConsoleDrawing.TOWER, 0x1B2440, 0x0A0E1B, 0x5B8CFF, 0xD9E4FF, false),
-        Console("ps5", ConsoleFamily.PLAYSTATION, "PlayStation 5", "PlayStation", "PS5", ConsoleDrawing.TOWER, 0x2A5ED8, 0x0F2E86, 0x7FB0FF, 0xFFFFFF, false, symbol = ConsoleSymbol.FACE_BUTTONS),
+        Console("ps5", ConsoleFamily.PLAYSTATION, "PlayStation 5", "PlayStation", "PS5", ConsoleDrawing.TOWER, 0x2A5ED8, 0x0F2E86, 0x7FB0FF, 0xFFFFFF, false, refined = true),
         Console("ps5s", ConsoleFamily.PLAYSTATION, "PlayStation 5 Slim", "PlayStation", "5 Slim", ConsoleDrawing.TOWER, 0xF3F5F9, 0xD3DAE6, 0x2F6AF0, 0x101A33, true),
-        Console("ps5d", ConsoleFamily.PLAYSTATION, "PlayStation 5 Digital", "PlayStation", "PS5 Digital", ConsoleDrawing.TOWER, 0x1F3F9C, 0x0B1C55, 0x6AA2FF, 0xC9D8FF, false, symbol = ConsoleSymbol.FACE_BUTTONS),
+        Console("ps5d", ConsoleFamily.PLAYSTATION, "PlayStation 5 Digital", "PlayStation", "PS5 Digital", ConsoleDrawing.TOWER, 0x1F3F9C, 0x0B1C55, 0x6AA2FF, 0xC9D8FF, false, refined = true),
         Console("ps4p", ConsoleFamily.PLAYSTATION, "PlayStation 4 Pro", "PlayStation", "4 Pro", ConsoleDrawing.FLAT, 0x161A24, 0x05070A, 0x3F7BFF, 0x9AA9C4, false),
         Console("ps4s", ConsoleFamily.PLAYSTATION, "PlayStation 4 Slim", "PlayStation", "4 Slim", ConsoleDrawing.FLAT, 0x1D2A52, 0x0C1229, 0x4C86FF, 0xE8EDF7, false),
         Console("ps4", ConsoleFamily.PLAYSTATION, "PlayStation 4", "PlayStation", "4", ConsoleDrawing.FLAT, 0x123A8F, 0x071A48, 0x3D7DFF, 0xFFFFFF, false),
         Console("ps3", ConsoleFamily.PLAYSTATION, "PlayStation 3", "PlayStation", "3", ConsoleDrawing.FLAT, 0x2E2E34, 0x0B0B0D, 0xC7CBD4, 0x3B6FE0, false),
         Console("ps2", ConsoleFamily.PLAYSTATION, "PlayStation 2", "PlayStation", "2", ConsoleDrawing.TOWER, 0x1A2050, 0x090B1E, 0x4A6AF0, 0xC0C6DC, false),
         Console("ps1", ConsoleFamily.PLAYSTATION, "PlayStation 1", "PlayStation", "1", ConsoleDrawing.DISCBOX, 0xD6D4CE, 0xB3B0A8, 0x5A6070, 0xD8313A, true),
-        Console("xsx", ConsoleFamily.XBOX, "Xbox Series X", "Xbox", "Series X", ConsoleDrawing.TOWER, 0x167A2C, 0x0A4518, 0x43E06A, 0xE8FFE8, false, symbol = ConsoleSymbol.XBOX),
+        Console("xsx", ConsoleFamily.XBOX, "Xbox Series X", "Xbox", "Series X", ConsoleDrawing.TOWER, 0x167A2C, 0x0A4518, 0x43E06A, 0xE8FFE8, false, refined = true),
         Console("xss", ConsoleFamily.XBOX, "Xbox Series S", "Xbox", "Series S", ConsoleDrawing.FLAT, 0xF3F4F3, 0xD4D9D4, 0x1F9E46, 0x2A2E2A, true),
         Console("xox", ConsoleFamily.XBOX, "Xbox One X", "Xbox", "One X", ConsoleDrawing.FLAT, 0x222524, 0x0A0B0B, 0x3BD65E, 0xA7B0AA, false),
         Console("xos", ConsoleFamily.XBOX, "Xbox One S", "Xbox", "One S", ConsoleDrawing.FLAT, 0xEEF0EE, 0xCDD3CD, 0x2AA34D, 0x6C746E, true),

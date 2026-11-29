@@ -61,7 +61,6 @@
     <string name="tv_style_vidro">Vidro</string>
     <string name="tv_style_retro">Retrô</string>
     <string name="tv_style_faixas">Faixas</string>
-    <string name="tv_style_simbolos">Símbolos</string>
 
     <!-- Configurações da tela inicial da TV -->
     <string name="settings_tv_screen">Tela da TV</string>

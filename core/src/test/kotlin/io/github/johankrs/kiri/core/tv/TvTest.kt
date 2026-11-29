@@ -56,7 +56,7 @@ class TvTest {
             TvBanner.Kiri,
             TvBanner.Drawn(TvGlyph.CONTROLLER, TvColor.ROXO),
             TvBanner.Console("ps5", ConsoleStyle.RETRO),
-            TvBanner.Console("ps5d", ConsoleStyle.SIMBOLOS),
+            TvBanner.Console("ps5d", ConsoleStyle.FAIXAS),
         )
         for (banner in banners) assertEquals(banner, TvBanner.fromStored(banner.stored))
         assertNull(TvBanner.fromStored("drawn:nothing:azul"))
@@ -160,16 +160,9 @@ class TvTest {
     }
 
     @Test
-    fun `a symbol banner follows the model only when the next console has an emblem`() {
-        for (id in listOf("sw2", "ps5", "ps5d", "xsx")) {
-            val console = assertNotNull(TvConsoles.byId(id))
-            assertTrue(ConsoleStyle.SIMBOLOS in console.styles)
-            assertEquals(ConsoleStyle.SIMBOLOS, console.availableStyle(ConsoleStyle.SIMBOLOS))
-        }
-        val seriesS = assertNotNull(TvConsoles.byId("xss"))
-        assertTrue(ConsoleStyle.SIMBOLOS !in seriesS.styles)
-        assertEquals(ConsoleStyle.NOITE, seriesS.availableStyle(ConsoleStyle.SIMBOLOS))
-        assertEquals(TvBanner.Console("xss", ConsoleStyle.NOITE), TvBanner.fromStored("console:xss:simbolos"))
+    fun `the refined consoles are the current ones, and a style that left falls back to Noite`() {
+        assertEquals(listOf("sw2", "ps5", "ps5d", "xsx"), TvConsoles.ALL.filter { it.refined }.map { it.id })
+        assertEquals(TvBanner.Console("ps5", ConsoleStyle.NOITE), TvBanner.fromStored("console:ps5:simbolos"))
     }
 
     @Test

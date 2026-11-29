@@ -30,6 +30,11 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   pouco transparente e ficava cinza num banner branco) e as curvas dos cantos acompanham as do
   banner. A espessura se escolhe em Configurações › Tela da TV › Borda do foco, de 0 (sem borda)
   a 6; o padrão, 3, é um pouco mais fino que a borda de antes, que virou o 4 (#40).
+- Banners prontos de consoles: o Switch 2, o PS5, o PS5 Digital e o Xbox Series X ganharam
+  desenhos em linha mais simples no estilo Noite (os dois PS5 com a mesma silhueta de frente) e o
+  mesmo tamanho de nome em cada estilo; o modelo do PlayStation 5 aparece como "PS5". O Noite
+  perdeu a faixa colorida de baixo em todos os consoles. As diagonais do Faixas não serrilham mais
+  e, no Retrô, a grade fica centrada no sol e o nome em itálico não pende mais para o lado (#41).
 
 ### Papel de parede
 - Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,

@@ -138,7 +138,7 @@ internal fun TvBannerEditor(
     fun choose(next: Console?) {
         if (input == null) return
         val style = (current as? TvBanner.Console)?.style ?: ConsoleStyle.NOITE
-        actions.setBanner(tvItem, next?.let { TvBanner.Console(it.id, it.availableStyle(style)) })
+        actions.setBanner(tvItem, next?.let { TvBanner.Console(it.id, style) })
         val automatic = console?.let(::fullName) ?: input.ownName
         if (name.text.trim() == automatic || name.text.trim() == input.ownName) setName(next?.let(::fullName) ?: input.ownName)
     }
@@ -341,7 +341,7 @@ internal fun TvBannerEditor(
                     console != null -> Column {
                         Label(stringResource(R.string.tv_editor_style))
                         val chosen = (current as TvBanner.Console).style
-                        Tiles(console.styles, columns = 3, gap = 10f, rowGap = 8f) { style, tileWidth ->
+                        Tiles(ConsoleStyle.entries, columns = 3, gap = 10f, rowGap = 8f) { style, tileWidth ->
                             StyleTile(console, style, style == chosen, tileWidth, targets, repository)
                         }
                     }
@@ -403,7 +403,6 @@ internal fun styleName(style: ConsoleStyle): String = stringResource(
         ConsoleStyle.VIDRO -> R.string.tv_style_vidro
         ConsoleStyle.RETRO -> R.string.tv_style_retro
         ConsoleStyle.FAIXAS -> R.string.tv_style_faixas
-        ConsoleStyle.SIMBOLOS -> R.string.tv_style_simbolos
     },
 )
 
