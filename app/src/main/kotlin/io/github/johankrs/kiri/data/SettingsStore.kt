@@ -550,6 +550,7 @@ class SettingsStore private constructor(context: Context) {
         store.edit { preferences ->
             preferences[strKey(TvLook.KEY_ARRANGEMENT)] = look.arrangement.key
             preferences[strKey(TvLook.KEY_ALIGN)] = look.align.key
+            preferences[intKey(TvLook.KEY_CAROUSEL_HEIGHT)] = look.carouselHeight
             preferences[intKey(TvLook.KEY_SIZE)] = look.bannerSize
             preferences[strKey(TvLook.KEY_NAMES)] = look.names.key
             preferences[strKey(TvLook.KEY_WALLPAPER)] = look.wallpaper.key

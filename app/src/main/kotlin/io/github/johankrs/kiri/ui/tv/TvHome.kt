@@ -969,7 +969,8 @@ private fun BannerSlot(
         if (names != TvNameShow.NEVER) {
             // Out of the way of the banner as it grows: as far as the usual growth needs, in step with it.
             val usual = if (carousel) TvArrange.CAROUSEL_FOCUS_SCALE else TvArrange.GRID_FOCUS_SCALE
-            val shift = if (focused) (if (carousel) 12f else 6f) * (focusScale - 1f) / (usual - 1f) else 0f
+            val most = if (carousel) TvArrange.CAROUSEL_NAME_SHIFT else TvArrange.GRID_NAME_SHIFT
+            val shift = if (focused) most * (focusScale - 1f) / (usual - 1f) else 0f
             val nameShift = animateFloatAsState(shift, spring(dampingRatio = 0.6f, stiffness = 420f), label = "nameShift")
             val ink = LocalTvInk.current
             BasicText(
@@ -991,7 +992,7 @@ private fun BannerSlot(
                     .wrapContentWidth(unbounded = true)
                     .graphicsLayer {
                         alpha = nameSeen.value
-                        translationY = units.px(bh + 10f + nameShift.value - 4f * (1f - nameSeen.value))
+                        translationY = units.px(bh + TvArrange.NAME_GAP + nameShift.value - 4f * (1f - nameSeen.value))
                     },
             )
         }

@@ -41,6 +41,7 @@ import io.github.johankrs.kiri.core.look.LiveColor
 import io.github.johankrs.kiri.core.look.LiveMotion
 import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.tv.TvAlign
+import io.github.johankrs.kiri.core.tv.TvArrange
 import io.github.johankrs.kiri.core.tv.TvArrangement
 import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvLook
@@ -54,9 +55,9 @@ import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
 
 /**
- * How the TV's home screen looks as a whole: a grid or a carousel, where the banners sit, how
- * large they are and how far apart, when their names show, how dark their shadow is, the
- * wallpaper and the widgets over it. [preview] is
+ * How the TV's home screen looks as a whole: a grid or a carousel (and how high it sits), where
+ * the banners sit, how large they are and how far apart, when their names show, how dark their
+ * shadow is, the wallpaper and the widgets over it. [preview] is
  * the TV's home screen small, which follows every change as soon as it is saved.
  * [onOpenPictures] opens the person's pictures, which take turns as the wallpaper as
  * [rotation] says.
@@ -198,6 +199,21 @@ private fun TvLookControls(
                 name = { alignName(it) },
                 onPick = { change(look.copy(align = it)) },
             )
+            // How high the carousel sits. Never so low that the name under the banner with the
+            // focus would leave the screen: then minus stops where it still shows whole.
+            if (look.arrangement == TvArrangement.CAROUSEL) {
+                val level = TvArrange.carouselLevel(look)
+                StepperCard(
+                    label = stringResource(R.string.tv_look_carousel_height),
+                    valueText = level.toString(),
+                    canDecrease = level > TvArrange.lowestCarouselLevel(look),
+                    canIncrease = level < TvLook.CAROUSEL_HEIGHTS.last,
+                    onDecrease = { change(look.withCarouselHeight(level - 1)) },
+                    onIncrease = { change(look.withCarouselHeight(level + 1)) },
+                    values = TvLook.CAROUSEL_HEIGHTS.map { it.toString() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             StepperCard(
                 label = stringResource(R.string.tv_look_size),
                 valueText = look.bannerSize.toString(),

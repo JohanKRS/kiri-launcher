@@ -10,6 +10,11 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 ## [Não lançado]
 
 ### TV
+- Altura do carrossel, em Configurações › Tela da TV (aparece com o arranjo Carrossel): de 1 (mais
+  baixo) a 7. O padrão agora é 3, em que sobra embaixo dos banners o mesmo espaço que sobra à
+  esquerda deles; antes o carrossel ficava mais alto, onde hoje é o 5. Com os nomes aparecendo, ele
+  não desce tanto que o nome do banner com o foco saia da tela: o menos para no nível mais baixo em
+  que o nome ainda cabe inteiro (o 2, com o zoom padrão). Sem nomes, desce até o 1 (#PR).
 - Zoom no foco, em Configurações › Tela da TV: quanto o banner com o foco cresce, de 0 (não
   cresce, só ganha o contorno) a 7. O 4 é o padrão e é o zoom de antes, na grade e no carrossel. O
   nome embaixo do banner se afasta na mesma medida (#36).
