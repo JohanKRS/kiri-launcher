@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,9 +80,12 @@ import io.github.johankrs.kiri.core.tv.TvConsoles
 import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvGlyph
 import io.github.johankrs.kiri.core.tv.TvLook
+import io.github.johankrs.kiri.data.AppBanner
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.ui.live.LiveCanvas
 import io.github.johankrs.kiri.ui.live.LiveSurface
+import io.github.johankrs.kiri.ui.theme.Backdrop
+import io.github.johankrs.kiri.ui.theme.backdrop
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
@@ -220,6 +225,11 @@ internal fun DrawScope.wallpaperShade(strength: Float = 1f) {
 /**
  * One banner, [width] wide and 16:9, cut to its rounded corners with the thin bright edge of
  * glass. What goes around it (the light of the focus, a shadow) is the caller's.
+ *
+ * With [keep] it is drawn once into a layer of its own and only laid down from then on (see
+ * [kept]). A banner of glass shows the wallpaper behind it blurred, where there is a
+ * `LocalBackdrop`: that is drawn apart, under the kept banner, so that as the banner glides only
+ * the piece of the wallpaper behind it is drawn again, never the banner.
  */
 @Composable
 internal fun TvBannerFace(
@@ -228,42 +238,55 @@ internal fun TvBannerFace(
     repository: AppRepository?,
     modifier: Modifier = Modifier,
     corner: Dp = width * LocalBannerRound.current,
+    keep: Boolean = false,
 ) {
     val shape = RoundedCornerShape(corner)
-    Box(
-        modifier
-            .size(width, width * (9f / 16f))
-            .clip(shape)
-            .drawWithContent {
-                drawContent()
-                // The edge: brighter along the top, where the light comes from.
-                val line = 1.dp.toPx()
-                val radius = corner.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.14f),
-                    topLeft = Offset(line / 2f, line / 2f),
-                    size = Size(size.width - line, size.height - line),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
-                    style = Stroke(line),
-                )
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        0f to Color.White.copy(alpha = 0f),
-                        0.5f to Color.White.copy(alpha = 0.22f),
-                        1f to Color.White.copy(alpha = 0f),
-                    ),
-                    start = Offset(radius, line),
-                    end = Offset(size.width - radius, line),
-                    strokeWidth = line,
-                )
-            },
-    ) {
-        when (art) {
-            is BannerArt.AppOwn -> AppOwnFace(art.app, width, repository)
-            is BannerArt.AppGlass -> AppGlassFace(art.app, width, repository)
-            is BannerArt.Drawn -> DrawnFace(art, width)
-            is BannerArt.ConsoleArt -> ConsoleFace(art.console, art.style, width)
-            is BannerArt.AllApps -> AllAppsFace(art.label, width)
+    // What lets the wallpaper through: glass, and the colour of an input, which is not quite
+    // solid. A banner of its own is glass until its picture is read, and if it has none.
+    val own = if (art is BannerArt.AppOwn) ownBanner(art.app, width, repository) else null
+    val glass = when (art) {
+        is BannerArt.AppOwn -> own?.picture == null
+        is BannerArt.AppGlass, is BannerArt.AllApps, is BannerArt.Drawn -> true
+        is BannerArt.ConsoleArt -> false
+    }
+    Box(modifier.size(width, width * (9f / 16f))) {
+        if (glass) Box(Modifier.matchParentSize().backdrop(shape))
+        Box(
+            Modifier
+                .matchParentSize()
+                .kept(keep)
+                .clip(shape)
+                .drawWithContent {
+                    drawContent()
+                    // The edge: brighter along the top, where the light comes from.
+                    val line = 1.dp.toPx()
+                    val radius = corner.toPx()
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.14f),
+                        topLeft = Offset(line / 2f, line / 2f),
+                        size = Size(size.width - line, size.height - line),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
+                        style = Stroke(line),
+                    )
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.White.copy(alpha = 0f),
+                            0.5f to Color.White.copy(alpha = 0.22f),
+                            1f to Color.White.copy(alpha = 0f),
+                        ),
+                        start = Offset(radius, line),
+                        end = Offset(size.width - radius, line),
+                        strokeWidth = line,
+                    )
+                },
+        ) {
+            when (art) {
+                is BannerArt.AppOwn -> AppOwnFace(art.app, width, repository, own)
+                is BannerArt.AppGlass -> AppGlassFace(art.app, width, repository)
+                is BannerArt.Drawn -> DrawnFace(art, width)
+                is BannerArt.ConsoleArt -> ConsoleFace(art.console, art.style, width)
+                is BannerArt.AllApps -> AllAppsFace(art.label, width)
+            }
         }
     }
 }
@@ -289,8 +312,9 @@ private fun wordsFit(text: String, room: Dp, base: TextUnit, style: TextStyle): 
     }
 }
 
+/** The banner [app] has of its own, or null until it is read. */
 @Composable
-private fun AppOwnFace(app: AppEntry, width: Dp, repository: AppRepository?) {
+private fun ownBanner(app: AppEntry, width: Dp, repository: AppRepository?): AppBanner? {
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx() }.toInt().coerceAtLeast(1)
     // Read at the size of the largest the banner gets, with the focus, so it stays sharp.
@@ -298,13 +322,18 @@ private fun AppOwnFace(app: AppEntry, width: Dp, repository: AppRepository?) {
     val banner by produceState(repository?.cachedBanner(app, asked), app.key, asked, repository) {
         if (value == null && repository != null) value = repository.loadBanner(app, asked)
     }
-    val known = banner
+    return banner
+}
+
+@Composable
+private fun AppOwnFace(app: AppEntry, width: Dp, repository: AppRepository?, known: AppBanner?) {
+    val picture = known?.picture
     when {
         // Not read yet: only the glass, so nothing is seen changing from one banner to another.
         known == null -> Box(Modifier.fillMaxSize().background(GlassFill))
-        known.picture == null -> AppGlassFace(app, width, repository)
+        picture == null -> AppGlassFace(app, width, repository)
         else -> Image(
-            bitmap = known.picture,
+            bitmap = picture,
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize(),
@@ -798,13 +827,35 @@ internal fun tvInk(look: TvLook): Color = if (look.live?.color?.light == true) C
  * What is behind the TV's home screen. A live wallpaper is drawn on a surface of its own while
  * the home screen is [running] (see [LiveSurface]), or in place for a [small] preview; a still
  * one as before. A light shade over it keeps what is written on it readable.
+ *
+ * [frost] is given the wallpaper blurred, for the glass over it to show: the person's pictures
+ * (see [TvPictures]), and the TV's own wallpaper as Kiri read it into [system]. Kiri's drawn
+ * wallpapers are smooth all over and look the same blurred, and a live one would have to be
+ * blurred at every frame: glass over them is only tinted.
  */
 @Composable
-internal fun TvBackdrop(look: TvLook, running: Boolean, small: Boolean = false) {
+internal fun TvBackdrop(
+    look: TvLook,
+    running: Boolean,
+    small: Boolean = false,
+    frost: Backdrop? = null,
+    system: Backdrop? = null,
+) {
     val live = look.live
     if (look.wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.OWN) {
-        TvPictures(running = running, small = small)
+        TvPictures(running = running, small = small, frost = frost)
         return
+    }
+    if (frost != null) {
+        val behind = if (look.wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.SYSTEM) system else null
+        LaunchedEffect(frost, behind) {
+            frost.turning = null
+            if (behind == null) {
+                frost.image = null
+            } else {
+                snapshotFlow { behind.image }.collect { frost.image = it }
+            }
+        }
     }
     if (live == null) {
         TvWallpaperArt(look.wallpaper)

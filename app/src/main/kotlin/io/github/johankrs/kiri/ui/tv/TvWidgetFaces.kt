@@ -2,6 +2,8 @@ package io.github.johankrs.kiri.ui.tv
 
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.look.GlassFinish
+import io.github.johankrs.kiri.ui.theme.LocalBackdrop
+import io.github.johankrs.kiri.ui.theme.backdrop
 import io.github.johankrs.kiri.ui.theme.spec
 import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import android.text.format.DateFormat
@@ -101,7 +103,8 @@ fun TvMarketPreview(rows: List<MarketRow>?, modifier: Modifier = Modifier) {
         val unit = minOf(maxWidth / (widget.width + 40f), maxHeight / (TvArrange.WIDGET_HEIGHT + 40f), 2.dp)
         val density = LocalDensity.current
         val units = remember(unit, density) { TvUnits(unit, density) }
-        CompositionLocalProvider(LocalTvUnits provides units) {
+        // Over the settings, not over a wallpaper: its glass is only tinted.
+        CompositionLocalProvider(LocalTvUnits provides units, LocalBackdrop provides null) {
             Box(Modifier.size(units.dp(widget.width), units.dp(TvArrange.WIDGET_HEIGHT))) {
                 WidgetSlot(
                     widget = widget,
@@ -150,6 +153,9 @@ private fun WidgetSlot(
                 scaleY = lift
                 translationY = if (moving) -units.px(4f) else 0f
             }
+            // The wallpaper behind it, blurred, where there is one to show (see TvBackdrop):
+            // apart from the kept glass, so that only this is drawn again when it changes.
+            .backdrop(shape)
             .drawWithCache {
                 // A soft shadow, and a wider one with the focus. Under the glass it darkens it a
                 // little, which keeps the writing on it clear over a pale wallpaper.
