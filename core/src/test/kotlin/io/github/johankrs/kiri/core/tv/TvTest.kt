@@ -118,6 +118,19 @@ class TvTest {
     }
 
     @Test
+    fun `the line round the focus is read within its levels, from none to thicker than the usual`() {
+        assertEquals(TvLook.DEFAULT_RING, TvLook.fromStored({ null }, { null }).focusRing)
+        assertEquals(TvLook.RINGS.last, TvLook.fromStored({ null }, { if (it == TvLook.KEY_RING) 99 else null }).focusRing)
+        assertEquals(TvLook.RINGS.first, TvLook().withFocusRing(-2).focusRing)
+        assertTrue(TvLook.KEY_RING.startsWith("tv.home."))
+        assertEquals(0f, TvLook(focusRing = 0).ringWidth)
+        // Each level a little thicker than the one before.
+        val widths = TvLook.RINGS.map { TvLook(focusRing = it).ringWidth }
+        assertEquals(widths.sorted().distinct(), widths)
+        assertTrue(TvLook(focusRing = TvLook.RINGS.last).ringWidth > TvLook().ringWidth)
+    }
+
+    @Test
     fun `the corners of the banners are round unless chosen, and saved with the look`() {
         assertEquals(TvCorners.ROUND, TvLook.fromStored({ null }, { null }).corners)
         assertEquals(TvCorners.SQUARE, TvLook.fromStored({ if (it == TvLook.KEY_CORNERS) "square" else null }, { null }).corners)

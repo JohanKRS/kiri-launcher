@@ -24,6 +24,12 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   fora da tela, antes de entrar no rodízio; durante a troca o vidro só dissolve as duas cópias
   prontas, junto com o papel. Os papéis desenhados pelo Kiri são lisos e ficam iguais desfocados,
   e o papel vivo continua só com a tinta do vidro (#38).
+- Borda do foco mais limpa: num banner claro aparecia um fio escuro entre a borda e o banner,
+  porque as duas bordas se encostavam no meio de um pixel e o fundo vazava ali. Agora a borda
+  passa um pouco por cima da beirada do banner (e do widget), é branca de verdade (antes era um
+  pouco transparente e ficava cinza num banner branco) e as curvas dos cantos acompanham as do
+  banner. A espessura se escolhe em Configurações › Tela da TV › Borda do foco, de 0 (sem borda)
+  a 6; o padrão, 3, é um pouco mais fino que a borda de antes, que virou o 4.
 
 ### Papel de parede
 - Na TV, apagar imagens de Suas imagens ficou fácil pelo controle. OK numa imagem abre ela maior,

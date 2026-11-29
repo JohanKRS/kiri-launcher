@@ -245,6 +245,17 @@ private fun TvLookControls(
                 values = TvLook.ZOOMS.map { it.toString() },
                 modifier = Modifier.fillMaxWidth(),
             )
+            // How thick the line round the focus is: 0 none, the middle level the usual.
+            StepperCard(
+                label = stringResource(R.string.tv_look_ring),
+                valueText = look.focusRing.toString(),
+                canDecrease = look.focusRing > TvLook.RINGS.first,
+                canIncrease = look.focusRing < TvLook.RINGS.last,
+                onDecrease = { change(look.withFocusRing(look.focusRing - 1)) },
+                onIncrease = { change(look.withFocusRing(look.focusRing + 1)) },
+                values = TvLook.RINGS.map { it.toString() },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Named(
                 label = stringResource(R.string.tv_look_corners),
                 values = TvCorners.entries,
