@@ -12,7 +12,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 ### TV
 - Zoom no foco, em Configurações › Tela da TV: quanto o banner com o foco cresce, de 0 (não
   cresce, só ganha o contorno) a 7. O 4 é o padrão e é o zoom de antes, na grade e no carrossel. O
-  nome embaixo do banner se afasta na mesma medida (#PR).
+  nome embaixo do banner se afasta na mesma medida (#36).
 
 ## [0.5.0] - 2026-11-28
 
