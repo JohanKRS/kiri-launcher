@@ -325,6 +325,9 @@ fun TvHome(
         }
     }
 
+    // Left alone, the banners fade back and let the wallpaper show (see TvRest).
+    val rest = rememberTvRest(look, may = active && layer == TvLayer.HOME && moving == null, homeTick = homeTick)
+
     val rootFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var rootFocused by remember { mutableStateOf(false) }
@@ -351,6 +354,8 @@ fun TvHome(
             .frostOver(frost)
             .onKeyEvent { event ->
                 if (!active) return@onKeyEvent false
+                // The banners faded back: a key brings them back, and does only that.
+                if (rest.wake(event)) return@onKeyEvent true
                 val key = event.tvKey() ?: return@onKeyEvent false
                 val handler = keys.screen ?: keys.panel
                 if (key == TvKey.OK) {
@@ -597,14 +602,17 @@ fun TvHome(
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - homeAway }) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
                     CompositionLocalProvider(LocalBackdrop provides frost) {
-                        TvBanners(
-                            shown = shown,
-                            placement = placement,
-                            look = look,
-                            focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
-                            moving = moving,
-                            repository = repository,
-                        )
+                        // Faded back as a whole while the screen rests; drawn once, only its opacity changes.
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = rest.opacity.value }) {
+                            TvBanners(
+                                shown = shown,
+                                placement = placement,
+                                look = look,
+                                focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
+                                moving = moving,
+                                repository = repository,
+                            )
+                        }
                         TvWidgetsBand(
                             widgets = widgets.list,
                             boxes = widgetBoxes,

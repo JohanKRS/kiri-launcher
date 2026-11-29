@@ -64,7 +64,7 @@ enum class TvNameShow(val key: String) {
 
 /**
  * The picture behind the TV's home screen: one Kiri draws, moving ([live]) or still, the TV's
- * own wallpaper, or one the person chose.
+ * own wallpaper, one the person chose, or a video of theirs playing over and over.
  */
 enum class TvWallpaper(val key: String, val live: LiveScene? = null) {
     LIVE_AURORA("live_aurora", LiveScene.AURORA),
@@ -83,6 +83,12 @@ enum class TvWallpaper(val key: String, val live: LiveScene? = null) {
 
     /** A picture the person chose in Kiri. Until there is one, the screen is dark. */
     OWN("own"),
+
+    /**
+     * A short video the person sent to Kiri, over and over without sound. The glass over it is
+     * only tinted, as over a live one: blurring it again at every frame would cost too much.
+     */
+    VIDEO("video"),
     ;
 
     companion object {
@@ -117,6 +123,11 @@ data class TvLook(
     val corners: TvCorners = TvCorners.ROUND,
     /** How much the banner with the focus grows, a level of [ZOOMS]: 0 is not at all. */
     val focusZoom: Int = DEFAULT_ZOOM,
+    /**
+     * After how long left alone the banners fade back and let the wallpaper show, a level of
+     * [RESTS]: 0 is never.
+     */
+    val rest: Int = 0,
 ) {
     /** How wide a banner is, in dp, on a TV's usual 960 dp wide screen. They are 16:9. */
     val bannerWidthDp: Float get() = BANNER_WIDTHS[bannerSize.coerceIn(SIZES)]
@@ -126,6 +137,9 @@ data class TvLook(
 
     /** How much the banner with the focus grows, as a share of the usual: 1 at [DEFAULT_ZOOM], 0 is none. */
     val zoomShare: Float get() = ZOOM_SHARES[focusZoom.coerceIn(ZOOMS)]
+
+    /** After how many minutes left alone the banners fade back; null when they never do. */
+    val restMinutes: Int? get() = REST_MINUTES[rest.coerceIn(RESTS)].takeIf { it > 0 }
 
     /** How dark the shadow is, as a share of the usual one: 0 is none. */
     val shadowAmount: Float get() = when (shadow) {
@@ -144,6 +158,8 @@ data class TvLook(
 
     fun withFocusZoom(level: Int): TvLook = copy(focusZoom = level.coerceIn(ZOOMS))
 
+    fun withRest(level: Int): TvLook = copy(rest = level.coerceIn(RESTS))
+
     companion object {
         val SIZES = 1..5
         const val DEFAULT_SIZE = 2
@@ -159,6 +175,16 @@ data class TvLook(
         const val DEFAULT_ZOOM = 4
         private val ZOOM_SHARES = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f, 1.35f, 1.7f, 2.1f)
 
+        /** Never, or after one minute to half an hour left alone. */
+        val RESTS = 0..7
+        private val REST_MINUTES = intArrayOf(0, 1, 2, 3, 5, 10, 15, 30)
+
+        /** The minutes of each level of [RESTS], 0 for never: the values a setting shows. */
+        val restMinutesByLevel: List<Int> get() = REST_MINUTES.toList()
+
+        /** How much of a banner still shows once they faded back: a quarter. */
+        const val REST_OPACITY = 0.25f
+
         const val KEY_ARRANGEMENT = "tv.home.arrangement"
         const val KEY_ALIGN = "tv.home.align"
         const val KEY_SIZE = "tv.home.size"
@@ -168,6 +194,7 @@ data class TvLook(
         const val KEY_SHADOW = "tv.home.shadow"
         const val KEY_CORNERS = "tv.home.corners"
         const val KEY_ZOOM = "tv.home.zoom"
+        const val KEY_REST = "tv.home.rest"
         const val KEY_LIVE_COLOR = "tv.home.live.color"
         const val KEY_LIVE_MOTION = "tv.home.live.motion"
 
@@ -183,6 +210,7 @@ data class TvLook(
                 shadow = GlassLevel.fromKey(string(KEY_SHADOW)) ?: default.shadow,
                 corners = TvCorners.fromKey(string(KEY_CORNERS)) ?: default.corners,
                 focusZoom = (int(KEY_ZOOM) ?: default.focusZoom).coerceIn(ZOOMS),
+                rest = (int(KEY_REST) ?: default.rest).coerceIn(RESTS),
                 liveColor = LiveColor.fromKey(string(KEY_LIVE_COLOR)) ?: default.liveColor,
                 liveMotion = LiveMotion.fromKey(string(KEY_LIVE_MOTION)) ?: default.liveMotion,
             )

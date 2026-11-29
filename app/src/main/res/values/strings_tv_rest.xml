@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The banners of the TV's home screen fading back when it is left alone for a while. -->
+    <string name="tv_look_rest">Fade the banners when idle</string>
+    <string name="tv_rest_never">Never</string>
+    <!-- After how many minutes left alone. -->
+    <string name="tv_rest_minutes">%1$d min</string>
+</resources>

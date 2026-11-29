@@ -23,6 +23,12 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
+/** What a phone sends through a [PictureDrop]: pictures, several at once, or one video. */
+enum class DropKind(val accept: String, val multiple: Boolean, val maxBytes: Long) {
+    PICTURES("image/*", multiple = true, maxBytes = 40L * 1024 * 1024),
+    VIDEO("video/*", multiple = false, maxBytes = io.github.johankrs.kiri.core.look.VideoInfo.MAX_BYTES),
+}
+
 /** The words of the page a phone opens to send pictures, in the device's language. */
 class DropPage(
     val title: String,
@@ -32,6 +38,8 @@ class DropPage(
     /** With %1$d for how many arrived. */
     val done: String,
     val failed: String,
+    /** When nothing went; without it, [done] says none arrived. */
+    val none: String? = null,
 )
 
 /**
@@ -41,9 +49,14 @@ class DropPage(
  * screen), picks pictures, and each one that arrives is handed to [onPicture] as a file.
  *
  * Only the page and the sending are there: nothing on the device can be seen or taken through
- * it, a picture larger than [MAX_BYTES] is refused, and it all closes when [serve] is cancelled.
+ * it, a file larger than its [kind] allows is refused, and it all closes when [serve] is cancelled.
+ * With [DropKind.VIDEO] the page sends one video instead, the same way.
  */
-class PictureDrop(private val context: Context, private val page: DropPage) {
+class PictureDrop(
+    private val context: Context,
+    private val page: DropPage,
+    private val kind: DropKind = DropKind.PICTURES,
+) {
     /**
      * Serves until cancelled. [onReady] is told the address to open, once it is open; [onPicture]
      * gets each picture that arrives and says whether it was one. Returns at once, telling
@@ -103,7 +116,7 @@ class PictureDrop(private val context: Context, private val page: DropPage) {
                 request.method == "GET" && path == "/$token" -> output.reply(200, "text/html; charset=utf-8", html())
                 request.method == "POST" && path == "/$token/up" -> {
                     val length = request.headers["content-length"]?.toLongOrNull()
-                    if (length == null || length <= 0 || length > MAX_BYTES) return output.reply(413, "application/json", "{\"ok\":false}")
+                    if (length == null || length <= 0 || length > kind.maxBytes) return output.reply(413, "application/json", "{\"ok\":false}")
                     val file = File(context.cacheDir, "drop-${System.nanoTime()}")
                     val copied = file.outputStream().use { copy(input, it, length) }
                     val ok = copied == length && onPicture(file)
@@ -192,22 +205,23 @@ main{max-width:520px;margin:0 auto;padding:28px 22px 40px;display:flex;flex-dire
 label{display:block;text-align:center;background:var(--accent);color:var(--bg);border-radius:24px;padding:15px;font-size:17px;cursor:pointer}
 input{position:absolute;opacity:0;width:1px;height:1px}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-li{display:flex;align-items:center;gap:12px}img{width:64px;height:40px;object-fit:cover;border-radius:7px;background:var(--line);flex:none}
+li{display:flex;align-items:center;gap:12px}img,video{width:64px;height:40px;object-fit:cover;border-radius:7px;background:var(--line);flex:none}
 .m{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .b{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.b i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .bad{color:#c0563f}.ok{color:var(--accent);font-weight:600}
 </style></head><body><main>
 <div class="who">Kiri · ${esc(deviceName())}</div>
 <h1>${esc(page.title)}</h1><p>${esc(page.intro)}</p>
-<label>${esc(page.choose)}<input id="f" type="file" accept="image/*" multiple></label>
+<label>${esc(page.choose)}<input id="f" type="file" accept="${kind.accept}"${if (kind.multiple) " multiple" else ""}></label>
 <ul id="l"></ul><div id="s"></div>
 </main><script>
-const T={sending:${js(page.sending)},done:${js(page.done)},failed:${js(page.failed)}};
+const T={sending:${js(page.sending)},done:${js(page.done)},failed:${js(page.failed)},none:${js(page.none ?: page.done)}};
 const up=location.pathname.replace(/\/$/,'')+'/up';
 document.getElementById('f').addEventListener('change',async e=>{
  const files=[...e.target.files];e.target.value='';let ok=0;const s=document.getElementById('s');s.textContent=T.sending;s.className='';
  for(const file of files){
-  const li=document.createElement('li');const img=document.createElement('img');img.src=URL.createObjectURL(file);
+  const li=document.createElement('li');const v=file.type.startsWith('video/');const img=document.createElement(v?'video':'img');
+  if(v){img.muted=true;img.playsInline=true;img.preload='metadata';img.src=URL.createObjectURL(file)+'#t=0.1'}else{img.src=URL.createObjectURL(file)}
   const m=document.createElement('div');m.className='m';m.textContent=file.name;const b=document.createElement('div');b.className='b';const i=document.createElement('i');b.appendChild(i);m.appendChild(b);
   li.appendChild(img);li.appendChild(m);document.getElementById('l').appendChild(li);
   const good=await new Promise(r=>{const x=new XMLHttpRequest();x.open('POST',up);
@@ -216,7 +230,7 @@ document.getElementById('f').addEventListener('change',async e=>{
    x.setRequestHeader('Content-Type',file.type||'application/octet-stream');x.send(file)});
   if(good){ok++;i.style.width='100%'}else{m.classList.add('bad');m.firstChild.textContent=file.name+' · '+T.failed}
  }
- s.textContent=T.done.replace('%1${'$'}d',ok);s.className='ok';
+ s.textContent=(ok>0?T.done:T.none).replace('%1${'$'}d',ok);s.className=ok>0?'ok':'bad';
 });
 </script></body></html>"""
     }
@@ -224,7 +238,6 @@ document.getElementById('f').addEventListener('change',async e=>{
     companion object {
         /** The usual port; another one when it is taken. */
         private const val PORT = 8765
-        private const val MAX_BYTES = 40L * 1024 * 1024
         private const val MAX_HEAD = 16 * 1024
         private const val MAX_AT_ONCE = 3
         private const val TIMEOUT_MILLIS = 30_000

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_wallpaper_video">Seu vídeo</string>
+    <string name="video_title">Seu vídeo</string>
+    <string name="video_row_none">Um vídeo curto do celular, repetindo sem parar</string>
+    <string name="video_row_summary">%1$s · %2$d s. Trocar ou apagar</string>
+    <string name="video_none">Nenhum vídeo ainda. Mande um do celular: ele toca atrás dos banners, repetindo sem parar, sem som.</string>
+    <string name="video_info">%1$s · %2$d s · %3$s</string>
+    <string name="video_is_wallpaper">É o papel de parede agora</string>
+    <string name="video_send">Mandar do celular</string>
+    <string name="video_send_summary">Pelo Wi-Fi, com o código na tela. Um novo fica no lugar deste</string>
+    <string name="video_other_app">Abrir com outro app</string>
+    <string name="video_other_app_summary">Um gerenciador de arquivos ou uma galeria da TV</string>
+    <string name="video_show">Usar como papel de parede</string>
+    <string name="video_remove">Apagar</string>
+    <string name="video_about">Toca sem som e recomeça sem pausa. O vidro por cima fica só colorido, sem desfoque: desfocar uma imagem que se mexe pesaria na TV. Um vídeo 4K aparece em 4K onde a TV deixa.</string>
+    <string name="video_failed_not_video">Isso não é um vídeo que o Kiri consiga ler.</string>
+    <string name="video_failed_unplayable">Esta TV não consegue tocar esse vídeo. Tente um em 1080p ou em H.264.</string>
+    <string name="video_failed_too_large">Esse vídeo é grande demais: até 300 MB.</string>
+
+    <string name="send_video_title">Mandar vídeo do celular</string>
+    <string name="send_video_step_choose">Escolha um vídeo e mande. Ele vira o papel de parede.</string>
+    <string name="send_video_waiting">Esperando o vídeo…</string>
+    <string name="send_video_arrived">O vídeo chegou e já é o papel de parede.</string>
+    <string name="send_video_page_title">Mandar vídeo para a TV</string>
+    <string name="send_video_page_intro">Escolha um vídeo curto deste celular. Ele toca na TV atrás dos banners, repetindo sem parar, sem som.</string>
+    <string name="send_video_page_choose">Escolher vídeo</string>
+    <string name="send_video_page_done">Enviado. Se mandar outro, ele fica no lugar.</string>
+    <string name="send_video_page_none">Não foi. A TV mostra o motivo.</string>
+</resources>
