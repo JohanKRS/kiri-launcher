@@ -116,13 +116,14 @@ class MediaPictures(private val context: Context) : TvPictureSource {
  * can, leaving out what a TV has only in name: the stand-ins of Android TV that open nothing,
  * and the system's photo picker, which a TV cannot show. Null when there is no such app, as on
  * most TVs, which is why Kiri lists the pictures itself. With one app, it opens straight away;
- * with more, Android asks which, without the ones left out.
+ * with more, Android asks which, without the ones left out. With the [type] of videos and not
+ * [several], the same for one video.
  */
-fun Context.pictureAppIntent(): Intent? = runCatching {
+fun Context.pictureAppIntent(type: String = "image/*", several: Boolean = true): Intent? = runCatching {
     val ask = Intent(Intent.ACTION_GET_CONTENT)
-        .setType("image/*")
+        .setType(type)
         .addCategory(Intent.CATEGORY_OPENABLE)
-        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, several)
     @Suppress("DEPRECATION")
     val found = packageManager.queryIntentActivities(ask, 0).map { it.activityInfo }
     val (stubs, apps) = found.partition { info -> info.packageName == packageName || NOT_PICTURE_APPS.any { info.packageName.startsWith(it) } }

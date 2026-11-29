@@ -143,6 +143,7 @@ import io.github.johankrs.kiri.core.tv.TvWidgetKind
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.AutoBackups
 import io.github.johankrs.kiri.data.Backups
+import io.github.johankrs.kiri.data.DropKind
 import io.github.johankrs.kiri.data.HomeButton
 import io.github.johankrs.kiri.data.InstalledCheck
 import io.github.johankrs.kiri.data.LauncherSettings
@@ -180,6 +181,7 @@ import io.github.johankrs.kiri.ui.settings.RotationScreen
 import io.github.johankrs.kiri.ui.settings.TvAlbumScreen
 import io.github.johankrs.kiri.ui.settings.TvPictureScreen
 import io.github.johankrs.kiri.ui.settings.TvSendScreen
+import io.github.johankrs.kiri.ui.settings.TvVideoScreen
 import io.github.johankrs.kiri.ui.settings.everyName
 import io.github.johankrs.kiri.ui.settings.TvScreenSettings
 import io.github.johankrs.kiri.ui.settings.TypographyScreen
@@ -273,6 +275,12 @@ private enum class Screen {
 
     /** Sending pictures from a phone to the TV, over the home network. */
     TV_SEND,
+
+    /** The person's video, over and over as the TV's wallpaper. */
+    TV_VIDEO,
+
+    /** Sending a video from a phone to the TV, over the home network. */
+    TV_VIDEO_SEND,
 
     /** The person's pictures taking turns as Kiri's live wallpaper, on a phone or tablet. */
     WALLPAPER_ROTATION,
@@ -510,6 +518,12 @@ fun KiriApp(
     val showOwnPictures: () -> Unit = {
         if (loaded.tv.look.wallpaper != TvWallpaper.OWN) {
             scope.launch { settings.setTvLook(loaded.tv.look.copy(wallpaper = TvWallpaper.OWN)) }
+        }
+    }
+    // A video sent to the TV, or one shown now: its wallpaper is the person's video from then on.
+    val showOwnVideo: () -> Unit = {
+        if (loaded.tv.look.wallpaper != TvWallpaper.VIDEO) {
+            scope.launch { settings.setTvLook(loaded.tv.look.copy(wallpaper = TvWallpaper.VIDEO)) }
         }
     }
     val backups = remember { Backups.of(context) }
@@ -1454,6 +1468,8 @@ fun KiriApp(
                                 (targetState == Screen.TV_ALBUM && initialState == Screen.TV_PICTURE) ||
                                 (targetState == Screen.TV_ALBUM && initialState == Screen.TV_SEND) ||
                                 (targetState == Screen.TV_PICTURE && initialState == Screen.TV_SEND) ||
+                                (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_VIDEO) ||
+                                (targetState == Screen.TV_VIDEO && initialState == Screen.TV_VIDEO_SEND) ||
                                 (targetState == Screen.WALLPAPER_SETTINGS && initialState == Screen.WALLPAPER_ROTATION) ||
                                 (targetState == Screen.ICON_PICKER && initialState == Screen.GLASS_COLOR_SETTINGS) ||
                                 initialState == Screen.LOCK_DISCLOSURE
@@ -1523,6 +1539,7 @@ fun KiriApp(
                                 rotation = loaded.pictures.rotation,
                                 onRotation = { next -> scope.launch { settings.setRotation(next) } },
                                 onOpenPictures = { push(Screen.TV_ALBUM) },
+                                onOpenVideo = { push(Screen.TV_VIDEO) },
                                 onBack = pop,
                                 preview = { modifier ->
                                     TvHomePreview(
@@ -1555,6 +1572,21 @@ fun KiriApp(
                             Screen.TV_SEND -> TvSendScreen(
                                 onAdded = showOwnPictures,
                                 onDone = { popTo(Screen.TV_ALBUM) },
+                                onBack = pop,
+                            )
+
+                            // A video sent or shown now: the wallpaper is the person's video from then on.
+                            Screen.TV_VIDEO -> TvVideoScreen(
+                                shown = loaded.tv.look.wallpaper == TvWallpaper.VIDEO,
+                                onShow = showOwnVideo,
+                                onSend = { push(Screen.TV_VIDEO_SEND) },
+                                onBack = pop,
+                            )
+
+                            Screen.TV_VIDEO_SEND -> TvSendScreen(
+                                kind = DropKind.VIDEO,
+                                onAdded = showOwnVideo,
+                                onDone = { popTo(Screen.TV_VIDEO) },
                                 onBack = pop,
                             )
 

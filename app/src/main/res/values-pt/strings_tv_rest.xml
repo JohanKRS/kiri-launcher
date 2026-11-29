@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_look_rest">Esmaecer os banners sem uso</string>
+    <string name="tv_rest_never">Nunca</string>
+    <string name="tv_rest_minutes">%1$d min</string>
+</resources>

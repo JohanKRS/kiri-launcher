@@ -902,6 +902,10 @@ internal fun TvBackdrop(
             }
         }
     }
+    if (look.wallpaper == io.github.johankrs.kiri.core.tv.TvWallpaper.VIDEO) {
+        TvVideo(running = running, small = small)
+        return
+    }
     if (live == null) {
         TvWallpaperArt(look.wallpaper)
         return
@@ -960,6 +964,8 @@ internal fun TvWallpaperArt(wallpaper: io.github.johankrs.kiri.core.tv.TvWallpap
                         io.github.johankrs.kiri.core.tv.TvWallpaper.LIVE_FLORES,
                         -> Unit
                         io.github.johankrs.kiri.core.tv.TvWallpaper.OWN -> ownFallback()
+                        // Drawn by TvVideo, on a surface of its own.
+                        io.github.johankrs.kiri.core.tv.TvWallpaper.VIDEO -> ownFallback()
                     }
                     if (drawn) drawRect(STILL_SHADE) else wallpaperShade()
                 }

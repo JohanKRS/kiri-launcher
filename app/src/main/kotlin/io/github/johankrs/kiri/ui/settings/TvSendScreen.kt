@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -47,9 +49,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.johankrs.kiri.R
+import io.github.johankrs.kiri.data.DropKind
 import io.github.johankrs.kiri.data.DropPage
 import io.github.johankrs.kiri.data.PictureAlbum
 import io.github.johankrs.kiri.data.PictureDrop
+import io.github.johankrs.kiri.data.VideoAdded
+import io.github.johankrs.kiri.data.VideoWallpaper
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
 import io.nayuki.qrcodegen.QrCode
@@ -63,46 +68,79 @@ import kotlinx.coroutines.withContext
  * reads the code to open it, the person picks pictures there, and each one joins the person's
  * pictures. [onAdded] comes as each one arrives, [onDone] when the person is done.
  *
+ * With [kind] [DropKind.VIDEO], the same for one video, which becomes the person's video
+ * ([VideoWallpaper]) in place of the one before; a refused one says why here.
+ *
  * The page closes when the screen does, or the TV goes to sleep on it.
  */
 @Composable
-fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit) {
+fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit, kind: DropKind = DropKind.PICTURES) {
     val context = LocalContext.current
     val colors = KiriTheme.colors
     val album = remember(context) { PictureAlbum.of(context) }
-    val page = DropPage(
-        title = stringResource(R.string.send_page_title),
-        intro = stringResource(R.string.send_page_intro),
-        choose = stringResource(R.string.send_page_choose),
-        sending = stringResource(R.string.send_page_sending),
-        done = stringResource(R.string.send_page_done),
-        failed = stringResource(R.string.send_page_failed),
-    )
+    val videos = remember(context) { VideoWallpaper.of(context) }
+    val video = kind == DropKind.VIDEO
+    val page = if (video) {
+        DropPage(
+            title = stringResource(R.string.send_video_page_title),
+            intro = stringResource(R.string.send_video_page_intro),
+            choose = stringResource(R.string.send_video_page_choose),
+            sending = stringResource(R.string.send_page_sending),
+            done = stringResource(R.string.send_video_page_done),
+            failed = stringResource(R.string.send_page_failed),
+            none = stringResource(R.string.send_video_page_none),
+        )
+    } else {
+        DropPage(
+            title = stringResource(R.string.send_page_title),
+            intro = stringResource(R.string.send_page_intro),
+            choose = stringResource(R.string.send_page_choose),
+            sending = stringResource(R.string.send_page_sending),
+            done = stringResource(R.string.send_page_done),
+            failed = stringResource(R.string.send_page_failed),
+        )
+    }
     val words by rememberUpdatedState(page)
     val added by rememberUpdatedState(onAdded)
     var address by remember { mutableStateOf<String?>(null) }
     var noNetwork by remember { mutableStateOf(false) }
     val arrived = remember { mutableStateListOf<String>() }
+    // How the last video sent went, when it did not.
+    var refused by remember { mutableStateOf<VideoAdded?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 var opened = false
-                PictureDrop(context, words).serve(
+                PictureDrop(context, words, kind).serve(
                     onReady = {
                         opened = true
                         address = it
                         noNetwork = false
                     },
                     onPicture = { file ->
-                        val id = album.add(file)
-                        if (id != null) {
+                        if (video) {
+                            val result = videos.add(file)
                             withContext(Dispatchers.Main) {
-                                arrived += id
-                                added()
+                                if (result == VideoAdded.ADDED) {
+                                    refused = null
+                                    videos.video.value?.let { arrived += it.id }
+                                    added()
+                                } else {
+                                    refused = result
+                                }
                             }
+                            result == VideoAdded.ADDED
+                        } else {
+                            val id = album.add(file)
+                            if (id != null) {
+                                withContext(Dispatchers.Main) {
+                                    arrived += id
+                                    added()
+                                }
+                            }
+                            id != null
                         }
-                        id != null
                     },
                 )
                 // No network, or it went away: look again in a while.
@@ -114,7 +152,8 @@ fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit) {
     }
 
     val wide = LocalConfiguration.current.screenWidthDp >= 720
-    SettingsScaffold(title = stringResource(R.string.send_title), onBack = onBack, focusFirst = true) {
+    val title = stringResource(if (video) R.string.send_video_title else R.string.send_title)
+    SettingsScaffold(title = title, onBack = onBack, focusFirst = true) {
         val code: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (noNetwork && address == null) {
@@ -151,17 +190,28 @@ fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit) {
             Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Step(1, stringResource(R.string.send_step_camera))
                 Step(2, stringResource(R.string.send_step_network))
-                Step(3, stringResource(R.string.send_step_choose))
+                Step(3, stringResource(if (video) R.string.send_video_step_choose else R.string.send_step_choose))
                 Spacer(Modifier.height(6.dp))
+                val why = refused
                 BasicText(
-                    text = if (arrived.isEmpty()) {
-                        stringResource(R.string.send_waiting)
-                    } else {
-                        pluralStringResource(R.plurals.send_arrived, arrived.size, arrived.size)
+                    text = when {
+                        video && why != null -> stringResource(videoRefusal(why))
+                        video && arrived.isNotEmpty() -> stringResource(R.string.send_video_arrived)
+                        video -> stringResource(R.string.send_video_waiting)
+                        arrived.isEmpty() -> stringResource(R.string.send_waiting)
+                        else -> pluralStringResource(R.plurals.send_arrived, arrived.size, arrived.size)
                     },
                     style = KiriType.body.copy(color = colors.onSurface),
                 )
-                if (arrived.isNotEmpty()) {
+                if (video && arrived.isNotEmpty()) {
+                    // The one that came, by its first frame.
+                    val shown = videos.video.collectAsState().value
+                    if (shown != null) {
+                        Box(Modifier.width(200.dp).clearAndSetSemantics { }) {
+                            PictureTile(key = shown.id, load = { videos.poster(shown, 400, 225)?.asImageBitmap() }, onClick = {})
+                        }
+                    }
+                } else if (arrived.isNotEmpty()) {
                     // The last ones that came, small: four always fit, each no wider than a tile.
                     BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
                         val tile = ((maxWidth - ArrivedGap * (ARRIVED_SHOWN - 1)) / ARRIVED_SHOWN).coerceAtMost(ArrivedTile)
@@ -257,3 +307,10 @@ private const val RETRY_MILLIS = 3_000L
 private const val ARRIVED_SHOWN = 4
 private val ArrivedTile = 120.dp
 private val ArrivedGap = 10.dp
+
+/** What to say when a video was not kept. */
+internal fun videoRefusal(why: VideoAdded): Int = when (why) {
+    VideoAdded.UNPLAYABLE -> R.string.video_failed_unplayable
+    VideoAdded.TOO_LARGE -> R.string.video_failed_too_large
+    VideoAdded.NOT_VIDEO, VideoAdded.ADDED -> R.string.video_failed_not_video
+}
