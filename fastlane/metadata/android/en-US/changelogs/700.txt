@@ -1,0 +1,3 @@
+• Website and app shortcuts on the home screen: with Kiri as your home screen, "Add to home screen" in Chrome and other browsers shows up again.
+• Shortcuts take the shape and glass of your icons, go into folders and can get a new icon and name.
+• Drawer: coming back from an app to the open drawer, the sharp wallpaper no longer shows before the blur.

@@ -9,6 +9,8 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.7.0] - 2026-12-01
+
 ### Tela inicial
 - Atalhos de sites e de outros apps na tela inicial: com o Kiri como tela inicial, o "Adicionar à
   tela inicial" do Chrome, do Samsung Internet e de outros navegadores volta a aparecer, e também
@@ -21,6 +23,12 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   Informações, Play Store nem Desinstalar (seriam as do app que o criou). Atalho de um app
   desinstalado some junto com ele. Só o app escolhido como tela inicial recebe esses pedidos, e a
   TV não recebe (#44).
+
+### Gaveta
+- Voltar de um app para a gaveta aberta não mostra mais o papel de parede nítido antes da gaveta
+  desfocada: no One UI o Android traz a janela do Kiri de volta esmaecendo por cima do papel de
+  parede, e com a gaveta toda aberta e desfocada a janela agora deixa de pedir o papel de parede
+  enquanto o app está na frente, e volta a pedir quando o Kiri termina de voltar (#44).
 
 ## [0.6.0] - 2026-11-29
 

@@ -1,0 +1,3 @@
+• Atalhos de sites e de apps na tela inicial: com o Kiri como tela inicial, o "Adicionar à tela inicial" do Chrome e de outros navegadores volta a aparecer.
+• Os atalhos têm a forma e o vidro dos ícones, entram em pastas e trocam de ícone e de nome.
+• Gaveta: ao voltar de um app para a gaveta aberta, o papel de parede nítido não aparece mais antes do desfoque.
