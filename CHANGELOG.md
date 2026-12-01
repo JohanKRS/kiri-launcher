@@ -9,6 +9,19 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Tela inicial
+- Atalhos de sites e de outros apps na tela inicial: com o Kiri como tela inicial, o "Adicionar à
+  tela inicial" do Chrome, do Samsung Internet e de outros navegadores volta a aparecer, e também
+  o de apps que fixam atalhos (um contato, uma rota, uma conversa). O Kiri mostra por cima do app
+  uma folha de vidro com o atalho como ele vai ficar na tela inicial, de que app ele vem, e
+  "Adicionar à tela inicial" ou "Cancelar". O atalho vai para o primeiro lugar livre a partir da
+  página principal, e o Home abre a tela inicial nessa página. Na tela inicial ele é como um app:
+  tem a forma e o vidro dos ícones, muda de lugar, entra em pastas, troca de ícone e de nome em
+  "Editar ícone e nome" e sai em "Remover da tela inicial"; não aparece na gaveta e não tem
+  Informações, Play Store nem Desinstalar (seriam as do app que o criou). Atalho de um app
+  desinstalado some junto com ele. Só o app escolhido como tela inicial recebe esses pedidos, e a
+  TV não recebe (#PR).
+
 ## [0.6.0] - 2026-11-29
 
 ### TV

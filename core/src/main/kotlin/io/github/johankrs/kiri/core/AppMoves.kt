@@ -41,10 +41,11 @@ object AppMoves {
         installed: Set<String>,
         mainEntry: (packageName: String) -> String? = { null },
     ): Map<String, String> {
-        val missing = saved.filter { it !in installed }
+        // A shortcut is not an entry of its app: it never turns into one, nor one into it.
+        val missing = saved.filter { it !in installed && !PinnedShortcuts.isShortcut(it) }
         if (missing.isEmpty()) return emptyMap()
         val mentioned = saved.toHashSet()
-        val byPackage = installed.groupBy(::packageOf)
+        val byPackage = installed.filterNot(PinnedShortcuts::isShortcut).groupBy(::packageOf)
         val moves = LinkedHashMap<String, String>()
         for (old in missing) {
             val entries = byPackage[packageOf(old)] ?: continue

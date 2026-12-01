@@ -280,7 +280,8 @@ class AutoBackups private constructor(private val appContext: Context) {
             smallestWidthDp = appContext.resources.configuration.smallestScreenWidthDp,
         )
         val names = runCatching {
-            AppRepository.of(appContext).loadApps(formFactor).associate { it.key to it.label }
+            val repository = AppRepository.of(appContext)
+            (repository.loadApps(formFactor) + repository.loadShortcuts().orEmpty()).associate { it.key to it.label }
         }.getOrDefault(emptyMap())
         val prepared = if (keysOn) unsealKey() else null
         val snapshot = backups.snapshot(names, formFactor, prepared) ?: return AutoRun(now, AutoOutcome.NO_SETTINGS)

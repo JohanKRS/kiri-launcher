@@ -6,11 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.util.LruCache
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -22,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.FormFactor
+import io.github.johankrs.kiri.core.PinnedShortcuts
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.core.sortedByLabel
@@ -45,6 +52,7 @@ import kotlinx.coroutines.withContext
 class AppRepository private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val packageManager = appContext.packageManager
+    private val launcherApps: LauncherApps? = appContext.getSystemService(LauncherApps::class.java)
     private val iconCacheKb = ((Runtime.getRuntime().maxMemory() / 1024L) / 8L)
         .toInt()
         .coerceIn(MIN_ICON_CACHE_KB, MAX_ICON_CACHE_KB)
@@ -88,8 +96,18 @@ class AppRepository private constructor(context: Context) {
     var appChanges by mutableIntStateOf(0)
         private set
 
+    /**
+     * Goes up when the shortcuts other apps put on the home screen may have changed: one was
+     * added, or its app changed it. See [loadShortcuts].
+     */
+    var shortcutChanges by mutableIntStateOf(0)
+        private set
+
+    /** The shortcuts on the home screen as Android last told them, by `AppEntry.key`. */
+    private val shortcuts = ConcurrentHashMap<String, ShortcutInfo>()
+
     init {
-        val launcherApps = appContext.getSystemService(LauncherApps::class.java)
+        val launcherApps = launcherApps
         if (launcherApps != null) {
             val main = Handler(Looper.getMainLooper())
             val notifyChanged = {
@@ -116,6 +134,11 @@ class AppRepository private constructor(context: Context) {
 
                         override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = notifyChanged()
                         override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) = notifyChanged()
+
+                        // Only the home screen app hears this, and only about its shortcuts.
+                        override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
+                            main.post { forgetShortcutIcons(packageName, shortcuts) }
+                        }
                     },
                     main,
                 )
@@ -193,7 +216,7 @@ class AppRepository private constructor(context: Context) {
             renderScope.async(start = CoroutineStart.LAZY) {
                 icons.get(cacheKey) ?: runCatching {
                     val drawable = settings.choices[app.key]?.let { iconPacks.drawable(it) }
-                        ?: packageManager.getActivityIcon(app.componentName())
+                        ?: ownDrawable(app)
                     IconRenderer.render(
                         drawable = drawable,
                         size = sizePx,
@@ -214,8 +237,97 @@ class AppRepository private constructor(context: Context) {
     /** The icon [app] came with, untouched: no pack, no shape, no glass. */
     suspend fun loadOwnIcon(app: AppEntry, sizePx: Int): ImageBitmap? = withContext(iconDispatcher) {
         runCatching {
-            packageManager.getActivityIcon(app.componentName()).toBitmap(sizePx, sizePx).asImageBitmap()
+            ownDrawable(app).toBitmap(sizePx, sizePx).asImageBitmap()
         }.getOrNull()
+    }
+
+    /** The icon [app] came with: a shortcut's own picture, or else its app's. */
+    private fun ownDrawable(app: AppEntry): Drawable =
+        if (app.isShortcut) shortcutDrawable(app) else packageManager.getActivityIcon(app.componentName())
+
+    /**
+     * The picture of the shortcut [app], as its app made it, or else the icon of that app:
+     * a shortcut that cannot be read (Kiri is not the home screen app just now) still shows
+     * where it comes from.
+     */
+    private fun shortcutDrawable(app: AppEntry): Drawable {
+        val info = shortcuts[app.key]
+        val own = info?.let { shortcut -> runCatching { launcherApps?.getShortcutIconDrawable(shortcut, ICON_DPI) }.getOrNull() }
+        return own ?: packageManager.getApplicationIcon(app.packageName)
+    }
+
+    /**
+     * The picture of [shortcut], a shortcut an app asks to put on the home screen, dressed in
+     * the look of [settings] like the icons already there. Null when it has none.
+     */
+    suspend fun renderShortcut(shortcut: ShortcutInfo, sizePx: Int, settings: IconSettings): IconPicture? = withContext(iconDispatcher) {
+        runCatching {
+            // The app's own icon stands in for a picture that cannot be read.
+            val drawable = runCatching { launcherApps?.getShortcutIconDrawable(shortcut, ICON_DPI) }.getOrNull()
+                ?: packageManager.getApplicationIcon(shortcut.`package`)
+            IconRenderer.render(drawable = drawable, size = sizePx, look = settings.look, appArtPercent = null, appGround = null)
+        }.getOrNull()
+    }
+
+    /**
+     * The shortcuts other apps put on the home screen, as entries Kiri shows like apps (see
+     * [PinnedShortcuts]), each named as its app named it. Null when Android does not tell:
+     * only the home screen app may read them. They are never in the drawer.
+     */
+    suspend fun loadShortcuts(): List<AppEntry>? = withContext(Dispatchers.Default) {
+        val launcherApps = launcherApps ?: return@withContext null
+        if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) return@withContext null
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        val found = runCatching { launcherApps.getShortcuts(query, Process.myUserHandle()) }.getOrNull()
+            ?: return@withContext null
+        val byKey = found.associateBy { PinnedShortcuts.key(it.`package`, it.id) }
+        shortcuts.keys.retainAll(byKey.keys)
+        shortcuts.putAll(byKey)
+        byKey.values.map(::shortcutEntry).sortedByLabel()
+    }
+
+    /** [info] as an entry Kiri shows like an app. */
+    fun shortcutEntry(info: ShortcutInfo): AppEntry = AppEntry(
+        packageName = info.`package`,
+        activityName = PinnedShortcuts.activityName(info.id),
+        label = (info.shortLabel?.takeIf { it.isNotBlank() } ?: info.longLabel ?: "").toString(),
+    )
+
+    /**
+     * A shortcut was just put on the home screen: it is read again. Android tells as much only
+     * to a home screen in front, and Kiri may not be.
+     */
+    fun noteShortcutAdded(info: ShortcutInfo) {
+        shortcuts[PinnedShortcuts.key(info.`package`, info.id)] = info
+        Handler(Looper.getMainLooper()).post { shortcutChanges++ }
+    }
+
+    /**
+     * The shortcuts of [packageName] changed; [now] are the ones it has now. The pictures of
+     * those that changed are made again the next time they are shown.
+     */
+    private fun forgetShortcutIcons(packageName: String, now: List<ShortcutInfo>) {
+        val fresh = now.associateBy { PinnedShortcuts.key(it.`package`, it.id) }
+        val known = shortcuts.keys.filter { it.startsWith("$packageName/") }
+        for (appKey in known) {
+            val after = fresh[appKey]
+            if (after != null && after.lastChangedTimestamp == shortcuts[appKey]?.lastChangedTimestamp) continue
+            icons.snapshot().keys.forEach { key -> if (key.startsWith("$appKey@")) icons.remove(key) }
+            if (after != null) shortcuts[appKey] = after
+        }
+        shortcutChanges++
+    }
+
+    /**
+     * Opens the shortcut [app], growing out of [sourceBounds] on screen. False when Android would
+     * not: Kiri is not the home screen app, or the shortcut was taken away or turned off.
+     */
+    fun startShortcut(app: AppEntry, sourceBounds: Rect?, options: Bundle?): Boolean {
+        val id = PinnedShortcuts.idOf(app.key) ?: return false
+        val launcherApps = launcherApps ?: return false
+        return runCatching {
+            launcherApps.startShortcut(app.packageName, id, sourceBounds, options, Process.myUserHandle())
+        }.isSuccess
     }
 
     /** Everything the picture of an icon depends on. Another app's settings are not part of it. */
@@ -297,6 +409,12 @@ class AppRepository private constructor(context: Context) {
 
     companion object {
         private const val PLAY_STORE = "com.android.vending"
+
+        /**
+         * The density shortcut pictures are read at: the sharpest a phone has, so a picture made
+         * of an app's resources stays sharp at the largest icon size.
+         */
+        private const val ICON_DPI = DisplayMetrics.DENSITY_XXXHIGH
 
         /** Bounds for the rendered-icon cache, scaled to the device's heap. */
         private const val MIN_ICON_CACHE_KB = 12 * 1024

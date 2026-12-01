@@ -239,6 +239,26 @@
             </intent-filter>
         </activity-alias>
 
+        <!--
+            Where Android sends an app that asks to put a shortcut on the home screen, such as a
+            browser adding a website. Being here is what makes apps offer it at all, while Kiri
+            is the home screen. Its own task, out of the recent apps, so it never touches the
+            home screen's: Android starts it clearing the task it lands in.
+        -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/pin_title"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kiri.Sheet">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
         <!-- Where Android wakes Kiri to make the automatic backup (see AutoBackups). -->
         <service
             android:name=".AutoBackupJob"

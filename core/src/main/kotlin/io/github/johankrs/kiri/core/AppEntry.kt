@@ -20,6 +20,12 @@ data class AppEntry(
 
     /** Whether the person gave this app a name of their own. */
     val renamed: Boolean get() = label != ownLabel
+
+    /**
+     * Whether this is a shortcut another app put on the home screen (see [PinnedShortcuts])
+     * rather than an app: it opens through Android's shortcuts and is never in the drawer.
+     */
+    val isShortcut: Boolean get() = PinnedShortcuts.isShortcut(key)
 }
 
 /**

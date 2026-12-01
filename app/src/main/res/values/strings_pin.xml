@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- When another app asks to put a shortcut on the home screen (a browser adding a website). -->
+    <string name="pin_title">Add to home screen</string>
+    <string name="pin_from">Shortcut from %1$s</string>
+    <string name="pin_from_unknown">Shortcut</string>
+    <string name="pin_cancel">Cancel</string>
+</resources>
