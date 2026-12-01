@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_title">Adicionar à tela inicial</string>
+    <string name="pin_from">Atalho do app %1$s</string>
+    <string name="pin_from_unknown">Atalho</string>
+    <string name="pin_cancel">Cancelar</string>
+</resources>

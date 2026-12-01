@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -98,6 +99,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import io.github.johankrs.kiri.KiriAccessibilityService
 import io.github.johankrs.kiri.KiriLiveWallpaper
+import io.github.johankrs.kiri.PinShortcutActivity
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.FormFactor
@@ -105,6 +107,7 @@ import io.github.johankrs.kiri.core.GridProfile
 import io.github.johankrs.kiri.core.GridSpec
 import io.github.johankrs.kiri.core.HomeGridGeometry
 import io.github.johankrs.kiri.core.HomeRoom
+import io.github.johankrs.kiri.core.PinnedShortcuts
 import io.github.johankrs.kiri.core.Surface
 import io.github.johankrs.kiri.core.WidgetCells
 import io.github.johankrs.kiri.core.gesture.Gesture
@@ -388,6 +391,7 @@ private const val HANDOVER_WAIT_MS = 800L
  * [homeTick] changes whenever the Home button is pressed (go back to the first screen).
  * [resumeTick] changes when the launcher is back in front without having been out of sight,
  * as when something that only covered part of it closes.
+ * [enteredTick] changes when the device is done bringing the launcher's window in.
  */
 @Composable
 fun KiriApp(
@@ -397,6 +401,7 @@ fun KiriApp(
     refreshTick: Int,
     homeTick: Int,
     resumeTick: Int = 0,
+    enteredTick: Int = 0,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -425,6 +430,13 @@ fun KiriApp(
     var ownApps by remember { mutableStateOf(emptyList<AppEntry>()) }
     LaunchedEffect(repository.appChanges, formFactor) {
         ownApps = repository.loadApps(formFactor)
+    }
+    // The shortcuts other apps put on the home screen (a website added from a browser), shown
+    // there like apps and never in the drawer. Null while Android does not tell: only the
+    // home screen app may read them, and until then none is taken for gone.
+    var ownShortcuts by remember { mutableStateOf<List<AppEntry>?>(null) }
+    LaunchedEffect(repository.appChanges, repository.shortcutChanges, formFactor) {
+        ownShortcuts = if (formFactor == FormFactor.TV) emptyList() else repository.loadShortcuts()
     }
 
     // An app that turned to another of its icons (an activity-alias each, switched from inside
@@ -470,14 +482,21 @@ fun KiriApp(
 
     // The apps under the names the person gave them, everywhere: home screen, drawer and menus.
     val apps = remember(ownApps, loaded.appNames) { ownApps.named(loaded.appNames) }
-    val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    val shortcuts = remember(ownShortcuts, loaded.appNames) { ownShortcuts.orEmpty().named(loaded.appNames) }
+    val appsByKey = remember(apps, shortcuts) { (apps + shortcuts).associateBy { it.key } }
     // The ones that are seen: a hidden app is in no drawer and on no home screen, but it is
     // still known, so a gesture can still open it and the list of hidden apps can show it.
     val hiddenApps = loaded.hiddenApps
     val shownApps = remember(apps, hiddenApps) { apps.shown(hiddenApps) }
     // Until the apps are read nothing is known to be missing, so nothing is hidden or dropped.
-    val isInstalled = remember<InstalledCheck>(appsByKey) {
-        if (appsByKey.isEmpty()) null else ({ key: String -> key in appsByKey })
+    // A shortcut is gone only when Android says so; while it cannot tell, every one stays.
+    val shortcutsKnown = ownShortcuts != null
+    val isInstalled = remember<InstalledCheck>(appsByKey, shortcutsKnown) {
+        if (appsByKey.isEmpty()) {
+            null
+        } else {
+            { key: String -> key in appsByKey || (!shortcutsKnown && PinnedShortcuts.isShortcut(key)) }
+        }
     }
 
     // How icons look: the repository hands that to whatever draws an icon.
@@ -606,6 +625,10 @@ fun KiriApp(
             pagesOpening.closeNow()
         }
     }
+    // Back from an app that just put a shortcut on the home screen: on the page it went to.
+    LaunchedEffect(refreshTick, homeTick) {
+        PinShortcutActivity.takeLandedPage()?.let { page -> if (root == Screen.HOME) homePage = page }
+    }
     val current = stack.last()
     val push: (Screen) -> Unit = { screen -> stack = stack + screen }
     /** Back to [screen], when it is on the way back; one step back otherwise. */
@@ -646,7 +669,11 @@ fun KiriApp(
     val launch: (AppEntry, Rect?) -> Unit = { app, iconBounds ->
         val started = runCatching {
             val options = appOpenOptions(view, iconBounds)
-            context.startActivity(repository.launchIntent(app), options?.toBundle())
+            if (app.isShortcut) {
+                check(repository.startShortcut(app, iconBounds?.toAndroidRect(), options?.toBundle()))
+            } else {
+                context.startActivity(repository.launchIntent(app), options?.toBundle())
+            }
         }.isSuccess
         if (started && motion.home != HomeStyle.NONE) {
             appPivot = iconBounds?.center
@@ -1117,6 +1144,13 @@ fun KiriApp(
             val step = (drawerMotion.progress * BLUR_STEPS).roundToInt() / BLUR_STEPS
             if (covered || !systemBlur || backdrop.image != null) 0 else (blurRadiusPx * step).roundToInt()
         }
+        // All the way open, the drawer covers the screen with Kiri's own blurred wallpaper: an app
+        // opened from it closes back onto that glass, never onto the sharp wallpaper first.
+        DrawerWindow(
+            enabled = root == Screen.HOME,
+            covers = { drawerHeld() && backdrop.image != null && !coveredNow() },
+            enteredTick = enteredTick,
+        )
 
         Box(
             modifier = Modifier
@@ -2067,7 +2101,7 @@ fun KiriApp(
                             Screen.BACKUP -> BackupScreen(
                                 backups = backups,
                                 formFactor = formFactor,
-                                appNames = { apps.associate { it.key to it.label } },
+                                appNames = { (apps + shortcuts).associate { it.key to it.label } },
                                 isInstalled = { it in appsByKey },
                                 screen = backdrop.screenSize,
                                 canSeeFiles = wallpaper.canRead(),
@@ -2138,11 +2172,16 @@ fun KiriApp(
                         iconPickerKey = app.key
                         push(Screen.ICON_PICKER)
                     }
-                    // Out of the drawer and off the home screen; the settings bring it back.
-                    val hideAction = MenuAction(stringResource(R.string.action_hide_app), Glyph.HIDE) {
-                        closeMenu()
-                        drawerLift[0] = null
-                        scope.launch { settings.setAppHidden(app.key, true) }
+                    // Out of the drawer and off the home screen; the settings bring it back. A
+                    // shortcut is in no drawer: taking it off the home screen is all there is.
+                    val hideAction = if (app.isShortcut) {
+                        null
+                    } else {
+                        MenuAction(stringResource(R.string.action_hide_app), Glyph.HIDE) {
+                            closeMenu()
+                            drawerLift[0] = null
+                            scope.launch { settings.setAppHidden(app.key, true) }
+                        }
                     }
                     // What the system does with the app, side by side at the bottom.
                     val infoAction = MenuAction(stringResource(R.string.action_app_info), Glyph.INFO) {
@@ -2155,7 +2194,7 @@ fun KiriApp(
                             runCatching { context.startActivity(intent) }.isSuccess
                         }
                     }
-                    val canUninstall = remember(app.packageName, repository.appChanges) { repository.canUninstall(app) }
+                    val canUninstall = remember(app.packageName, repository.appChanges) { !app.isShortcut && repository.canUninstall(app) }
                     val uninstallAction = if (canUninstall) {
                         MenuAction(stringResource(R.string.action_uninstall), Glyph.UNINSTALL) {
                             closeMenu()
@@ -2168,7 +2207,9 @@ fun KiriApp(
                         title = app.label,
                         anchor = target.anchor,
                         actions = listOfNotNull(homeAction, editAction, hideAction),
-                        quickActions = listOfNotNull(infoAction, storeAction, uninstallAction),
+                        // What the system does with an app is not for a shortcut: its app would
+                        // be the one uninstalled.
+                        quickActions = if (app.isShortcut) emptyList() else listOfNotNull(infoAction, storeAction, uninstallAction),
                         app = app,
                     )
                 }

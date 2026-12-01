@@ -92,11 +92,11 @@ class MenuStepper(
     val named: Boolean = false,
 )
 
-private val MenuGlass = GlassStyle.FUME
+internal val MenuGlass = GlassStyle.FUME
 
 /** Vivid glass: the menu takes on the colour of the wallpaper behind it. */
-private const val MENU_OPACITY_PERCENT = VIVID_GLASS_OPACITY
-private val MenuShape = RoundedCornerShape(24.dp)
+internal const val MENU_OPACITY_PERCENT = VIVID_GLASS_OPACITY
+internal val MenuShape = RoundedCornerShape(24.dp)
 private val ActionShape = RoundedCornerShape(16.dp)
 
 /**
@@ -192,22 +192,7 @@ fun ItemMenu(
                 MenuDivider(glass)
 
                 for (action in actions) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(ActionShape)
-                            .clickable(enabled = visible, role = Role.Button, onClick = action.onClick)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        val glyph = action.glyph
-                        if (glyph != null) {
-                            GlyphIcon(glyph, glass.contentMuted)
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        BasicText(text = action.label, style = KiriType.body.copy(color = glass.content))
-                    }
+                    MenuActionRow(action, glass, enabled = visible)
                 }
 
                 if (quickActions.isNotEmpty()) {
@@ -261,9 +246,30 @@ fun ItemMenu(
     }
 }
 
+/** One action of a menu, as a row: its glyph, then what it does. */
+@Composable
+internal fun MenuActionRow(action: MenuAction, glass: GlassSpec, enabled: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(ActionShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = action.onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        val glyph = action.glyph
+        if (glyph != null) {
+            GlyphIcon(glyph, glass.contentMuted)
+            Spacer(Modifier.width(12.dp))
+        }
+        BasicText(text = action.label, style = KiriType.body.copy(color = glass.content))
+    }
+}
+
 /** The faint line between the parts of the menu. */
 @Composable
-private fun MenuDivider(glass: GlassSpec) {
+internal fun MenuDivider(glass: GlassSpec) {
     Box(
         Modifier
             .padding(horizontal = 8.dp, vertical = 6.dp)
