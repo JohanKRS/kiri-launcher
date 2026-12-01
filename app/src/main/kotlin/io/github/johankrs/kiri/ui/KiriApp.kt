@@ -388,6 +388,7 @@ private const val HANDOVER_WAIT_MS = 800L
  * [homeTick] changes whenever the Home button is pressed (go back to the first screen).
  * [resumeTick] changes when the launcher is back in front without having been out of sight,
  * as when something that only covered part of it closes.
+ * [enteredTick] changes when the device is done bringing the launcher's window in.
  */
 @Composable
 fun KiriApp(
@@ -397,6 +398,7 @@ fun KiriApp(
     refreshTick: Int,
     homeTick: Int,
     resumeTick: Int = 0,
+    enteredTick: Int = 0,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -1117,6 +1119,13 @@ fun KiriApp(
             val step = (drawerMotion.progress * BLUR_STEPS).roundToInt() / BLUR_STEPS
             if (covered || !systemBlur || backdrop.image != null) 0 else (blurRadiusPx * step).roundToInt()
         }
+        // All the way open, the drawer covers the screen with Kiri's own blurred wallpaper: an app
+        // opened from it closes back onto that glass, never onto the sharp wallpaper first.
+        DrawerWindow(
+            enabled = root == Screen.HOME,
+            covers = { drawerHeld() && backdrop.image != null && !coveredNow() },
+            enteredTick = enteredTick,
+        )
 
         Box(
             modifier = Modifier
