@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     /** Whether the launcher came back from out of sight since it was last in front. */
     private var startedSinceResume = false
 
+    /** Bumped when the device is done bringing the launcher in (its window's animation ended). */
+    private var enteredTick by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
                     refreshTick = refreshTick,
                     homeTick = homeTick,
                     resumeTick = resumeTick,
+                    enteredTick = enteredTick,
                 )
             }
         }
@@ -86,6 +90,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (!startedSinceResume) resumeTick++
         startedSinceResume = false
+    }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        enteredTick++
     }
 
     override fun onStop() {
