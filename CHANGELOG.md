@@ -20,7 +20,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   "Editar ícone e nome" e sai em "Remover da tela inicial"; não aparece na gaveta e não tem
   Informações, Play Store nem Desinstalar (seriam as do app que o criou). Atalho de um app
   desinstalado some junto com ele. Só o app escolhido como tela inicial recebe esses pedidos, e a
-  TV não recebe (#PR).
+  TV não recebe (#44).
 
 ## [0.6.0] - 2026-11-29
 
