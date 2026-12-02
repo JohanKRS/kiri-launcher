@@ -822,7 +822,8 @@ fun KiriApp(
             { center ->
                 val screen = backdrop.screenSize.toSize()
                 if (arriving) drawerItemArriving(motion.drawer, drawerMotion.progress, revealFrom[0], screen, center)
-                if (waving) homeItemAway(appAwayNow(), appPivot, screen, center, fades = !leavingForApp)
+                // As the whole of the drawer's apps (see `contentsAway`): back the way they went.
+                if (waving) homeItemAway(appAwayNow(), appPivot, screen, center, fades = false)
             }
         }
     }
@@ -1343,14 +1344,16 @@ fun KiriApp(
                                 settle = if (motion.drawer.arrivesWhole) ({ drawerMotion.progress }) else null,
                                 // Over the open drawer only its apps go and come back with an
                                 // app: its glass stays, so coming back never shows the bare
-                                // wallpaper first.
+                                // wallpaper first. They come back the way they went, the other
+                                // way round: without fading, as the app that covered them on the
+                                // way out uncovers them on the way back.
                                 contentsAway = {
                                     if (drawerHeld()) {
                                         homeAway(
                                             style = motion.home,
                                             away = appAwayNow(),
                                             pivot = appPivot,
-                                            fades = !leavingForApp,
+                                            fades = false,
                                             byItem = root == Screen.HOME,
                                         )
                                     }
