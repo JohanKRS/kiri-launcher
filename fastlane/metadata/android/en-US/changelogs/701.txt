@@ -1,0 +1,1 @@
+• Drawer: apps come back from an app the same way they left, in reverse. With the Focus style they show up still blurred and come into focus, instead of fading in.
