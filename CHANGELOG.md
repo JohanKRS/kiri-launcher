@@ -9,6 +9,11 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Animações
+- Os apps da gaveta voltam de um app do mesmo jeito que foram, ao contrário: sem esmaecer. No
+  estilo Foco, por exemplo, eles se desfocam quando o app abre e, quando o app fecha, aparecem
+  ainda desfocados e voltam a ficar nítidos. Antes, na volta, eles também esmaeciam.
+
 ## [0.7.0] - 2026-12-01
 
 ### Tela inicial
