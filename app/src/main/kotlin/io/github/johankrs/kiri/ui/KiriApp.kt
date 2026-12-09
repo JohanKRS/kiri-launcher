@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,7 +97,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.core.util.Consumer
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import io.github.johankrs.kiri.KiriAccessibilityService
 import io.github.johankrs.kiri.KiriLiveWallpaper
@@ -513,6 +517,9 @@ fun KiriApp(
     }
     // The home screen opens on the page chosen as the first one.
     var homePage by rememberSaveable { mutableIntStateOf(homeLayout.startPage) }
+    // Whether the next page asked for is turned to at once rather than glided to: as Home
+    // brings the launcher back from an app (non-observed, read once by the home screen).
+    val pageAtOnce = remember { booleanArrayOf(false) }
     val gestures = loaded.gestures
     // The accessibility service is listed only while a gesture locks the screen or, on a TV, Kiri
     // is to come in place of the TV's own home screen, whatever changed that (the settings, a
@@ -612,23 +619,6 @@ fun KiriApp(
         if (pagesOpening.shown) pagesWallpaper.hold() else pagesWallpaper.release()
     }
 
-    // Deliberately not saved: after the activity is recreated (a rotation), both counters start
-    // over together, so the restored stack is kept.
-    var lastHomeTick by remember { mutableIntStateOf(homeTick) }
-    LaunchedEffect(homeTick) {
-        if (lastHomeTick != homeTick) {
-            lastHomeTick = homeTick
-            stack = listOf(root)
-            homePage = homeLayout.startPage
-            menuTarget = null
-            folderOpening.closeNow()
-            pagesOpening.closeNow()
-        }
-    }
-    // Back from an app that just put a shortcut on the home screen: on the page it went to.
-    LaunchedEffect(refreshTick, homeTick) {
-        PinShortcutActivity.takeLandedPage()?.let { page -> if (root == Screen.HOME) homePage = page }
-    }
     val current = stack.last()
     val push: (Screen) -> Unit = { screen -> stack = stack + screen }
     /** Back to [screen], when it is on the way back; one step back otherwise. */
@@ -663,7 +653,7 @@ fun KiriApp(
     var launchTick by remember { mutableIntStateOf(0) }
     val comeBack: suspend () -> Unit = {
         leavingForApp = false
-        appAway.animateTo(0f, homeReturnSpring(motion.home, motion.stiffnessScale))
+        steadily { appAway.animateTo(0f, homeReturnSpring(motion.home, motion.stiffnessScale)) }
     }
 
     val launch: (AppEntry, Rect?) -> Unit = { app, iconBounds ->
@@ -680,14 +670,16 @@ fun KiriApp(
             leavingForApp = true
             launchTick++
             scope.launch {
-                appAway.animateTo(
-                    targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale,
-                        visibilityThreshold = 0.001f,
-                    ),
-                )
+                steadily {
+                    appAway.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale,
+                            visibilityThreshold = 0.001f,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -779,17 +771,81 @@ fun KiriApp(
             appAway.snapTo(0f)
         } else {
             appAway.snapTo(1f)
-            appAway.animateTo(0f, homeReturnSpring(motion.home, motion.stiffnessScale))
+            steadily { appAway.animateTo(0f, homeReturnSpring(motion.home, motion.stiffnessScale)) }
         }
         // Back in place: the next return that no app started (the screen turned on) comes
         // from the middle.
         appPivot = null
+        // A page asked for from now on is glided to again.
+        pageAtOnce[0] = false
     }
     val latestRefresh = rememberUpdatedState(refreshTick)
     val appAwayNow: () -> Float = remember { { if (arrivedTick.intValue == latestRefresh.value) appAway.value else 1f } }
     // Whether the drawer is all the way open, so that an app opened from it and closed again
     // takes only the drawer's apps away and back: the sheet itself stays (see [DrawerSurface]).
     val drawerHeld: () -> Boolean = { drawerMotion.progress >= 1f }
+
+    // The first frame shown as the launcher comes back can be drawn before anything composed
+    // here has heard of it: what it has to show is set as soon as the device says so.
+    // - Out of sight, the screen is already as it will be when it starts coming back: no longer
+    //   going for an app, so faded out as well. That frame showed it as it went instead
+    //   (blurred and whole in Focus), and the next took it all away to fade it in again.
+    // - Home bringing the launcher back from an app (still out of sight, or on its way back)
+    //   closes the drawer at once and turns to the first page at once (below), so the screen
+    //   comes back as it is going to stay. Before, they moved in the middle of it coming back.
+    val homeFromAway = remember { booleanArrayOf(false) }
+    DisposableEffect(activity) {
+        val owner = activity as? ComponentActivity ?: return@DisposableEffect onDispose {}
+        // Started and not yet in front: on its way back from out of sight.
+        var comingBack = false
+        val lifecycle = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> comingBack = true
+                Lifecycle.Event.ON_RESUME -> comingBack = false
+                Lifecycle.Event.ON_STOP -> leavingForApp = false
+                else -> Unit
+            }
+        }
+        val home = Consumer<Intent> { intent ->
+            val isHome = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+            if (isHome && (comingBack || appAwayNow() > 0f)) {
+                homeFromAway[0] = true
+                drawerMotion.closeNow()
+            }
+        }
+        owner.lifecycle.addObserver(lifecycle)
+        owner.addOnNewIntentListener(home)
+        onDispose {
+            owner.lifecycle.removeObserver(lifecycle)
+            owner.removeOnNewIntentListener(home)
+        }
+    }
+    // Home takes the launcher back to its first screen. Deliberately not saved: after the
+    // activity is recreated (a rotation), both counters start over together, so the restored
+    // stack is kept.
+    var lastHomeTick by remember { mutableIntStateOf(homeTick) }
+    LaunchedEffect(homeTick) {
+        if (lastHomeTick != homeTick) {
+            lastHomeTick = homeTick
+            pageAtOnce[0] = homeFromAway[0]
+            homeFromAway[0] = false
+            stack = listOf(root)
+            homePage = homeLayout.startPage
+            menuTarget = null
+            folderOpening.closeNow()
+            pagesOpening.closeNow()
+        }
+    }
+    // Back from an app that just put a shortcut on the home screen: on the page it went to,
+    // there at once as the screen comes back. After the effect of Home, which it overrides.
+    LaunchedEffect(refreshTick, homeTick) {
+        PinShortcutActivity.takeLandedPage()?.let { page ->
+            if (root == Screen.HOME) {
+                pageAtOnce[0] = true
+                homePage = page
+            }
+        }
+    }
 
     // Where the circle of the drawer opens from (see [DrawerStyle.REVEAL]): where the finger
     // last went down while the drawer was closed. Read only while drawing.
@@ -1303,7 +1359,7 @@ fun KiriApp(
                             onMergeItem = { liftedId, targetId ->
                                 (homeLayout.item(liftedId)?.content as? ItemContent.App)?.let { mergeInto(it.appKey, targetId) }
                             },
-                            jumpToPage = { pagesOpening.shown },
+                            jumpToPage = { pagesOpening.shown || pageAtOnce[0].also { pageAtOnce[0] = false } },
                             onRoom = { homeRoom = it },
                         )
                     }
@@ -2623,6 +2679,13 @@ private class DrawerMotion(initiallyOpen: Boolean, private val scope: CoroutineS
         velocityUp < -flingPx -> false
         wasOpen -> progress > 0.75f
         else -> progress > 0.2f
+    }
+
+    /** Closes the sheet at once, as when it is out of sight. */
+    fun closeNow() {
+        settling?.cancel()
+        settlingTo = 0f
+        progress = 0f
     }
 
     fun settle(open: Boolean, velocityY: Float = 0f) {
