@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.AutoBackups
+import io.github.johankrs.kiri.data.ScreenTurns
+import io.github.johankrs.kiri.data.ScreenTurns.orientation
 import io.github.johankrs.kiri.data.SettingsStore
 import io.github.johankrs.kiri.data.WallpaperSource
 import io.github.johankrs.kiri.data.WallpaperStudio
@@ -54,6 +56,11 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // The right way round from the first frame, as last chosen; KiriApp keeps it so after.
+        if (!isTelevision()) {
+            val turn = ScreenTurns.noted(this).orientation
+            if (requestedOrientation != turn) requestedOrientation = turn
+        }
 
         val repository = AppRepository.of(this)
         val settings = SettingsStore.of(this)

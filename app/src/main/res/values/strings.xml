@@ -25,6 +25,11 @@
     <string name="settings_home_summary">Columns, rows, margins, spacing and icon size</string>
     <string name="settings_drawer">App drawer</string>
     <string name="settings_drawer_summary">Columns, margins, spacing and icon size</string>
+    <string name="settings_screen_turn">Screen rotation</string>
+    <string name="screen_turn_system">System</string>
+    <string name="screen_turn_always">Always</string>
+    <string name="screen_turn_portrait">Portrait only</string>
+    <string name="screen_turn_landscape">Landscape only</string>
 
     <string name="settings_section_gestures">Interaction</string>
     <string name="settings_gestures">Home screen gestures</string>

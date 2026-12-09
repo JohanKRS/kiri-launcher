@@ -9,6 +9,15 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Configurações
+- "Rotação da tela" em Configurações › Organização, no celular e no tablet: Do sistema (como
+  antes, segue a trava de rotação do Android), Sempre (gira com o aparelho mesmo com a trava
+  ligada), Só retrato e Só paisagem. Travado num deles, o Kiri ainda acompanha o aparelho virado
+  ao contrário, até onde o aparelho deixa (a maioria dos celulares nunca fica de cabeça para
+  baixo). Vale para todo o Kiri e já abre na posição certa. Num tablet com Android 16 ou mais
+  novo, o Kiri pede ao Android para continuar ouvindo essa escolha, que tablets passaram a
+  ignorar. A TV não tem a opção.
+
 ## [0.7.1] - 2026-12-02
 
 ### Animações
