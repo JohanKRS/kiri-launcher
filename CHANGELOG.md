@@ -16,7 +16,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   também não mostra mais a tela ainda desfocada e inteira, que sumia no quadro seguinte para
   voltar esmaecendo. E voltando pelo Home de um app aberto pela gaveta ou fora da primeira
   página, a gaveta fecha e a primeira página aparece de uma vez, antes de a tela voltar, em
-  vez de se mexerem no meio do efeito.
+  vez de se mexerem no meio do efeito (#48).
 
 ## [0.7.1] - 2026-12-02
 
