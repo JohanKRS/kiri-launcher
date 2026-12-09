@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +54,11 @@ import io.github.johankrs.kiri.core.look.HomeStyle
 import java.util.function.Consumer
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
 
 /**
  * How an app should come on screen, to hand to `startActivity`: out of the icon that was
@@ -470,6 +475,37 @@ private const val WAVE_SPREAD = 0.4f
 /** Whether coming back in this style flies into place, a hair past it and back. */
 internal val HomeStyle.flies: Boolean
     get() = this == HomeStyle.FLY_BACK || this == HomeStyle.WAVE
+
+/**
+ * Runs [block] with animations that never skip ahead: a frame that comes late moves them on
+ * by one frame's worth at most ([STEADY_STEP_NANOS]), so they go on from where they were
+ * instead of jumping to where the clock says they should be by then.
+ *
+ * Right as the launcher comes back from an app the device is often busy for a moment (it
+ * hands the screen back, widgets catch up, pictures go back to the graphics chip). The
+ * screen coming back into focus is over in about a third of a second, and one frame that
+ * took that long left it blurred in one frame and all at once sharp in the next, its middle
+ * gone. Now such a frame only holds it there a moment.
+ */
+internal suspend fun <R> steadily(block: suspend CoroutineScope.() -> R): R {
+    val clock = currentCoroutineContext()[MonotonicFrameClock] ?: return coroutineScope(block)
+    return withContext(SteadyFrameClock(clock), block)
+}
+
+/** The frames of [clock], with the time between two of them never more than [STEADY_STEP_NANOS]. */
+private class SteadyFrameClock(private val clock: MonotonicFrameClock) : MonotonicFrameClock {
+    private var lastFrame = Long.MIN_VALUE
+    private var steadyFrame = 0L
+
+    override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R = clock.withFrameNanos { frame ->
+        steadyFrame = if (lastFrame == Long.MIN_VALUE) frame else steadyFrame + (frame - lastFrame).coerceIn(0L, STEADY_STEP_NANOS)
+        lastFrame = frame
+        onFrame(steadyFrame)
+    }
+}
+
+/** The most a [steadily] animation moves on in one frame: two frames at 60 a second. */
+private const val STEADY_STEP_NANOS = 34_000_000L
 
 /** How the launcher's screen comes back in [style], [stiffnessScale] times as stiff. */
 internal fun homeReturnSpring(style: HomeStyle, stiffnessScale: Float): SpringSpec<Float> = if (style.flies) {

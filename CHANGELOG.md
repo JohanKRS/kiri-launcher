@@ -9,6 +9,15 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Animações
+- A tela inicial volta de um app sem pular no meio. Quando o aparelho fica ocupado um instante
+  logo na volta (comum no tablet), a animação seguia o relógio e, no estilo Foco, ia de
+  desfocada direto para nítida; agora ela continua de onde estava. O primeiro quadro da volta
+  também não mostra mais a tela ainda desfocada e inteira, que sumia no quadro seguinte para
+  voltar esmaecendo. E voltando pelo Home de um app aberto pela gaveta ou fora da primeira
+  página, a gaveta fecha e a primeira página aparece de uma vez, antes de a tela voltar, em
+  vez de se mexerem no meio do efeito.
+
 ## [0.7.1] - 2026-12-02
 
 ### Animações
