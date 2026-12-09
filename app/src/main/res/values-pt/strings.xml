@@ -23,6 +23,11 @@
     <string name="settings_home_summary">Colunas, linhas, margens, espaçamento e tamanho dos ícones</string>
     <string name="settings_drawer">Gaveta de apps</string>
     <string name="settings_drawer_summary">Colunas, margens, espaçamento e tamanho dos ícones</string>
+    <string name="settings_screen_turn">Rotação da tela</string>
+    <string name="screen_turn_system">Do sistema</string>
+    <string name="screen_turn_always">Sempre</string>
+    <string name="screen_turn_portrait">Só retrato</string>
+    <string name="screen_turn_landscape">Só paisagem</string>
 
     <string name="settings_section_gestures">Interação</string>
     <string name="settings_gestures">Gestos da tela inicial</string>
