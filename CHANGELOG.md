@@ -9,6 +9,15 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### Gaveta
+- Rolando a gaveta, os apps vão até o topo de verdade da tela, por baixo da barra de status,
+  entrando numa névoa: cada vez mais desfocados e um pouco mais apagados conforme sobem, sem
+  linha, faixa ou sombra. Antes eles sumiam antes do topo, com um corte brusco e uma mancha
+  clara que parecia sombra. A névoa só aparece quando a lista sai do começo e desce junto com a
+  rolagem, então nada fica desfocado de repente.
+- Embaixo não há mais desfoque: os apps passam direto por baixo da barra de navegação até a
+  borda da tela.
+
 ## [0.7.1] - 2026-12-02
 
 ### Animações
