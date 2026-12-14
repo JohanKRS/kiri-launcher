@@ -2718,8 +2718,9 @@ fun DrawerSurface(
     }
 
     // The drawer keeps clear of the system bars at its sides. At the top and bottom the grid
-    // reaches under them, and the apps dissolve there as they are scrolled away. A preview sits
-    // inside a screen that already made room, so the same room is taken by value in both.
+    // reaches under them, and the apps are scrolled on to the edges of the screen: into a soft
+    // mist under the status bar. A preview sits inside a screen that already made room, so the
+    // same room is taken by value in both.
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val direction = LocalLayoutDirection.current
     val sides = Modifier.padding(
