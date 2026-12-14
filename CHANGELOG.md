@@ -9,6 +9,8 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.8.0] - 2026-12-14
+
 ### Gaveta
 - Rolando a gaveta, os apps vão até o topo de verdade da tela, por baixo da barra de status,
   entrando numa névoa: cada vez mais desfocados e um pouco mais apagados conforme sobem, sem

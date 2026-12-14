@@ -1,0 +1,3 @@
+• Rotação da tela: em Configurações › Organização, deixe o Kiri seguir o sistema, girar sempre, ficar só em retrato ou só em paisagem, no celular e no tablet.
+• Gaveta: rolando, os apps vão até o topo da tela numa névoa suave, sem corte nem sombra; embaixo, passam direto até a borda.
+• Animações: no estilo Foco, a tela inicial volta de um app sem pular no meio.

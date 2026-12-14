@@ -1,0 +1,3 @@
+• Screen rotation: in Settings › Layout, let Kiri follow the system, always turn, stay in portrait or stay in landscape, on phones and tablets.
+• Drawer: as you scroll, apps rise to the top of the screen into a soft mist, with no hard edge or shadow; at the bottom they go right to the edge.
+• Animations: with the Focus style, the home screen comes back from an app without jumping halfway.
