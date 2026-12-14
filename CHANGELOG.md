@@ -16,7 +16,7 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   clara que parecia sombra. A névoa só aparece quando a lista sai do começo e desce junto com a
   rolagem, então nada fica desfocado de repente.
 - Embaixo não há mais desfoque: os apps passam direto por baixo da barra de navegação até a
-  borda da tela.
+  borda da tela (#46).
 
 ### Configurações
 - "Rotação da tela" em Configurações › Organização, no celular e no tablet: Do sistema (como
@@ -25,7 +25,16 @@ coisa. Como lançar uma versão: ver "Releases" no README.
   ao contrário, até onde o aparelho deixa (a maioria dos celulares nunca fica de cabeça para
   baixo). Vale para todo o Kiri e já abre na posição certa. Num tablet com Android 16 ou mais
   novo, o Kiri pede ao Android para continuar ouvindo essa escolha, que tablets passaram a
-  ignorar. A TV não tem a opção.
+  ignorar. A TV não tem a opção (#47).
+
+### Animações
+- A tela inicial volta de um app sem pular no meio. Quando o aparelho fica ocupado um instante
+  logo na volta (comum no tablet), a animação seguia o relógio e, no estilo Foco, ia de
+  desfocada direto para nítida; agora ela continua de onde estava. O primeiro quadro da volta
+  também não mostra mais a tela ainda desfocada e inteira, que sumia no quadro seguinte para
+  voltar esmaecendo. E voltando pelo Home de um app aberto pela gaveta ou fora da primeira
+  página, a gaveta fecha e a primeira página aparece de uma vez, antes de a tela voltar, em
+  vez de se mexerem no meio do efeito (#48).
 
 ## [0.7.1] - 2026-12-02
 
