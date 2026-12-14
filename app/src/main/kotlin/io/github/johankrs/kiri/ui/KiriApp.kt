@@ -136,6 +136,7 @@ import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.HomeStyle
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.core.look.LabelLook
+import io.github.johankrs.kiri.core.look.ScreenTurn
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.core.look.WidgetLook
 import io.github.johankrs.kiri.core.named
@@ -151,12 +152,14 @@ import io.github.johankrs.kiri.data.HomeButton
 import io.github.johankrs.kiri.data.InstalledCheck
 import io.github.johankrs.kiri.data.LauncherSettings
 import io.github.johankrs.kiri.data.PictureAlbum
+import io.github.johankrs.kiri.data.ScreenTurns
 import io.github.johankrs.kiri.data.SettingsStore
 import io.github.johankrs.kiri.data.TvInput
 import io.github.johankrs.kiri.data.TvInputs
 import io.github.johankrs.kiri.data.WallpaperSource
 import io.github.johankrs.kiri.data.WallpaperStudio
 import io.github.johankrs.kiri.data.expandNotifications
+import io.github.johankrs.kiri.data.findActivity
 import io.github.johankrs.kiri.isTelevision
 import io.github.johankrs.kiri.market.MarketWidgetSpec
 import io.github.johankrs.kiri.ui.settings.AppIconScreen
@@ -502,6 +505,12 @@ fun KiriApp(
     // How icons look: the repository hands that to whatever draws an icon.
     LaunchedEffect(repository, loaded.iconSettings) {
         repository.iconSettings = loaded.iconSettings
+    }
+
+    // Turning with the device, or kept to portrait or to landscape, as chosen. A TV never turns.
+    LaunchedEffect(loaded.screenTurn, root) {
+        val activity = context.findActivity() ?: return@LaunchedEffect
+        ScreenTurns.hold(activity, if (root == Screen.TV_HOME) ScreenTurn.SYSTEM else loaded.screenTurn)
     }
 
     val drawerSpec = loaded.drawerSpec
@@ -1543,6 +1552,8 @@ fun KiriApp(
                                 onOpenAppIcon = { push(Screen.APP_ICON_SETTINGS) },
                                 theme = theme,
                                 onTheme = { chosen -> scope.launch { settings.setTheme(chosen) } },
+                                screenTurn = loaded.screenTurn,
+                                onScreenTurn = if (root == Screen.TV_HOME) null else { chosen -> scope.launch { settings.setScreenTurn(chosen) } },
                                 onOpenGlassColor = {
                                     glassColorFor = null
                                     push(Screen.GLASS_COLOR_SETTINGS)

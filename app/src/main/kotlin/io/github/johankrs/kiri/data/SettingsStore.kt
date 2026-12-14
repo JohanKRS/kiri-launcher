@@ -49,6 +49,7 @@ import io.github.johankrs.kiri.core.look.LiveLook
 import io.github.johankrs.kiri.core.look.MotionSettings
 import io.github.johankrs.kiri.core.look.PictureWallpaper
 import io.github.johankrs.kiri.core.look.RotationLook
+import io.github.johankrs.kiri.core.look.ScreenTurn
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.core.look.WidgetLook
@@ -108,6 +109,8 @@ data class LauncherSettings(
      * tablet, and how Kiri's live wallpaper shows them on a phone or tablet.
      */
     val pictures: PictureLook = PictureLook(),
+    /** Whether Kiri turns with the device, or keeps to portrait or to landscape. */
+    val screenTurn: ScreenTurn = ScreenTurn.SYSTEM,
 )
 
 /**
@@ -171,6 +174,7 @@ class SettingsStore private constructor(context: Context) {
                 liveLook = LiveLook.fromStored(preferences[KEY_LIVE_LOOK]),
                 pictures = preferences.readPictureLook(),
                 glassColor = GlassColor.decode(preferences[strKey(GlassColor.KEY)], GlassColor.Plain),
+                screenTurn = ScreenTurn.fromKey(preferences[strKey(ScreenTurn.KEY)]),
             )
         }
         .distinctUntilChanged()
@@ -385,6 +389,10 @@ class SettingsStore private constructor(context: Context) {
 
     suspend fun setTheme(theme: Theme) {
         store.edit { preferences -> preferences[strKey(Theme.KEY)] = theme.key }
+    }
+
+    suspend fun setScreenTurn(turn: ScreenTurn) {
+        store.edit { preferences -> preferences[strKey(ScreenTurn.KEY)] = turn.key }
     }
 
     suspend fun setLabelLook(look: LabelLook) {
