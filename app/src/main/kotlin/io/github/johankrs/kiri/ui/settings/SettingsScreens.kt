@@ -58,6 +58,7 @@ import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.DrawerStyle
 import io.github.johankrs.kiri.core.look.HomeStyle
 import io.github.johankrs.kiri.core.look.MotionSettings
+import io.github.johankrs.kiri.core.look.ScreenTurn
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.data.WallpaperReading
 import io.github.johankrs.kiri.ui.actionLabel
@@ -112,6 +113,12 @@ fun SettingsIndexScreen(
     /** Leads to the colour of all glass; [glassColorSummary] says what it is now. */
     onOpenGlassColor: (() -> Unit)? = null,
     glassColorSummary: String = "",
+    /**
+     * Whether Kiri turns with the device, chosen right here; the row is left out without
+     * [onScreenTurn] (a TV never turns).
+     */
+    screenTurn: ScreenTurn = ScreenTurn.SYSTEM,
+    onScreenTurn: ((ScreenTurn) -> Unit)? = null,
 ) {
     SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onBack, focusFirst = true) {
         Column(
@@ -228,6 +235,22 @@ fun SettingsIndexScreen(
                         title = stringResource(R.string.settings_drawer),
                         summary = stringResource(R.string.settings_drawer_summary),
                         onClick = onOpenDrawerGrid,
+                    )
+                }
+                // Turning the device is its preview: Kiri turns, or does not, at once.
+                if (onScreenTurn != null) {
+                    val turns = ScreenTurn.entries
+                    val at = turns.indexOf(screenTurn)
+                    StepperCard(
+                        label = stringResource(R.string.settings_screen_turn),
+                        valueText = turnName(screenTurn),
+                        canDecrease = true,
+                        canIncrease = true,
+                        onDecrease = { onScreenTurn(turns[Math.floorMod(at - 1, turns.size)]) },
+                        onIncrease = { onScreenTurn(turns[(at + 1) % turns.size]) },
+                        values = turns.map { turnName(it) },
+                        named = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 if (onOpenHiddenApps != null) {
@@ -583,6 +606,16 @@ private fun themeName(theme: Theme): String = stringResource(
         Theme.SYSTEM -> R.string.theme_system
         Theme.LIGHT -> R.string.theme_light
         Theme.DARK -> R.string.theme_dark
+    },
+)
+
+@Composable
+private fun turnName(turn: ScreenTurn): String = stringResource(
+    when (turn) {
+        ScreenTurn.SYSTEM -> R.string.screen_turn_system
+        ScreenTurn.ALWAYS -> R.string.screen_turn_always
+        ScreenTurn.PORTRAIT -> R.string.screen_turn_portrait
+        ScreenTurn.LANDSCAPE -> R.string.screen_turn_landscape
     },
 )
 

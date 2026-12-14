@@ -140,6 +140,16 @@
             android:stateNotNeeded="true"
             android:windowSoftInputMode="adjustNothing">
 
+            <!--
+                Lets "Rotation" in Kiri's settings keep a tablet to portrait or to landscape:
+                from Android 16 on, a screen this large otherwise ignores what an app asks for.
+                Kiri asks for nothing unless the person chose it (see ScreenTurns). Android keeps
+                this only while Kiri targets Android 16 (API 36).
+            -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
+
             <!-- Offers Kiri as the home screen. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

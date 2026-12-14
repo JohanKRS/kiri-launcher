@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -86,8 +87,10 @@ import kotlin.math.roundToInt
  * Settings use that to show a live preview drawn by the very same code as the real thing.
  *
  * [topRoom] and [bottomRoom] are what the bars of the system take at the two ends. The grid
- * reaches under them: at rest the apps stay clear of the bars, and scrolled they dissolve as
- * they go under one, instead of being cut at its edge.
+ * reaches under them: at rest the apps stay clear of the bars, and scrolled they go on under
+ * them to the edges of the screen. Under the status bar they go into a soft mist (see
+ * [softTop]), so the bar stays easy to read; under the navigation bar, which is only a thin
+ * line, they simply pass.
  */
 @Composable
 fun AppGrid(
@@ -110,6 +113,8 @@ fun AppGrid(
             (constraints.maxWidth - spec.marginHorizontalDp.dp.roundToPx() * 2) / spec.columns
         }
         val labels = rememberLabelMetrics(apps, cellWidthPx, labelStyle, spec.showLabels)
+        val mist = topRoom + MIST_BELOW_BAR
+        val mistPx = with(LocalDensity.current) { mist.toPx() }
         // How each app moves as the drawer or an app comes and goes, when it moves on its own.
         val move = LocalItemMove.current
         LazyVerticalGrid(
@@ -117,19 +122,8 @@ fun AppGrid(
             columns = GridCells.Fixed(spec.columns),
             modifier = Modifier
                 .fillMaxSize()
-                // Whole where the apps rest, and gone before they are far under a bar.
-                .softEnds(
-                    top = SoftEnd(
-                        gone = topRoom * GONE_UNDER_BAR,
-                        whole = topRoom + minOf(spec.marginTopDp.dp, SOFT_END),
-                    ),
-                    bottom = SoftEnd(
-                        gone = bottomRoom * GONE_UNDER_BAR,
-                        whole = bottomRoom + minOf(spec.marginBottomDp.dp, SOFT_END),
-                    ),
-                    fadeTop = { gridState.canScrollBackward },
-                    fadeBottom = { gridState.canScrollForward },
-                ),
+                // Clear below the mist, more and more blurred up to the very top of the screen.
+                .softTop(depth = mist, amount = { gridState.mistIn(mistPx) }),
             contentPadding = PaddingValues(
                 start = spec.marginHorizontalDp.dp,
                 end = spec.marginHorizontalDp.dp,
@@ -266,11 +260,18 @@ internal fun TextMeasurer.fitLabel(label: String, style: TextStyle, widthPx: Int
 private fun TextStyle.smaller(share: Float): TextStyle =
     copy(fontSize = fontSize * share, lineHeight = if (lineHeight.isSp) lineHeight * share else lineHeight)
 
-/** How far into the margin of the grid the apps are still dissolving, at the most. */
-private val SOFT_END = 14.dp
+/** How far below the status bar the mist at the top reaches, where the apps begin to blur. */
+private val MIST_BELOW_BAR = 32.dp
 
-/** How far under a bar of the system the last of an app is seen, as a share of the bar. */
-private const val GONE_UNDER_BAR = 0.3f
+/**
+ * How far the mist at the top has come down (0 to 1): as far as the apps have been scrolled up,
+ * so it is all there once they have gone up as far as it is tall, and gone at the top of the list.
+ */
+private fun LazyGridState.mistIn(tall: Float): Float = when {
+    firstVisibleItemIndex > 0 -> 1f
+    tall <= 0f -> 0f
+    else -> (firstVisibleItemScrollOffset / tall).coerceIn(0f, 1f)
+}
 
 private val FocusShape = RoundedCornerShape(16.dp)
 private val SamplesShape = RoundedCornerShape(16.dp)
