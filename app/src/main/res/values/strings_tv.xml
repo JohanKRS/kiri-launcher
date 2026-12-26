@@ -129,6 +129,8 @@
     <string name="tv_index_first">Start</string>
     <string name="tv_index_last">End</string>
     <string name="tv_index_hint">← → Choose a letter  ·  OK to jump  ·  Back to cancel</string>
+    <string name="tv_recent_options">%1$s  ·  Menu or hold OK and choose Undo</string>
+    <string name="tv_recent_expired">Expired · Back</string>
     <string name="tv_recent_undo">%1$s  ·  Menu or hold OK to undo</string>
     <string name="tv_reading">Living room readability</string>
     <string name="tv_reading_summary">App name size, focus contrast and screen margins</string>

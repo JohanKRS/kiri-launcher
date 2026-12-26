@@ -45,9 +45,11 @@ class GradeTvTest {
     private val abertos = mutableListOf<String>()
     private val ocultos = mutableListOf<String>()
     private val desfazer = mutableStateOf<TvUndo?>(null)
+    private var ajustes = 0
+    private var edicoes = 0
     private val acoes = TvHomeActions(
         launch = { app, _ -> abertos += app.label },
-        watch = {false}, openSettings = {}, editHome = {_,_->},
+        watch = {false}, openSettings = { ajustes++ }, editHome = { _, _ -> edicoes++ },
         setBanner = {_,_->}, setAppName = {_,_->}, setInputName = {_,_->},
         hide = { app -> ocultos += app.label; lista.value = lista.value.filter { it.key != app.key } },
         info = {}, store = {}, uninstall = {}, canUninstall = {false}, editWidgets = {}, openWidgetSettings = {}
@@ -224,6 +226,38 @@ class GradeTvTest {
         regra.onNodeWithContentDescription("Canal 008, App").assertIsSelected()
         tecla(KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Canal 008"), abertos)
+    }
+
+    @Test fun segurarOkMostraAcaoEDesfazerExpiradoNaoDisparaOutroComando() {
+        carregar(8)
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.runOnIdle { desfazer.value = TvUndo("app", true) { error("Já expirou") } }
+        regra.onNodeWithText("escolha Desfazer", substring = true).assertExists()
+        tecla(KEYCODE_DPAD_CENTER, segurar = true)
+        repeat(3) { tecla(KEYCODE_DPAD_DOWN) }
+        regra.onNodeWithText("Desfazer").assertIsSelected()
+        regra.runOnIdle {
+            regra.activity.dispatchKeyEvent(KeyEvent(ACTION_DOWN, KEYCODE_DPAD_CENTER))
+            desfazer.value = null
+        }
+        regra.onNodeWithText("Prazo encerrado", substring = true).assertIsSelected()
+        regra.runOnIdle { regra.activity.dispatchKeyEvent(KeyEvent(ACTION_UP, KEYCODE_DPAD_CENTER)) }
+        regra.onNodeWithContentDescription("Canal 001, App").assertIsSelected()
+        assertEquals(0, edicoes)
+        assertTrue(abertos.isEmpty() && ocultos.isEmpty())
+    }
+
+    @Test fun soltarMenuDepoisDoPrazoNaoAbreAjustes() {
+        carregar(8)
+        regra.runOnIdle { desfazer.value = TvUndo("app", false) { error("Já expirou") } }
+        regra.runOnIdle {
+            regra.activity.dispatchKeyEvent(KeyEvent(ACTION_DOWN, KEYCODE_MENU))
+            desfazer.value = null
+        }
+        regra.runOnIdle { regra.activity.dispatchKeyEvent(KeyEvent(ACTION_UP, KEYCODE_MENU)) }
+        assertEquals(0, ajustes)
+        tecla(KEYCODE_MENU)
+        assertEquals(1, ajustes)
     }
 
     @Test fun esconderUltimoMantemControle() {

@@ -129,6 +129,8 @@
     <string name="tv_index_first">Início</string>
     <string name="tv_index_last">Fim</string>
     <string name="tv_index_hint">← → Escolher uma letra  ·  OK para ir  ·  Voltar para cancelar</string>
+    <string name="tv_recent_options">%1$s  ·  Menu ou segure OK e escolha Desfazer</string>
+    <string name="tv_recent_expired">Prazo encerrado · Voltar</string>
     <string name="tv_recent_undo">%1$s  ·  Menu ou segure OK para desfazer</string>
     <string name="tv_reading">Leitura na sala</string>
     <string name="tv_reading_summary">Tamanho dos nomes, contraste do foco e margens da tela</string>

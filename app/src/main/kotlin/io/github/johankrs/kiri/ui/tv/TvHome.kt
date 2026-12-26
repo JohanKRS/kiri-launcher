@@ -214,6 +214,8 @@ private class Toast(val text: String)
 private class OkHold {
     var down = false
     var held = false
+    // Menu changes meaning only while a reversible edit is offered.
+    var menuForUndo: Boolean? = null
     var job: Job? = null
 
     fun cancel() {
@@ -221,6 +223,7 @@ private class OkHold {
         job = null
         down = false
         held = false
+        menuForUndo = null
     }
 }
 
@@ -442,8 +445,14 @@ fun TvHome(
                 // The banners faded back: a key brings them back, and does only that.
                 if (rest.wake(event)) return@onKeyEvent true
                 if (event.key == Key.Menu) {
-                    if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) {
-                        if (canUndo) undoLast() else actions.openSettings()
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        ok.menuForUndo = canUndo
+                    } else if (event.type == KeyEventType.KeyUp) {
+                        val intended = ok.menuForUndo
+                        ok.menuForUndo = null
+                        if (!event.nativeKeyEvent.isCanceled && intended == canUndo) {
+                            if (canUndo) undoLast() else actions.openSettings()
+                        }
                     }
                     return@onKeyEvent true
                 }
@@ -790,7 +799,9 @@ fun TvHome(
             }
             val message = if (canUndo && toast == null) {
                 val result = stringResource(if (undo.hidden) R.string.recent_hidden else R.string.recent_removed)
-                stringResource(R.string.tv_recent_undo, result)
+                val opensOptions = if (layer == TvLayer.ALL) allFocus in allList.indices
+                    else !onGear && (widgetFocus != null || shown.getOrNull(focusIndex)?.item != null)
+                stringResource(if (opensOptions) R.string.tv_recent_options else R.string.tv_recent_undo, result)
             } else toast?.text
             val revert: (() -> Unit)? = if (canUndo && toast == null) ::undoLast else null
             if (allOpen) {
@@ -818,12 +829,18 @@ fun TvHome(
             }
             Box(Modifier.fillMaxSize().zIndex(30f).then(safeArea)) {
                 val openMenu = menu
-                val undoEntry = if (undo != null && openMenu != null) {
-                    MenuEntry("undo", stringResource(R.string.action_undo), TvIcons.UNDO) {
+                val undoEntry = when {
+                    openMenu == null -> null
+                    undo != null -> MenuEntry("undo", stringResource(R.string.action_undo), TvIcons.UNDO) {
                         closeMenu()
                         undoLast()
                     }
-                } else null
+                    // Expiry while OK is down must not move focus to an unrelated command.
+                    openMenu.targets.focused == "undo" -> MenuEntry(
+                        "undo", stringResource(R.string.tv_recent_expired), TvIcons.UNDO,
+                    ) { closeMenu() }
+                    else -> null
+                }
                 val menuWidget = openMenu?.let { widgets.byKey(it.key) }
                 if (openMenu != null && menuWidget != null) {
                     val kind = menuWidget.kind
