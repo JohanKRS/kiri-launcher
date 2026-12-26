@@ -59,6 +59,8 @@
     <string name="grid_margin_bottom">Margem inferior</string>
     <string name="grid_gap">Espaço entre ícones</string>
     <string name="grid_gap_rows">Espaço entre linhas</string>
+    <string name="grid_show_search_bar">Mostrar barra de busca</string>
+    <string name="grid_search_gap">Espaço abaixo da busca</string>
     <string name="grid_icon_size">Tamanho do ícone</string>
     <string name="grid_show_labels">Mostrar nome dos apps</string>
     <string name="grid_page_dots">Pontinhos ao trocar de página</string>

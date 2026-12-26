@@ -24,6 +24,7 @@ import io.github.johankrs.kiri.core.GridProfile
 import io.github.johankrs.kiri.core.GridSpec
 import io.github.johankrs.kiri.core.HiddenApps
 import io.github.johankrs.kiri.core.RecentEdit
+import io.github.johankrs.kiri.core.Surface
 import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.backup.BackupPlan
 import io.github.johankrs.kiri.core.backup.StoredValue
@@ -199,7 +200,11 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
     suspend fun setGridSpec(profile: GridProfile, spec: GridSpec) {
         store.edit { preferences ->
             for (field in GridField.entries) {
+                if (field == GridField.SEARCH_GAP && profile.surface != Surface.DRAWER) continue
                 preferences[intKey(field.storageKey(profile))] = field.get(spec)
+            }
+            if (profile.surface == Surface.DRAWER) {
+                preferences[boolKey(GridField.showSearchBarStorageKey(profile))] = spec.showSearchBar
             }
             preferences[boolKey(GridField.showLabelsStorageKey(profile))] = spec.showLabels
             preferences[boolKey(GridField.pageDotsStorageKey(profile))] = spec.showPageDots

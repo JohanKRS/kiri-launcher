@@ -82,6 +82,14 @@ class EscolherTest {
         assertEquals(listOf(Screen.HIDDEN_APPS, Screen.DRAWER_LOOK_SETTINGS, Screen.BACKUP), opened)
     }
 
+    @Test fun aBuscaDosAjustesEncontraABarraDaGaveta() {
+        val links = settingLinks(tv = false) { regra.activity.getString(it) }
+        for (query in listOf("ocultar barra de busca", "espaço abaixo da busca", "hide search bar")) {
+            assertEquals(listOf(Screen.DRAWER_GRID_SETTINGS),
+                links.filter { it.matches(LocalSearch.words(query)) }.map { it.destination })
+        }
+    }
+
     @Test fun ajustesDeTvUsamSomenteDestinosCompativeis() {
         val links = settingLinks(tv = true) { regra.activity.getString(it) }
         fun find(query: String) = links.filter { it.matches(LocalSearch.words(query)) }.map { it.destination }

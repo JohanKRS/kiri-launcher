@@ -1,0 +1,2 @@
+• No celular e no tablet, a barra de busca ficou mais distante da primeira linha de ícones. Em Configurações → Gaveta de apps, você pode ocultar a barra ou ajustar o espaço abaixo dela. A busca continua disponível nas Configurações.
+• Ao abrir um app de uma pasta, o painel acompanha a animação da tela inicial, inclusive o desfoque de Foco em aparelhos compatíveis. Ao voltar, a pasta já está fechada.

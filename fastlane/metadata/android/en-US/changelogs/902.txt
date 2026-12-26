@@ -1,0 +1,2 @@
+• On phones and tablets, there’s more space between the search bar and the first row of icons. Go to Settings → App drawer to hide the bar or adjust the space below it. Search is always available in Settings.
+• When you open an app from a folder, the folder moves with the home screen, including the Focus blur on supported devices. The folder is closed when you return.

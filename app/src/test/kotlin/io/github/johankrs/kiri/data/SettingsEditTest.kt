@@ -5,6 +5,7 @@ import io.github.johankrs.kiri.core.FormFactor
 import io.github.johankrs.kiri.core.GridProfile
 import io.github.johankrs.kiri.core.PinnedShortcuts
 import io.github.johankrs.kiri.core.Surface
+import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.core.tv.TvHomeItems
@@ -41,6 +42,24 @@ class SettingsEditTest {
     private val tv = TvHomeItems(listOf(TvItem.Input("HDMI"), TvItem.App(app.appKey), TvItem.Input("antenna")))
 
     @After fun close() = scope.cancel()
+
+    @Test fun drawerSearchSurvivesBackupAndDoesNotChangeOtherGrids() = runBlocking {
+        val initial = settings.snapshot(portrait, drawer).first()
+        val hidden = initial.drawerSpec.copy(showSearchBar = false, searchGapDp = 11)
+        settings.setGridSpec(drawer, hidden)
+        val backup = checkNotNull(settings.dumpAll())
+        val rotated = drawer.copy(landscape = true)
+        val other = settings.snapshot(landscape, rotated).first().drawerSpec
+        assertTrue(other.showSearchBar)
+        assertEquals(initial.drawerSpec.searchGapDp, other.searchGapDp)
+        settings.setGridSpec(drawer, initial.drawerSpec)
+        settings.restore(backup, setOf(BackupPart.HOME))
+        val restored = settings.snapshot(portrait, drawer).first()
+        assertEquals(hidden, restored.drawerSpec)
+        assertEquals(initial.homeSpec, restored.homeSpec)
+        settings.setGridSpec(drawer, restored.drawerSpec.copy(showSearchBar = true))
+        assertEquals(11, settings.snapshot(portrait, drawer).first().drawerSpec.searchGapDp)
+    }
 
     @Test fun undoHideRestoresFoldersBothOrientationsAndTvInOneEdit() = runBlocking {
         val group = ItemContent.Folder("f", "Trabalho", listOf("other/App", app.appKey))

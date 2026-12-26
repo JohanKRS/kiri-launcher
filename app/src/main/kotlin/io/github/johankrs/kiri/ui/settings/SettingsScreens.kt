@@ -880,6 +880,16 @@ private fun GridControls(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
 
+        if (!home) {
+            SettingsGroup {
+                ToggleCard(
+                    label = stringResource(R.string.grid_show_search_bar),
+                    checked = spec.showSearchBar,
+                    onCheckedChange = { onChange(spec.copy(showSearchBar = it)) },
+                )
+                if (spec.showSearchBar) step(GridField.SEARCH_GAP)
+            }
+        }
         SettingsGroup {
             val fields = GridField.forSurface(profile.surface)
             // On the home screen the vertical room and where the rows sit come right after the
@@ -987,4 +997,5 @@ private fun GridField.labelRes(surface: Surface): Int = when (this) {
     GridField.GAP -> if (surface == Surface.DRAWER) R.string.grid_gap_rows else R.string.grid_gap
     GridField.ICON_SIZE -> R.string.grid_icon_size
     GridField.ROW_GAP -> R.string.grid_row_gap
+    GridField.SEARCH_GAP -> R.string.grid_search_gap
 }

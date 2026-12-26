@@ -141,7 +141,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
@@ -922,11 +921,6 @@ internal fun FolderOverlay(
                                     finishRename()
                                     val corner = g.slot(hit)
                                     launchApp(list[hit], Rect(corner, Size(g.icon, g.icon)))
-                                    // Closed behind the app that opens, so it is not there on return.
-                                    scope.launch {
-                                        delay(LAUNCH_CLOSE_DELAY_MS)
-                                        opening.closeNow()
-                                    }
                                 }
 
                                 open && currentLook.panelTitle && g.title.contains(down.position) -> renaming = true
@@ -1365,9 +1359,6 @@ private val SWIPE_THRESHOLD = 48.dp
 
 /** How far out of the panel a held app must go to be taken out of the folder. */
 private val CARRY_OUT_MARGIN = 20.dp
-
-/** How long an app takes to cover the screen as it opens, before the folder behind it closes. */
-private const val LAUNCH_CLOSE_DELAY_MS = 600L
 
 /** Moves things into place the way the whole launcher does: quick, soft, no bounce at the end. */
 private fun glideSpring(stiffnessScale: Float) = spring(

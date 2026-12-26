@@ -94,6 +94,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -702,20 +705,23 @@ fun KiriApp(
         }.isSuccess
         if (!started) {
             unavailable(app.key, if (app.isShortcut) R.string.launch_shortcut_failed else R.string.launch_app_failed)
-        } else if (motion.home != HomeStyle.NONE) {
-            appPivot = iconBounds?.center
+        } else if (motion.home != HomeStyle.NONE || folderOpening.shown != null) {
+            // Even with motion off, a successful launch can take a folder out of sight.
             leavingForApp = true
             launchTick++
-            scope.launch {
-                steadily {
-                    appAway.animateTo(
-                        targetValue = 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale,
-                            visibilityThreshold = 0.001f,
-                        ),
-                    )
+            if (motion.home != HomeStyle.NONE) {
+                appPivot = iconBounds?.center
+                scope.launch {
+                    steadily {
+                        appAway.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow * motion.stiffnessScale,
+                                visibilityThreshold = 0.001f,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -850,6 +856,11 @@ fun KiriApp(
         // Started and not yet in front: on its way back from out of sight.
         var comingBack = false
         val lifecycle = LifecycleEventObserver { _, event ->
+            // Keep the folder in the outgoing frame until the app covers it. A translucent
+            // activity may only pause us: close before its first returning frame as well.
+            if (leavingForApp && (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_RESUME)) {
+                folderOpening.closeNow()
+            }
             when (event) {
                 Lifecycle.Event.ON_START -> comingBack = true
                 Lifecycle.Event.ON_RESUME -> comingBack = false
@@ -1528,39 +1539,44 @@ fun KiriApp(
                             )
                         }
                     }
-                }
-            }
-
-            // The open folder, over the home screen.
-            FolderLayer(folderOpening) { shown ->
-                val folder = homeLayout.folder(shown.folderId)
-                if (folder == null || current != Screen.HOME) {
-                    LaunchedEffect(shown) { folderOpening.closeNow() }
-                } else {
-                    CompositionLocalProvider(LocalFolderLook provides loaded.folderLook) {
-                        val folderId = folder.id
-                        val editFolder: ((HomeLayout, GridSize) -> HomeLayout) -> Unit = { change ->
-                            scope.launch { settings.editHome(homeProfile, isInstalled, folders = listOf(folderId), change = change) }
-                        }
-                        // A swipe beside it takes the home screen back as the drawer comes, and the
-                        // folder closing there goes along with the rest of it.
-                        Box(Modifier.fillMaxSize().graphicsLayer { homeAway(motion.home, drawerMotion.progress, pivot = null, underDrawer = true) }) {
-                            FolderOverlay(
-                                opening = folderOpening,
-                                folder = folder,
-                                appsByKey = appsByKey,
-                                spec = homeSpec,
-                                repository = repository,
-                                onLaunch = launch,
-                                onRename = { name -> editFolder { layout, _ -> layout.renameFolder(folderId, name) } },
-                                onReorder = { order -> editFolder { layout, _ -> layout.reorderFolder(folderId, order) } },
-                                onCarryOut = { app, bounds -> drawerLift[0] = DrawerLift(app, bounds) },
-                                // The same menu as an app has on the home screen, closed once it is carried.
-                                onAppLongPress = { app, bounds -> menuTarget = MenuTarget.App(app, bounds) },
-                                onAppDragStart = { menuTarget = null },
-                                // A swipe beside the folder closes it and does what it does on the home screen.
-                                homeSwipes = homeSwipes,
-                            )
+                    // Keep the folder above the drawer but inside the same app transition.
+                    // In Focus this blurs both surfaces together in a single layer.
+                    FolderLayer(folderOpening) { shown ->
+                        val folder = homeLayout.folder(shown.folderId)
+                        if (folder == null || current != Screen.HOME) {
+                            LaunchedEffect(shown) { folderOpening.closeNow() }
+                        } else {
+                            val folderId = folder.id
+                            val editFolder: ((HomeLayout, GridSize) -> HomeLayout) -> Unit = { change ->
+                                scope.launch { settings.editHome(homeProfile, isInstalled, folders = listOf(folderId), change = change) }
+                            }
+                            Box(Modifier.fillMaxSize().graphicsLayer {
+                                // Wave moves individual home items instead of their common layer.
+                                // Move the open panel as one item around the tapped app.
+                                val wave = if (motion.home == HomeStyle.WAVE) appAwayNow() else 0f
+                                if (wave != 0f) {
+                                    homeAway(motion.home, wave, appPivot, fades = !leavingForApp)
+                                } else {
+                                    homeAway(motion.home, drawerMotion.progress, pivot = null, underDrawer = true)
+                                }
+                            }) {
+                                FolderOverlay(
+                                    opening = folderOpening,
+                                    folder = folder,
+                                    appsByKey = appsByKey,
+                                    spec = homeSpec,
+                                    repository = repository,
+                                    onLaunch = launch,
+                                    onRename = { name -> editFolder { layout, _ -> layout.renameFolder(folderId, name) } },
+                                    onReorder = { order -> editFolder { layout, _ -> layout.reorderFolder(folderId, order) } },
+                                    onCarryOut = { app, bounds -> drawerLift[0] = DrawerLift(app, bounds) },
+                                    // The same menu as an app has on the home screen, closed once it is carried.
+                                    onAppLongPress = { app, bounds -> menuTarget = MenuTarget.App(app, bounds) },
+                                    onAppDragStart = { menuTarget = null },
+                                    // A swipe beside the folder closes it and does what it does on the home screen.
+                                    homeSwipes = homeSwipes,
+                                )
+                            }
                         }
                     }
                 }
@@ -2728,7 +2744,11 @@ private fun DrawerVisibilityGate(
     content: @Composable () -> Unit,
 ) {
     val shown by remember(isShown) { derivedStateOf(isShown) }
-    val gate = if (shown) modifier else modifier.clearAndSetSemantics { }
+    // Give UI Automator a stable marker even when the user hides the search shortcut.
+    val gate = if (shown) modifier.semantics {
+        testTagsAsResourceId = true
+        testTag = "kiri_drawer"
+    } else modifier.clearAndSetSemantics { }
     val outer = LocalOutOfSight.current
     val outOfSight = remember(outer, isShown) { { outer() || !isShown() } }
     CompositionLocalProvider(LocalOutOfSight provides outOfSight) {

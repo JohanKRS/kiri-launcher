@@ -27,7 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -38,6 +38,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,7 +111,9 @@ fun AppGrid(
     bottomRoom: Dp = 0.dp,
     onSearch: (() -> Unit)? = null,
 ) {
-    val gridState = rememberLazyGridState()
+    val showSearch = spec.showSearchBar && (onSearch != null || !interactive)
+    // A newly enabled header must appear above the first app, even if that app was the scroll anchor.
+    val gridState = key(showSearch) { rememberLazyGridState() }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The narrowest a cell of the grid gets: the grid splits its width in whole pixels and
         // gives what is left over to some cells only, so a name is fitted to the others.
@@ -134,6 +137,10 @@ fun AppGrid(
         val mistPx = with(LocalDensity.current) { mist.toPx() }
         // How each app moves as the drawer or an app comes and goes, when it moves on its own.
         val move = LocalItemMove.current
+        // The lazy grid has one spacing for all rows. Add only the difference to the header
+        // or, for a tighter search gap, outside the touch targets of subsequent rows.
+        val sharedGap = if (showSearch) minOf(spec.searchGapDp, spec.gapDp) else spec.gapDp
+        val extraRowGap = spec.gapDp - sharedGap
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(spec.columns),
@@ -147,25 +154,26 @@ fun AppGrid(
                 top = topRoom + spec.marginTopDp.dp,
                 bottom = bottomRoom + spec.marginBottomDp.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(spec.gapDp.dp),
+            verticalArrangement = Arrangement.spacedBy(sharedGap.dp),
             userScrollEnabled = interactive,
         ) {
             // Both settings previews keep the same top row without a focusable control.
-            if (onSearch != null || !interactive) {
+            if (showSearch) {
                 item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
                     SearchLink(
                         onSearch = if (interactive) onSearch else null,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = (spec.searchGapDp - sharedGap).dp),
                         overWallpaper = true,
                     )
                 }
             }
-            items(apps, key = { it.key }) { app ->
+            itemsIndexed(apps, key = { _, app -> app.key }) { index, app ->
                 val fitted = if (spec.showLabels) {
                     remember(app.label, labelStyle, labelRoomPx, fitter, density) {
                         fitter.fitLabel(app.label, labelStyle, labelRoomPx)
                     }
                 } else null
+                val row = if (extraRowGap > 0 && index >= spec.columns) Modifier.padding(top = extraRowGap.dp) else Modifier
                 AppCell(
                     app = app,
                     spec = spec,
@@ -177,7 +185,7 @@ fun AppGrid(
                     onLongClick = if (onLongPress != null) { { bounds: Rect -> onLongPress(app, bounds) } } else null,
                     fittedLabelStyle = fitted,
                     labelInset = labelInset,
-                    modifier = Modifier.itemMove(move).heightIn(min = DrawerTouchTarget),
+                    modifier = row.itemMove(move).heightIn(min = DrawerTouchTarget),
                 )
             }
         }

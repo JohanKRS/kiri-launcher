@@ -36,7 +36,8 @@ enum class GridField(val key: String, val range: IntRange) {
     ICON_SIZE("iconSize", GridSpec.ICON_SIZE_DP),
 
     /** On the home screen, the room between rows when it is not the room between columns. */
-    ROW_GAP("rowGap", GridSpec.GAP_DP);
+    ROW_GAP("rowGap", GridSpec.GAP_DP),
+    SEARCH_GAP("searchGap", GridSpec.GAP_DP);
 
     fun get(spec: GridSpec): Int = when (this) {
         COLUMNS -> spec.columns
@@ -47,6 +48,7 @@ enum class GridField(val key: String, val range: IntRange) {
         GAP -> spec.gapDp
         ICON_SIZE -> spec.iconSizeDp
         ROW_GAP -> spec.rowGapDp
+        SEARCH_GAP -> spec.searchGapDp
     }
 
     /** Returns [spec] with this field changed to [value], kept inside the allowed range. */
@@ -61,6 +63,7 @@ enum class GridField(val key: String, val range: IntRange) {
             GAP -> spec.copy(gapDp = safe)
             ICON_SIZE -> spec.copy(iconSizeDp = safe)
             ROW_GAP -> spec.copy(rowGapDp = safe)
+            SEARCH_GAP -> spec.copy(searchGapDp = safe)
         }
     }
 
@@ -71,6 +74,8 @@ enum class GridField(val key: String, val range: IntRange) {
         const val SHOW_LABELS_KEY = "showLabels"
 
         fun showLabelsStorageKey(profile: GridProfile): String = "${profile.id}.$SHOW_LABELS_KEY"
+
+        fun showSearchBarStorageKey(profile: GridProfile): String = "${profile.id}.showSearchBar"
 
         const val PAGE_DOTS_KEY = "pageDots"
 
@@ -89,6 +94,7 @@ enum class GridField(val key: String, val range: IntRange) {
          * scrolls, so it has no row count. On the home screen the icons go from one side
          * margin to the other, so the room between them follows from the rest; the room
          * between rows is offered on its own, after the switch that makes it the same.
+         * The drawer's search spacing likewise follows its own switch.
          */
         fun forSurface(surface: Surface): List<GridField> = when (surface) {
             Surface.HOME -> listOf(COLUMNS, ROWS, ICON_SIZE, MARGIN_HORIZONTAL, MARGIN_TOP, MARGIN_BOTTOM)
@@ -108,7 +114,11 @@ fun GridSpec.Companion.fromStored(
 ): GridSpec {
     var spec = default(profile.formFactor, profile.landscape)
     for (field in GridField.entries) {
+        if (field == GridField.SEARCH_GAP && profile.surface != Surface.DRAWER) continue
         int(field.storageKey(profile))?.let { spec = field.set(spec, it) }
+    }
+    if (profile.surface == Surface.DRAWER) {
+        boolean(GridField.showSearchBarStorageKey(profile))?.let { spec = spec.copy(showSearchBar = it) }
     }
     boolean(GridField.showLabelsStorageKey(profile))?.let { spec = spec.copy(showLabels = it) }
     boolean(GridField.pageDotsStorageKey(profile))?.let { spec = spec.copy(showPageDots = it) }

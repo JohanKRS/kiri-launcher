@@ -9,6 +9,15 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.9.2] - 2026-12-26
+
+### Celular e tablet
+- A barra **Buscar apps e ajustes** ganhou mais espaço antes da primeira linha de ícones.
+  Em **Configurações → Gaveta de apps**, você pode ocultá-la ou ajustar o espaço abaixo dela
+  sem mudar a distância entre as linhas de apps. A busca continua nas Configurações.
+- Ao abrir um app de uma pasta, o painel acompanha a animação da tela inicial, inclusive o
+  desfoque de **Foco** em aparelhos compatíveis. Ao voltar, a pasta já está fechada.
+
 ## [0.9.1] - 2026-12-26
 
 ### TV

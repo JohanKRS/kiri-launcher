@@ -61,13 +61,13 @@ class GavetaTest {
         return repo
     }
 
-    private fun abrir(qtd: Int = 120) {
+    private fun abrir(qtd: Int = 120, onSearch: (() -> Unit)? = null) {
         val repo = preparar(qtd)
         regra.setContent {
             KiriTheme(dark=true) {
                 DrawerSurface(apps=dados.value,spec=grade.value,look=DrawerLook(),
                     repository=repo,interactive=true,onLaunch={app,_->log+=app.label},
-                    modifier=Modifier.background(Color(0xFF403258)))
+                    modifier=Modifier.background(Color(0xFF403258)), onSearch=onSearch)
             }
         }
         regra.waitForIdle()
@@ -86,6 +86,101 @@ class GavetaTest {
         println("$nome, ${dados.value.size} apps, ${nos.size} ações, primeira célula ${b?.width} x ${b?.height} px")
         return checkNotNull(b) { "Nenhum app encontrado em $nome" }
     }
+    @Test fun barraUsaEspacoProprioENaoDeixaBuracoQuandoOculta() {
+        abrir { log += "busca" }
+        val barra = regra.onNodeWithText("Buscar apps e ajustes")
+        val primeira = regra.onNodeWithText("App 001")
+        val segunda = regra.onNodeWithText("App 006")
+        val px = regra.activity.resources.displayMetrics.density
+        fun SemanticsNodeInteraction.limites() = fetchSemanticsNode().boundsInRoot
+        fun conferirLinhas() {
+            assertEquals(grade.value.gapDp * px, segunda.limites().top - primeira.limites().bottom, 0.5f)
+        }
+        val topo = barra.assertIsDisplayed().limites().top
+        quadro("gaveta-com-busca")
+        for (espaco in listOf(GridSpec.DEFAULT_SEARCH_GAP_DP, 0, 10, 64)) {
+            regra.runOnIdle { grade.value = grade.value.copy(searchGapDp = espaco) }
+            assertEquals(espaco * px, primeira.limites().top - barra.limites().bottom, 0.5f)
+            conferirLinhas()
+        }
+        regra.runOnIdle { grade.value = grade.value.copy(showSearchBar = false) }
+        barra.assertDoesNotExist()
+        quadro("gaveta-sem-busca")
+        assertEquals(topo - 6 * px, primeira.limites().top, 0.5f)
+        conferirLinhas()
+        primeira.performClick()
+        regra.runOnIdle { grade.value = grade.value.copy(showSearchBar = true) }
+        barra.assertIsDisplayed().assertHasClickAction().performClick()
+        assertEquals(64 * px, primeira.limites().top - barra.limites().bottom, 0.5f)
+        regra.runOnIdle { assertEquals(listOf("App 001", "busca"), log) }
+    }
+
+    @Test fun previaSegueOControleDeBuscaESuaDistancia() {
+        val profile = GridProfile(Surface.DRAWER, FormFactor.PHONE, landscape = false)
+        val repo = preparar(18)
+        regra.setContent {
+            KiriTheme(dark = true) {
+                Box(Modifier.fillMaxSize().kiriSheet()) {
+                    GridSettingsScreen(profile, grade.value, { grade.value = it }, {}, preview = { spec ->
+                        DrawerSurface(
+                            apps = dados.value, spec = spec, look = DrawerLook(), repository = repo,
+                            interactive = false, onLaunch = { _, _ -> },
+                        )
+                    })
+                }
+            }
+        }
+        val barra = regra.onNodeWithText("Buscar apps e ajustes", useUnmergedTree = true)
+        val botao = regra.onNodeWithText("Mostrar barra de busca")
+        val aumentar = regra.onNodeWithContentDescription("Aumentar Espaço abaixo da busca", useUnmergedTree = true)
+        barra.assertExists()
+        aumentar.assertIsDisplayed().performClick()
+        val alterado = GridSpec.DEFAULT_SEARCH_GAP_DP + 1
+        regra.runOnIdle {
+            assertEquals(alterado, grade.value.searchGapDp)
+            regra.activity.salvarQuadro(pasta, "gaveta-ajuste-busca")
+        }
+        botao.assertIsDisplayed().performClick()
+        barra.assertDoesNotExist()
+        aumentar.assertDoesNotExist()
+        regra.runOnIdle { assertFalse(grade.value.showSearchBar) }
+        botao.performClick()
+        barra.assertExists()
+        aumentar.assertIsDisplayed()
+        regra.runOnIdle {
+            assertTrue(grade.value.showSearchBar)
+            assertEquals(alterado, grade.value.searchGapDp)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-sw600dp-w960dp-h600dp-land-xhdpi")
+    fun barraOcultaNoTabletLiberaAPrimeiraLinhaMesmoComRotulosDesativados() {
+        val tablet = GridSpec.default(FormFactor.TABLET, landscape = true)
+        val repo = preparar(44)
+        grade.value = tablet.copy(showSearchBar = false, showLabels = false, searchGapDp = 64)
+        regra.setContent {
+            KiriTheme(dark = true) {
+                DrawerSurface(
+                    apps = dados.value, spec = grade.value, look = DrawerLook(), repository = repo,
+                    interactive = true, onLaunch = { app, _ -> log += app.label }, onSearch = { log += "busca" },
+                )
+            }
+        }
+        val barra = regra.onNodeWithText("Buscar apps e ajustes")
+        barra.assertDoesNotExist()
+        val primeiro = regra.onNodeWithContentDescription("App 001")
+        val topo = primeiro.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        primeiro.performClick()
+        regra.runOnIdle { grade.value = grade.value.copy(showSearchBar = true) }
+        val px = regra.activity.resources.displayMetrics.density
+        val visivel = barra.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(topo + 6 * px, visivel.top, 0.5f)
+        assertEquals(visivel.bottom + 64 * px, primeiro.fetchSemanticsNode().boundsInRoot.top, 0.5f)
+        barra.performClick()
+        regra.runOnIdle { assertEquals(listOf("App 001", "busca"), log) }
+    }
+
     @Test fun previaSugereAQuantidadeDeColunasSemAlterarAPreferencia() {
         val original = grade.value.copy(columns = 7, marginHorizontalDp = 160)
         val changes = mutableListOf<GridSpec>()

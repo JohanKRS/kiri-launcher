@@ -156,6 +156,10 @@ no aparelho. As fontes ficam atrás de `MarketRepository`, então dá para troca
 - A busca local encontra apps pelo nome original ou editado e aceita termos como “desfoque”,
   “ocultos” e “backup”. Na gaveta, os nomes se ajustam à largura da coluna e quebram em mais
   linhas quando precisam. Em janelas amplas, os ajustes ficam ao lado do índice.
+- Em **Configurações → Gaveta de apps**, desligue **Mostrar barra de busca** para a primeira
+  linha de apps ocupar o espaço da barra. Para mantê-la e mudar a distância até os ícones,
+  ajuste **Espaço abaixo da busca**. Cada orientação guarda sua escolha. A busca continua
+  disponível no topo das Configurações.
 - Na TV, o Kiri abre direto na tela inicial desde o primeiro uso. Se quiser mudar o que o botão
   Home do controle abre, vá a **Configurações → Botão Home**.
 - Na TV, abra **Todos os apps** e suba até o índice para pular para uma letra ou para o fim da

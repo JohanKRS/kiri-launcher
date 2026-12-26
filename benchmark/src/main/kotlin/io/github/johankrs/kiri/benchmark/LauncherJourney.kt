@@ -24,7 +24,7 @@ private val all = Pattern.compile("All apps|Todos os apps")
 private val caption = Pattern.compile("OK (opens|abre)[.].*", Pattern.DOTALL)
 private val indexHint = Pattern.compile(".*(Choose a letter|Escolher uma letra).*", Pattern.DOTALL)
 private val prompt = Pattern.compile("Home button|Botão Home")
-private val search = Pattern.compile("Search apps and settings|Buscar apps e ajustes")
+private const val DRAWER = "kiri_drawer"
 private val waitMs = InstrumentationRegistry.getArguments().getString("kiri.waitMs")?.toLongOrNull() ?: 15_000L
 
 internal fun launcherIntent(): Intent = Intent(Intent.ACTION_MAIN)
@@ -126,7 +126,7 @@ internal fun UiDevice.openCatalog() {
         // Stay clear of the centered Choose apps button on a fresh home screen.
         val x = displayWidth / 5
         check(swipe(x, displayHeight * 4 / 5, x, displayHeight / 5, 20)) { "Drawer swipe failed" }
-        check(wait(Until.hasObject(By.pkg(TARGET).text(search)), waitMs)) { "Drawer did not open" }
+        check(wait(Until.hasObject(By.pkg(TARGET).res(DRAWER)), waitMs)) { "Drawer did not open" }
     }
     waitForIdle()
 }
@@ -167,7 +167,7 @@ internal fun UiDevice.returnFromCatalog() {
             "The TV did not return to the All apps tile"
         }
     } else {
-        check(wait(Until.gone(By.pkg(TARGET).text(search)), waitMs)) { "Drawer did not close" }
+        check(wait(Until.gone(By.pkg(TARGET).res(DRAWER)), waitMs)) { "Drawer did not close" }
         check(hasObject(By.pkg(TARGET))) { "Kiri was no longer in the foreground" }
     }
 }

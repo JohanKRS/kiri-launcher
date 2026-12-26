@@ -60,6 +60,8 @@
     <string name="grid_margin_bottom">Bottom margin</string>
     <string name="grid_gap">Space between icons</string>
     <string name="grid_gap_rows">Space between rows</string>
+    <string name="grid_show_search_bar">Show search bar</string>
+    <string name="grid_search_gap">Space below search bar</string>
     <string name="grid_icon_size">Icon size</string>
     <string name="grid_show_labels">Show app names</string>
     <string name="grid_page_dots">Page dots when switching pages</string>

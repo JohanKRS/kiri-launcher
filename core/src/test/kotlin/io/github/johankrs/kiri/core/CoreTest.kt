@@ -88,6 +88,31 @@ class CoreTest {
     }
 
     @Test
+    fun `drawer search keeps its own gap and defaults to visible with an older grid`() {
+        val profile = GridProfile(Surface.DRAWER, FormFactor.PHONE, false)
+        val home = profile.copy(surface = Surface.HOME)
+        val legacy = mapOf(GridField.GAP.storageKey(profile) to 7)
+        val before = GridSpec.fromStored(profile, legacy::get, { null })
+        assertEquals(true, before.showSearchBar)
+        assertEquals(36, before.searchGapDp)
+        assertEquals(7, before.gapDp)
+        val ints = legacy + mapOf(
+            GridField.SEARCH_GAP.storageKey(profile) to 300,
+            GridField.SEARCH_GAP.storageKey(home) to 1,
+        )
+        val flags = mapOf(
+            GridField.showSearchBarStorageKey(profile) to false,
+            GridField.showSearchBarStorageKey(home) to false,
+        )
+        assertEquals(
+            before.copy(showSearchBar = false, searchGapDp = GridSpec.GAP_DP.last),
+            GridSpec.fromStored(profile, ints::get, flags::get),
+        )
+        assertEquals(GridSpec.default(FormFactor.PHONE, false), GridSpec.fromStored(home, ints::get, flags::get))
+        assertEquals(0, before.copy(searchGapDp = -1).coerced().searchGapDp)
+    }
+
+    @Test
     fun `stored values override defaults and bad values are corrected`() {
         val profile = GridProfile(Surface.DRAWER, FormFactor.PHONE, landscape = false)
         val default = GridSpec.default(FormFactor.PHONE, landscape = false)

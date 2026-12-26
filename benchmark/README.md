@@ -10,18 +10,20 @@ padrão. Use a grade ou o carrossel na TV e os gestos originais no celular. O ro
 inglês. Na TV, ele exige que a tela inicial abra com um cartão selecionado. Se a configuração do
 botão Home aparecer sozinha, o teste falha. Depois, procura o cartão “Todos os apps”, confirma
 a seleção com OK, percorre a grade e retorna. No celular, ele espera um controle da tela
-inicial, desliza para abrir a gaveta, percorre os apps e volta. Uma tela inesperada interrompe o teste.
+inicial, desliza para abrir a gaveta, percorre os apps e volta. O teste verifica a presença da
+gaveta pelo identificador `kiri_drawer` e funciona com a barra de busca visível ou oculta.
+Uma tela inesperada interrompe o teste.
 
 ## Perfil incluído
 
 O arquivo [baseline-prof.txt](../app/src/main/baseline-prof.txt) combina duas coletas do
-`BaselineProfileRule` no mesmo APK da versão 0.9.1. No celular virtual com Android 11, o AndroidX
-indicou estabilidade na décima rodada. Na TV virtual com Android 13 e 120 canais de teste,
-na 11ª. A coleta na TV usou 7 segundos entre setas para acomodar a renderização por software.
+`BaselineProfileRule` no mesmo APK da versão 0.9.2. No celular virtual com Android 11, o AndroidX
+indicou estabilidade na 12ª rodada. Na TV virtual com Android 13 e 120 canais de teste,
+na 9ª. A coleta na TV usou 7 segundos entre setas para acomodar a renderização por software.
 O teste de velocidade mantém a cadência original.
 
-As 2.857 entradas únicas do celular e as 3.327 da TV têm 2.023 em comum. Após a união, as
-798 classes e os 3.363 métodos correspondem a assinaturas do APK de coleta. A abertura na TV
+As 2.851 entradas únicas do celular e as 3.332 da TV têm 2.028 em comum. Após a união, as
+788 classes e os 3.367 métodos correspondem a assinaturas do APK de coleta. A abertura na TV
 chega direto à grade, sem passar pela configuração do botão Home. A eficácia no aparelho
 requer as medições abaixo.
 

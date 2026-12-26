@@ -84,7 +84,12 @@ internal fun settingLinks(tv: Boolean, text: (Int) -> String): List<SettingLink>
         link(Screen.DRAWER_LOOK_SETTINGS, R.string.settings_drawer_look, "desfoque desfocar opacidade transparencia blur glass tint gaveta")
         link(Screen.WALLPAPER_SETTINGS, R.string.settings_wallpaper, "fundo fotos papel de parede wallpaper background imagens")
         link(Screen.HOME_GRID_SETTINGS, R.string.settings_home, "grade colunas linhas margem tamanho espacamento home layout grid icons")
-        link(Screen.DRAWER_GRID_SETTINGS, R.string.settings_drawer, "grade colunas margem tamanho espacamento lista drawer grid apps")
+        link(
+            Screen.DRAWER_GRID_SETTINGS, R.string.settings_drawer,
+            "${text(R.string.grid_show_search_bar)} ${text(R.string.grid_search_gap)} ${text(R.string.search_title)} " +
+                "grade colunas margem tamanho espacamento lista drawer grid apps " +
+                "ocultar esconder pesquisa search bar hide show spacing gap",
+        )
         link(Screen.GESTURE_SETTINGS, R.string.settings_gestures, "atalhos toques deslizar bloquear tela notificacoes gestures swipe lock")
         link(Screen.ICON_LOOK_SETTINGS, R.string.settings_icons, "icones estilo forma vidro sombra bordas icon shape")
         link(Screen.APP_ICON_SETTINGS, R.string.settings_app_icon, "nome icone pacote editar renomear rename packs")

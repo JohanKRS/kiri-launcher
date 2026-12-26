@@ -26,6 +26,10 @@ data class GridSpec(
     val rowGapDp: Int = DEFAULT_ROW_GAP_DP,
     /** On the home screen, where the rows sit when they do not fill the height. */
     val place: GridPlace = GridPlace.TOP,
+    /** The drawer's search shortcut. Search is always available from settings. */
+    val showSearchBar: Boolean = true,
+    /** Space below the drawer's search bar, independent of the space between app rows. */
+    val searchGapDp: Int = DEFAULT_SEARCH_GAP_DP,
 ) {
     /** Returns a copy with every value pulled back inside its allowed range. */
     fun coerced(): GridSpec = copy(
@@ -37,6 +41,7 @@ data class GridSpec(
         gapDp = gapDp.coerceIn(GAP_DP),
         iconSizeDp = iconSizeDp.coerceIn(ICON_SIZE_DP),
         rowGapDp = rowGapDp.coerceIn(GAP_DP),
+        searchGapDp = searchGapDp.coerceIn(GAP_DP),
     )
 
     companion object {
@@ -46,6 +51,7 @@ data class GridSpec(
         val GAP_DP = 0..64
         val ICON_SIZE_DP = 32..128
         const val DEFAULT_ROW_GAP_DP = 20
+        const val DEFAULT_SEARCH_GAP_DP = 36
 
         fun default(formFactor: FormFactor, landscape: Boolean): GridSpec = when (formFactor) {
             FormFactor.PHONE ->
