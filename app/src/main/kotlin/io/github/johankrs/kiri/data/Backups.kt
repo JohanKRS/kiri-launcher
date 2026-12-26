@@ -20,18 +20,22 @@ import io.github.johankrs.kiri.core.backup.BackupFile
 import io.github.johankrs.kiri.core.backup.BackupInfo
 import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.backup.BackupSummary
+import io.github.johankrs.kiri.core.backup.BackupTransfer
 import io.github.johankrs.kiri.core.backup.PreparedKey
 import io.github.johankrs.kiri.core.backup.StoredValue
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.widgets.market.MarketStore
 import io.github.johankrs.kiri.widgets.system.SystemWidgets
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.OutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -91,7 +95,10 @@ class Backups private constructor(private val appContext: Context) {
     private val studio = WallpaperStudio.of(appContext)
     private val appIcons = AppIcons(appContext)
     private val notes = appContext.getSharedPreferences("backup", Context.MODE_PRIVATE)
-    private val undoFile = File(File(appContext.filesDir, "backup"), "before-restore.kiri")
+    // The local Undo file may include unencrypted preferences. Never include it in Android Auto Backup.
+    private val undoFile = File(appContext.noBackupFilesDir, "before-restore.kiri").also { file ->
+        if (!file.exists()) File(appContext.filesDir, "backup/before-restore.kiri").renameTo(file)
+    }
     private val lock = Mutex()
 
     /** The last backup saved, or null before the first. */
@@ -118,12 +125,12 @@ class Backups private constructor(private val appContext: Context) {
      */
     suspend fun current(formFactor: FormFactor): Current? = withContext(Dispatchers.IO) {
         val saved = settings.dumpAll() ?: return@withContext null
-        val (plain, secrets) = market.dumpAll() ?: (emptyMap<String, StoredValue>() to emptyMap())
+        val (plain, secrets) = market.dumpAll() ?: return@withContext null
         Current(
             summary = BackupSummary.of(saved, plain, formFactor),
             hasMarket = plain.isNotEmpty(),
             hasKeys = secrets.isNotEmpty(),
-            hasWallpaper = studio.version > 0,
+            hasWallpaper = studio.openOriginal(BackupFile.MAX_WALLPAPER)?.use { true } == true,
         )
     }
 
@@ -136,37 +143,45 @@ class Backups private constructor(private val appContext: Context) {
      * which are missing. False when it could not be written.
      */
     suspend fun save(uri: Uri, appNames: Map<String, String>, formFactor: FormFactor, password: CharArray?): Boolean =
-        withContext(Dispatchers.IO) {
-            lock.withLock {
-                val backup = make(appNames, formFactor, password, forUndo = false) ?: return@withLock false
-                val written = runCatching {
-                    appContext.contentResolver.openOutputStream(uri, "wt")?.use { BackupFile.write(backup, it) } != null
-                }.getOrDefault(false)
-                if (written) remember(LastBackup(displayName(uri) ?: suggestedName(), uri.authority, System.currentTimeMillis()))
-                written
-            }
-        }
+        saveFile(uri, appNames, formFactor, password)
 
-    /**
-     * Writes a backup to the device's Download/Kiri folder: where a TV with no file picker keeps
-     * them. False when it could not be written.
-     */
     suspend fun saveToDownloads(appNames: Map<String, String>, formFactor: FormFactor, password: CharArray?): Boolean =
-        withContext(Dispatchers.IO) {
-            lock.withLock {
+        saveFile(null, appNames, formFactor, password)
+
+    private suspend fun saveFile(
+        uri: Uri?,
+        appNames: Map<String, String>,
+        formFactor: FormFactor,
+        password: CharArray?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val file = File(appContext.noBackupFilesDir, "manual.kiri.part")
+            try {
                 val backup = make(appNames, formFactor, password, forUndo = false) ?: return@withLock false
+                val context = currentCoroutineContext()
+                studio.openOriginal(BackupFile.MAX_WALLPAPER).use { picture ->
+                    BackupTransfer.stage(file, backup, picture) { context.ensureActive() }
+                }
                 val name = suggestedName()
-                val written = writeToDownloads(name) { BackupFile.write(backup, it) } != null
-                if (written) remember(LastBackup(name, DOWNLOADS_AUTHORITY, System.currentTimeMillis()))
-                written
+                val destination = if (uri == null) {
+                    writeToDownloads(name, file) { context.ensureActive() }
+                } else {
+                    writeOver(uri, file) { context.ensureActive() }
+                }
+                remember(LastBackup(displayName(destination) ?: name, uri?.authority ?: DOWNLOADS_AUTHORITY, System.currentTimeMillis()))
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            } finally {
+                file.delete()
             }
         }
+    }
 
-    /**
-     * Writes a new file named [name] in the device's Download/Kiri folder, with what [write] puts
-     * in it. The file, or null when it could not be written; then nothing is left behind.
-     */
-    internal fun writeToDownloads(name: String, write: (OutputStream) -> Unit): Uri? = runCatching {
+    /** Keep the row pending until the whole file is readable. Never rotate out an older backup on failure. */
+    internal fun writeToDownloads(name: String, file: File, checkActive: () -> Unit): Uri {
         val resolver = appContext.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -174,47 +189,62 @@ class Backups private constructor(private val appContext: Context) {
             put(MediaStore.MediaColumns.RELATIVE_PATH, DOWNLOADS_FOLDER)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
-        val written = runCatching { resolver.openOutputStream(uri, "w")?.use(write) != null }.getOrDefault(false)
-        if (!written) {
-            resolver.delete(uri, null, null)
-            return@runCatching null
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException(name)
+        try {
+            writeNew(uri, file, checkActive)
+            val visible = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            if (resolver.update(uri, visible, null, null) != 1) throw IOException("Could not publish backup")
+            return uri
+        } catch (failure: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw failure
         }
-        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        uri
-    }.getOrNull()
+    }
 
-    /**
-     * Everything as it is now, as the bytes of a backup file, for the automatic backup. The
-     * market keys go in locked with [prepared], or, without it, not at all. Null when the
-     * settings could not be read.
-     */
-    internal suspend fun snapshot(appNames: Map<String, String>, formFactor: FormFactor, prepared: PreparedKey?): Snapshot? =
-        withContext(Dispatchers.IO) {
-            lock.withLock {
-                val backup = make(appNames, formFactor, password = null, forUndo = false, prepared = prepared) ?: return@withLock null
-                val carried = if (backup.lockedSecrets != null) market.dumpAll()?.second else null
-                val bytes = runCatching { ByteArrayOutputStream().also { BackupFile.write(backup, it) }.toByteArray() }.getOrNull()
-                    ?: return@withLock null
-                Snapshot(
-                    bytes = bytes,
-                    fingerprint = Backup.fingerprint(backup.settings, backup.market, carried, backup.wallpaper),
-                    hasKeys = backup.lockedSecrets != null,
-                    keysLeftOut = prepared == null && market.dumpAll()?.second?.isNotEmpty() == true,
-                )
-            }
+    internal fun writeNew(uri: Uri, file: File, checkActive: () -> Unit) {
+        val resolver = appContext.contentResolver
+        (resolver.openOutputStream(uri, "w") ?: throw IOException("Cannot write document")).use {
+            BackupTransfer.copy(file, it, checkActive)
         }
+        (resolver.openInputStream(uri) ?: throw IOException("Cannot check document")).use {
+            BackupTransfer.verify(file, it, checkActive)
+        }
+    }
 
-    /** A backup made for the automatic backup, ready to be written. */
-    class Snapshot(
-        val bytes: ByteArray,
-        /** What it holds, summed up: equal to the last one's when nothing changed. */
-        val fingerprint: String,
-        /** Whether the market keys are in it, locked. */
-        val hasKeys: Boolean,
-        /** Whether there are market keys that were left out of it. */
-        val keysLeftOut: Boolean,
-    )
+    internal fun writeOver(uri: Uri, file: File, checkActive: () -> Unit): Uri {
+        val resolver = appContext.contentResolver
+        val id = UUID.nameUUIDFromBytes(uri.toString().toByteArray())
+        val previous = File(appContext.noBackupFilesDir, "previous-$id.kiri")
+        BackupTransfer.replace(
+            file, previous,
+            read = { resolver.openInputStream(uri) ?: throw IOException("Cannot read document") },
+            overwrite = { resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot replace document") },
+            checkActive = checkActive,
+        )
+        return uri
+    }
+
+    /** Produce no ZIP on an unchanged run. The caller owns [file] and cleans it up in finally. */
+    internal suspend fun snapshot(
+        appNames: Map<String, String>,
+        formFactor: FormFactor,
+        prepared: PreparedKey?,
+        file: File,
+        unchanged: (String) -> Boolean,
+    ): Snapshot? = lock.withLock {
+        val values = market.dumpAll() ?: return@withLock null
+        val backup = make(appNames, formFactor, null, forUndo = false, prepared, values) ?: return@withLock null
+        val carried = values.second.takeIf { backup.lockedSecrets != null }
+        val context = currentCoroutineContext()
+        studio.openOriginal(BackupFile.MAX_WALLPAPER).use { picture ->
+            val fingerprint = Backup.fingerprintStream(backup.settings, backup.market, carried, picture) { context.ensureActive() }
+            val skip = unchanged(fingerprint)
+            if (!skip) BackupTransfer.stage(file, backup, picture) { context.ensureActive() }
+            Snapshot(fingerprint, skip, prepared == null && values.second.isNotEmpty())
+        }
+    }
+
+    internal class Snapshot(val fingerprint: String, val skipped: Boolean, val keysLeftOut: Boolean)
 
     /** Notes a backup saved somewhere else, such as by the automatic backup, as the last one. */
     fun noteSaved(backup: LastBackup) {
@@ -262,7 +292,7 @@ class Backups private constructor(private val appContext: Context) {
                 if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
             }
         }.getOrNull()
-        if (size != null && size > MAX_FILE) return@withContext false
+        if (size != null && size > BackupTransfer.MAX_FILE) return@withContext false
         val backup = runCatching {
             appContext.contentResolver.openInputStream(uri)?.use { BackupFile.read(it.buffered()) }
         }.getOrNull() ?: return@withContext false
@@ -308,17 +338,30 @@ class Backups private constructor(private val appContext: Context) {
             if (parts.isEmpty() && secrets == null) return@withLock null
             // How things are now, to go back to. Without it, nothing is changed.
             val undo = make(emptyMap(), opened.backup.info.formFactor, password = null, forUndo = true) ?: return@withLock null
-            val kept = runCatching {
-                undoFile.parentFile?.mkdirs()
-                val partial = File(undoFile.path + ".part")
-                partial.outputStream().use { BackupFile.write(undo, it) }
+            val replacePicture = BackupPart.WALLPAPER in parts && opened.backup.wallpaper != null
+            val partial = File(undoFile.path + ".part")
+            val context = currentCoroutineContext()
+            val replay = replacePicture && canReplay(undo.settings, opened.backup)
+            val kept = try {
+                val original = if (replacePicture) studio.openOriginal(BackupFile.MAX_WALLPAPER) else null
+                original.use { picture ->
+                    BackupTransfer.stage(partial, undo, picture) { context.ensureActive() }
+                }
+                context.ensureActive()
                 partial.renameTo(undoFile)
-            }.getOrDefault(false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            } finally {
+                partial.delete()
+            }
             if (!kept) return@withLock null
             val now = System.currentTimeMillis()
             notes.edit()
                 .putLong(KEY_UNDO_AT, now)
-                .putBoolean(KEY_UNDO_WALLPAPER, BackupPart.WALLPAPER in parts && opened.backup.wallpaper != null)
+                .putBoolean(KEY_UNDO_WALLPAPER, replacePicture)
+                .putBoolean(KEY_UNDO_REPLAY, replay)
                 .putString(KEY_UNDO_WIDGETS, BackupSummary.appWidgets(undo.settings).joinToString(",") { it.appWidgetId.toString() })
                 .apply()
             withContext(Dispatchers.Main) { undoAt = now }
@@ -340,13 +383,12 @@ class Backups private constructor(private val appContext: Context) {
             // Older undo files did not track whether the person chose the wallpaper.
             // Keep their previous behaviour. New ones must not set an unrelated picture.
             val requested = notes.getBoolean(KEY_UNDO_WALLPAPER, backup.wallpaper != null)
-            val parts = BackupPart.entries.filterTo(HashSet()) {
-                it != BackupPart.WALLPAPER || (requested && backup.wallpaper != null)
-            }
-            val report = apply(backup, parts, backup.secrets.orEmpty(), screen, density, sameDeviceUndo = true)
-                .copy(undone = true, wallpaperNeedsChoice = requested && backup.wallpaper == null)
+            val replay = requested && backup.wallpaper != null && notes.getBoolean(KEY_UNDO_REPLAY, true)
+            val parts = BackupPart.entries.filterTo(HashSet()) { it != BackupPart.WALLPAPER || requested }
+            val report = apply(backup, parts, backup.secrets.orEmpty(), screen, density, sameDeviceUndo = true, applyImage = replay)
+                .copy(undone = true, wallpaperNeedsChoice = requested && !replay)
             undoFile.delete()
-            notes.edit().remove(KEY_UNDO_AT).remove(KEY_UNDO_WIDGETS).remove(KEY_UNDO_WALLPAPER).apply()
+            notes.edit().remove(KEY_UNDO_AT).remove(KEY_UNDO_WIDGETS).remove(KEY_UNDO_WALLPAPER).remove(KEY_UNDO_REPLAY).apply()
             withContext(Dispatchers.Main) {
                 undoAt = null
                 this@Backups.report = report
@@ -366,6 +408,12 @@ class Backups private constructor(private val appContext: Context) {
             notes.getString(KEY_UNDO_WIDGETS, null).orEmpty().split(',').mapNotNullTo(HashSet()) { it.toIntOrNull() }
         }
 
+    private fun canReplay(current: Map<String, StoredValue>, incoming: Backup): Boolean {
+        val setup = WallpaperSetup.fromStored((current[WallpaperSetup.KEY] as? StoredValue.Text)?.value)
+        val target = WallpaperSetup.fromStored((incoming.settings[WallpaperSetup.KEY] as? StoredValue.Text)?.value).target
+        return setup.target == target && studio.canReapply(setup)
+    }
+
     private suspend fun apply(
         backup: Backup,
         parts: Set<BackupPart>,
@@ -373,6 +421,7 @@ class Backups private constructor(private val appContext: Context) {
         screen: IntSize,
         density: Float,
         sameDeviceUndo: Boolean = false,
+        applyImage: Boolean = true,
     ): RestoreReport {
         // Kiri's own icon is kept by Android, not with the settings: it is put back apart.
         val icon = (backup.settings[APP_ICON] as? StoredValue.Text)?.value
@@ -385,8 +434,8 @@ class Backups private constructor(private val appContext: Context) {
         val picture = backup.wallpaper
         if (BackupPart.WALLPAPER in parts && picture != null) {
             val setup = WallpaperSetup.fromStored((backup.settings[WallpaperSetup.KEY] as? StoredValue.Text)?.value)
-            wallpaperOk = studio.restoreOriginal(picture) && studio.apply(setup, screen, density)
-            if (wallpaperOk) WallpaperSource.of(appContext).changed()
+            wallpaperOk = studio.restoreOriginal(picture) && (!applyImage || studio.apply(setup, screen, density))
+            if (wallpaperOk && applyImage) WallpaperSource.of(appContext).changed()
         }
         val system = SystemWidgets.of(appContext)
         val widgetsToPlace = if (BackupPart.HOME in parts) {
@@ -406,11 +455,12 @@ class Backups private constructor(private val appContext: Context) {
         password: CharArray?,
         forUndo: Boolean,
         prepared: PreparedKey? = null,
+        marketValues: Pair<Map<String, StoredValue>, Map<String, StoredValue>>? = null,
     ): Backup? {
         val saved = settings.dumpAll() ?: return null
         // A failed read is not an empty watchlist. An incomplete undo file could erase the
         // current market settings, even when only the home screen was restored.
-        val (plain, secrets) = market.dumpAll() ?: return null
+        val (plain, secrets) = marketValues ?: market.dumpAll() ?: return null
         val names = HashMap<String, String>()
         if (!forUndo) {
             // Only the apps and packs the settings speak of: the file says nothing else about the device.
@@ -436,7 +486,6 @@ class Backups private constructor(private val appContext: Context) {
                 else -> null
             },
             names = names,
-            wallpaper = if (studio.version > 0) studio.originalBytes(BackupFile.MAX_WALLPAPER) else null,
         )
     }
 
@@ -487,7 +536,6 @@ class Backups private constructor(private val appContext: Context) {
         )
 
         /** No backup file is larger than this. */
-        private const val MAX_FILE = 96L * 1024 * 1024
 
         /** Where a backup keeps the color of Kiri's own icon, among the settings of the look. */
         private const val APP_ICON = "kiri.appIcon"
@@ -498,6 +546,7 @@ class Backups private constructor(private val appContext: Context) {
         private const val KEY_UNDO_AT = "undo.at"
         private const val KEY_UNDO_WIDGETS = "undo.widgets"
         private const val KEY_UNDO_WALLPAPER = "undo.wallpaper"
+        private const val KEY_UNDO_REPLAY = "undo.replay"
 
         @Volatile
         private var instance: Backups? = null

@@ -661,7 +661,7 @@ class SettingsStore private constructor(context: Context) {
     }
 
     /** Every saved setting as it is, for a backup. Null when the settings could not be read. */
-    suspend fun dumpAll(): Map<String, StoredValue>? = runCatching { store.data.first().dump() }.getOrNull()
+    suspend fun dumpAll(): Map<String, StoredValue>? = runCatching { store.data.first().dump() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
 
     /** Puts the [parts] of the settings of a backup in place of what they hold now (see `BackupPlan`). */
     suspend fun restore(backup: Map<String, StoredValue>, parts: Set<BackupPart>, sameDeviceUndo: Boolean = false) {

@@ -98,9 +98,9 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                         incoming.delete()
                         false
                     } else {
-                        original.delete()
                         incoming.renameTo(original).also {
                             if (it) {
+                                notes.edit().remove(KEY_SOURCE_SETUP).apply()
                                 decoded?.recycle()
                                 decoded = null
                                 decodedKey = ""
@@ -114,12 +114,19 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         return taken
     }
 
-    /** The picture chosen, as it was given, for a backup; null when none was chosen or it is too large. */
-    suspend fun originalBytes(maxBytes: Long): ByteArray? = withContext(Dispatchers.IO) {
-        lock.withLock {
-            runCatching { original.takeIf { it.exists() && it.length() in 1..maxBytes }?.readBytes() }.getOrNull()
-        }
+    /** Return an independent descriptor. Edits always rename a finished file over the old one. */
+    suspend fun openOriginal(maxBytes: Long): java.io.FileInputStream? = lock.withLock {
+        original.takeIf { it.isFile && it.length() in 1..maxBytes }?.inputStream()
     }
+
+    /** A gallery change or choosing a new original invalidates the photo used for automatic undo. */
+    fun canReapply(setup: WallpaperSetup): Boolean = runCatching {
+        if (setup.stored != notes.getString(KEY_SOURCE_SETUP, null)) return@runCatching false
+        fun matches(flag: Int, key: String): Boolean =
+            manager.getWallpaperId(flag) == notes.getInt(key, NO_ID)
+        (!setup.target.onHome || matches(WallpaperManager.FLAG_SYSTEM, KEY_APPLIED_ID)) &&
+            (!setup.target.onLock || matches(WallpaperManager.FLAG_LOCK, KEY_LOCK_ID))
+    }.getOrDefault(false)
 
     /**
      * Takes the picture of a backup as the one to make wallpapers from, as [choose] does with a
@@ -138,9 +145,9 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                         incoming.delete()
                         false
                     } else {
-                        original.delete()
                         incoming.renameTo(original).also {
                             if (it) {
+                                notes.edit().remove(KEY_SOURCE_SETUP).apply()
                                 decoded?.recycle()
                                 decoded = null
                                 decodedKey = ""
@@ -208,10 +215,11 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                         if (setup.target.onHome) {
                             folder.mkdirs()
                             applied.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                            notes.edit()
-                                .putInt(KEY_APPLIED_ID, manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM))
-                                .apply()
                         }
+                        val record = notes.edit().putString(KEY_SOURCE_SETUP, setup.stored)
+                        if (setup.target.onHome) record.putInt(KEY_APPLIED_ID, manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM))
+                        if (setup.target.onLock) record.putInt(KEY_LOCK_ID, manager.getWallpaperId(WallpaperManager.FLAG_LOCK))
+                        record.apply()
                         true
                     } finally {
                         bitmap.recycle()
@@ -328,6 +336,8 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         /** The most pixels a picture is read with to make the wallpaper: 64 MB at 4 bytes each. */
         private const val MAX_APPLY_PIXELS = 4096L * 4096L
         private const val KEY_APPLIED_ID = "appliedId"
+        private const val KEY_LOCK_ID = "lockId"
+        private const val KEY_SOURCE_SETUP = "sourceSetup"
         private const val NO_ID = Int.MIN_VALUE
 
         @Volatile

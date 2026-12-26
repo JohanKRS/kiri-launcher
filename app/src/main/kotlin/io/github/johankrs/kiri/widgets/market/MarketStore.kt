@@ -112,7 +112,7 @@ class MarketStore(context: Context) {
             }
         }
         plain to secrets
-    }.getOrNull()
+    }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
 
     /**
      * Puts back what a backup saved: its settings, unless [backup] is null, when those of now

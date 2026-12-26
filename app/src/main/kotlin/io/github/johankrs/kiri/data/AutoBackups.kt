@@ -27,6 +27,7 @@ import io.github.johankrs.kiri.core.backup.BackupTarget
 import io.github.johankrs.kiri.core.backup.PreparedKey
 import io.github.johankrs.kiri.core.backup.SecretLock
 import io.github.johankrs.kiri.isTelevision
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.KeyStore
@@ -36,7 +37,11 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -269,7 +274,7 @@ class AutoBackups private constructor(private val appContext: Context) {
             withContext(Dispatchers.Main) { lastRun = outcome }
             outcome
         } finally {
-            withContext(Dispatchers.Main) { busy = false }
+            withContext(Dispatchers.Main + NonCancellable) { busy = false }
         }
     }
 
@@ -279,35 +284,46 @@ class AutoBackups private constructor(private val appContext: Context) {
             isTelevision = appContext.isTelevision(),
             smallestWidthDp = appContext.resources.configuration.smallestScreenWidthDp,
         )
-        val names = runCatching {
-            val repository = AppRepository.of(appContext)
-            (repository.loadApps(formFactor) + repository.loadShortcuts().orEmpty()).associate { it.key to it.label }
-        }.getOrDefault(emptyMap())
-        val prepared = if (keysOn) unsealKey() else null
-        val snapshot = backups.snapshot(names, formFactor, prepared) ?: return AutoRun(now, AutoOutcome.NO_SETTINGS)
-        val keysLeftOut = keysOn && snapshot.keysLeftOut
         val target = if (formFactor == FormFactor.TV) BackupTarget.FOLDER else schedule.target
-
-        // Nothing changed: the last one stays, and the older ones are not pushed out by copies of it.
-        if (!force && schedule.onlyWhenChanged && snapshot.fingerprint == prefs.getString(KEY_SAVED_PRINT, null)) {
-            val saved = prefs.getString(KEY_SAVED_URI, null)?.let(Uri::parse)
-            if (saved != null && exists(saved)) {
-                return AutoRun(now, AutoOutcome.UNCHANGED, prefs.getString(KEY_SAVED_NAME, null), lastRun?.kind, keysLeftOut, lastRun?.folder)
-            }
-        }
-
         val place = if (target == BackupTarget.FILE) file else folder
         if (target == BackupTarget.FILE && place == null) return AutoRun(now, AutoOutcome.NO_PLACE)
-        val written = try {
-            when {
-                target == BackupTarget.FILE -> writeOver(place!!.uri, snapshot.bytes)
-                place != null -> writeInto(place.uri, AutoBackupFiles.name(now, ZoneId.systemDefault()), snapshot.bytes)
-                else -> backups.writeToDownloads(AutoBackupFiles.name(now, ZoneId.systemDefault())) { it.write(snapshot.bytes) }
-                    ?: throw IOException("Download/Kiri")
+        val context = currentCoroutineContext()
+        val pending = File(appContext.noBackupFilesDir, "automatic.kiri.part")
+        val snapshot: Backups.Snapshot
+        val written: Uri
+        try {
+            val names = runCatching {
+                val repository = AppRepository.of(appContext)
+                (repository.loadApps(formFactor) + repository.loadShortcuts().orEmpty()).associate { it.key to it.label }
+            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyMap())
+            val prepared = if (keysOn) unsealKey() else null
+            context.ensureActive()
+            snapshot = backups.snapshot(names, formFactor, prepared, pending) { fingerprint ->
+                !force && schedule.onlyWhenChanged &&
+                    fingerprint == prefs.getString(KEY_SAVED_PRINT, null) &&
+                    prefs.getString(KEY_SAVED_URI, null)?.let { exists(Uri.parse(it)) } == true
+            } ?: return AutoRun(now, AutoOutcome.NO_SETTINGS)
+            if (snapshot.skipped) {
+                return AutoRun(
+                    now, AutoOutcome.UNCHANGED, prefs.getString(KEY_SAVED_NAME, null),
+                    lastRun?.kind, keysOn && snapshot.keysLeftOut, lastRun?.folder,
+                )
             }
+            context.ensureActive()
+            val name = AutoBackupFiles.name(now, ZoneId.systemDefault())
+            written = when {
+                target == BackupTarget.FILE -> backups.writeOver(place!!.uri, pending) { context.ensureActive() }
+                place != null -> writeInto(place.uri, name, pending) { context.ensureActive() }
+                else -> backups.writeToDownloads(name, pending) { context.ensureActive() }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (problem: Exception) {
             return AutoRun(now, outcomeOf(problem), place?.name, place?.kind ?: PlaceKind.DOWNLOADS)
+        } finally {
+            pending.delete()
         }
+        val keysLeftOut = keysOn && snapshot.keysLeftOut
         val name = displayName(written) ?: place?.name ?: AutoBackupFiles.name(now, ZoneId.systemDefault())
         val kind = place?.kind ?: PlaceKind.DOWNLOADS
         prefs.edit()
@@ -326,25 +342,18 @@ class AutoBackups private constructor(private val appContext: Context) {
         return AutoRun(now, AutoOutcome.SAVED, name, kind, keysLeftOut, into)
     }
 
-    /** A new file named [name] in the folder [tree], holding [bytes]. */
-    private fun writeInto(tree: Uri, name: String, bytes: ByteArray): Uri {
+    /** Publish a new, verified document before applying the retention policy. */
+    private fun writeInto(tree: Uri, name: String, source: File, checkActive: () -> Unit): Uri {
         val resolver = appContext.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val document = DocumentsContract.createDocument(resolver, parent, BackupFile.MIME, name)
             ?: throw FileNotFoundException(name)
         try {
-            (resolver.openOutputStream(document, "w") ?: throw FileNotFoundException(name)).use { it.write(bytes) }
-        } catch (problem: Exception) {
+            backups.writeNew(document, source, checkActive)
+        } catch (problem: Throwable) {
             runCatching { DocumentsContract.deleteDocument(resolver, document) }
             throw problem
         }
-        return document
-    }
-
-    /** [bytes] in place of what the file [document] held. */
-    private fun writeOver(document: Uri, bytes: ByteArray): Uri {
-        (appContext.contentResolver.openOutputStream(document, "wt") ?: throw FileNotFoundException(document.toString()))
-            .use { it.write(bytes) }
         return document
     }
 

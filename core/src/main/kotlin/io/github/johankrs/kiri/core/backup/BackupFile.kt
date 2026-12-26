@@ -2,11 +2,15 @@ package io.github.johankrs.kiri.core.backup
 
 import io.github.johankrs.kiri.core.FormFactor
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FilterOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import org.json.JSONObject
@@ -69,6 +73,15 @@ class Backup(
             market: Map<String, StoredValue>,
             secrets: Map<String, StoredValue>?,
             wallpaper: ByteArray?,
+        ): String = fingerprintStream(settings, market, secrets, wallpaper?.inputStream())
+
+        /** Uses the same byte order as earlier releases, even for pictures larger than the heap. */
+        fun fingerprintStream(
+            settings: Map<String, StoredValue>,
+            market: Map<String, StoredValue>,
+            secrets: Map<String, StoredValue>?,
+            wallpaper: InputStream?,
+            checkActive: () -> Unit = {},
         ): String {
             val digest = MessageDigest.getInstance("SHA-256")
             fun feed(text: String) {
@@ -91,7 +104,9 @@ class Backup(
             feed(settings)
             feed(market)
             feed(secrets)
-            if (wallpaper == null) feed("-") else digest.update(wallpaper)
+            if (wallpaper == null) feed("-") else {
+                wallpaper.chunks(BackupFile.MAX_WALLPAPER, checkActive) { bytes, size -> digest.update(bytes, 0, size) }
+            }
             return digest.digest().joinToString("") { "%02x".format(it) }
         }
     }
@@ -119,18 +134,48 @@ object BackupFile {
     private const val MAX_ENTRIES = 16
     private const val MAX_NAMES = 20_000
 
-    fun write(backup: Backup, out: OutputStream) {
-        val zip = ZipOutputStream(out)
-        zip.putNextEntry(ZipEntry(JSON_ENTRY))
-        zip.write(json(backup).toString().toByteArray(Charsets.UTF_8))
-        zip.closeEntry()
-        backup.wallpaper?.let { picture ->
-            zip.putNextEntry(ZipEntry(WALLPAPER_ENTRY))
-            zip.write(picture)
-            zip.closeEntry()
+    fun write(backup: Backup, out: OutputStream) = writeStream(backup, out, backup.wallpaper?.inputStream())
+
+    /** Neither stream belongs to the ZIP. Always release the native deflater, even on cancellation. */
+    fun writeStream(backup: Backup, out: OutputStream, picture: InputStream?, checkActive: () -> Unit = {}) {
+        val metadata = json(backup).toString().toByteArray(Charsets.UTF_8)
+        if (metadata.size > MAX_JSON) throw IOException("Settings too large")
+        val sink = object : FilterOutputStream(out) {
+            override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+            override fun close() = flush()
         }
-        zip.finish()
-        zip.flush()
+        ZipOutputStream(sink).use { zip ->
+            checkActive()
+            zip.putNextEntry(ZipEntry(JSON_ENTRY))
+            zip.write(metadata)
+            zip.closeEntry()
+            if (picture != null) {
+                zip.putNextEntry(ZipEntry(WALLPAPER_ENTRY))
+                picture.chunks(MAX_WALLPAPER, checkActive) { data, size -> zip.write(data, 0, size) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /** Check the directory, expected sizes and CRCs of a freshly staged file without loading its picture. */
+    fun verify(file: File, pictureSize: Long?, checkActive: () -> Unit = {}) {
+        ZipFile(file).use { zip ->
+            if ((zip.getEntry(JSON_ENTRY)?.size ?: 0) !in 1L..MAX_JSON ||
+                zip.getEntry(WALLPAPER_ENTRY)?.size != pictureSize ||
+                zip.size() != (if (pictureSize == null) 1 else 2)
+            ) throw IOException("Incomplete backup")
+        }
+        file.inputStream().buffered(BUFFER).use { source ->
+            ZipInputStream(source).use { zip ->
+                fun next(name: String, limit: Long) {
+                    if (zip.nextEntry?.name != name) throw IOException("Missing entry")
+                    zip.chunks(limit, checkActive) { _, _ -> }
+                    zip.closeEntry()
+                }
+                next(JSON_ENTRY, MAX_JSON)
+                if (pictureSize != null) next(WALLPAPER_ENTRY, MAX_WALLPAPER)
+            }
+        }
     }
 
     /** The backup in [input], or null when it is not one Kiri can read. */
@@ -208,5 +253,20 @@ object BackupFile {
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
+    }
+}
+
+private const val BUFFER = 64 * 1024
+
+private inline fun InputStream.chunks(limit: Long, checkActive: () -> Unit, use: (ByteArray, Int) -> Unit) {
+    val buffer = ByteArray(BUFFER)
+    var left = limit
+    while (true) {
+        checkActive()
+        val size = read(buffer)
+        if (size < 0) break
+        left -= size
+        if (left < 0) throw IOException("Entry too large")
+        use(buffer, size)
     }
 }
