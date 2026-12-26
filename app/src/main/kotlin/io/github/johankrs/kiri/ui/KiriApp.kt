@@ -216,6 +216,8 @@ import io.github.johankrs.kiri.ui.theme.kiriSheet
 import io.github.johankrs.kiri.ui.theme.spec
 import io.github.johankrs.kiri.ui.tv.TvHome
 import io.github.johankrs.kiri.ui.tv.TvHomeActions
+import io.github.johankrs.kiri.ui.tv.TvUndo
+import io.github.johankrs.kiri.core.RecentEdit
 import io.github.johankrs.kiri.ui.tv.TvHomePreview
 import io.github.johankrs.kiri.ui.widgets.PackageIcon
 import io.github.johankrs.kiri.ui.widgets.PlacedWidget
@@ -1096,10 +1098,26 @@ fun KiriApp(
         }
     }
     val placeAgain: (Int, AppWidgetProviderInfo) -> Unit = { old, info -> widgetSetup.placeAgain(old, info) }
+    val recent = rememberRecentEdits()
+    val undoTimeout = editTimeout()
+    fun offer(edit: RecentEdit?) = recent.offer(edit, undoTimeout)
+    fun undo(edit: RecentEdit, after: () -> Unit = {}) {
+        if (!recent.take(edit)) return
+        scope.launch {
+            val restored = try {
+                settings.undo(edit)
+            } catch (_: java.io.IOException) {
+                false
+            }
+            if (restored) after()
+            else android.widget.Toast.makeText(context, R.string.recent_conflict, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // A widget of another app that leaves the home screen is also handed back to Android.
     val removeItem: (HomeItem) -> Unit = { item ->
         scope.launch {
-            settings.removeFromHome(homeProfile, item.content, isInstalled)
+            offer(settings.removeFromHome(homeProfile, item.content, isInstalled))
             val gone = (item.content as? ItemContent.AppWidget)?.appWidgetId ?: return@launch
             // Only once no arrangement shows it any more; when that cannot be told, it stays.
             val inUse = settings.appWidgetIdsInUse() ?: return@launch
@@ -1128,23 +1146,23 @@ fun KiriApp(
     val iconLook = loaded.iconSettings.look
     // What the TV's home screen does: the same as anywhere else in Kiri, by remote.
     val launchNow by rememberUpdatedState(launch)
-    val tvActions = remember(repository, settings, tvInputs) {
+    val tvActions = remember(repository, settings, tvInputs, recent, undoTimeout) {
         TvHomeActions(
             launch = { app, banner -> launchNow(app, banner) },
             watch = { input ->
                 tvInputs?.watchIntents(input).orEmpty().any { intent -> runCatching { context.startActivity(intent) }.isSuccess }
             },
             openSettings = { push(Screen.SETTINGS) },
-            editHome = { start, change -> scope.launch { settings.editTvHome(start, change) } },
+            editHome = { start, change -> scope.launch { offer(settings.editTvHome(start, change)) } },
             setBanner = { item, banner -> scope.launch { settings.setTvBanner(item, banner) } },
             setAppName = { app, name -> scope.launch { settings.setAppName(app.key, name) } },
             setInputName = { input, name -> scope.launch { settings.setTvInputName(input.id, name) } },
-            hide = { app -> scope.launch { settings.setAppHidden(app.key, true) } },
+            hide = { app -> scope.launch { offer(settings.setAppHidden(app.key, true)) } },
             info = { app -> systemAction(app, repository.infoIntent(app)) },
             store = { app -> systemAction(app, *repository.storeIntents(app).toTypedArray()) },
             uninstall = { app -> systemAction(app, repository.uninstallIntent(app)) },
             canUninstall = { app -> repository.canUninstall(app) },
-            editWidgets = { change -> scope.launch { settings.editTvWidgets(change) } },
+            editWidgets = { change -> scope.launch { offer(settings.editTvWidgets(change)) } },
             openWidgetSettings = { kind ->
                 if (kind == TvWidgetKind.MARKET) {
                     openWidgetId = MarketWidgetSpec.SPEC.id
@@ -1261,7 +1279,7 @@ fun KiriApp(
                 }
                 .onPreviewKeyEvent { event ->
                     // The Menu key of a remote or keyboard opens settings.
-                    if (event.key == Key.Menu && event.type == KeyEventType.KeyUp && !settingsOpen) {
+                    if (event.key == Key.Menu && event.type == KeyEventType.KeyUp && !settingsOpen && root != Screen.TV_HOME) {
                         push(Screen.SETTINGS)
                         true
                     } else {
@@ -1418,6 +1436,9 @@ fun KiriApp(
                             homeTick = homeTick,
                             actions = tvActions,
                             marketRows = tvMarketRows,
+                            undo = recent.current?.let { edit ->
+                                edit.tvKey?.let { key -> TvUndo(key, edit.hidden) { after -> undo(edit, after) } }
+                            },
                         )
                     }
                     // The drawer is always there, waiting out of sight, so that opening it only
@@ -2259,7 +2280,7 @@ fun KiriApp(
                         homeLayout.contains(content) ->
                             MenuAction(stringResource(R.string.action_remove_from_home), Glyph.CLOSE) {
                                 closeMenu()
-                                scope.launch { settings.removeFromHome(homeProfile, content, isInstalled) }
+                                scope.launch { offer(settings.removeFromHome(homeProfile, content, isInstalled)) }
                             }
 
                         else -> MenuAction(stringResource(R.string.action_add_to_home), Glyph.PLUS) {
@@ -2285,7 +2306,7 @@ fun KiriApp(
                         MenuAction(stringResource(R.string.action_hide_app), Glyph.HIDE) {
                             closeMenu()
                             drawerLift[0] = null
-                            scope.launch { settings.setAppHidden(app.key, true) }
+                            scope.launch { offer(settings.setAppHidden(app.key, true)) }
                         }
                     }
                     // What the system does with the app, side by side at the bottom.
@@ -2586,6 +2607,10 @@ fun KiriApp(
                     speed = motion.stiffnessScale,
                     header = if (menuApp != null || menuPackage != null || menuFolder != null) header else null,
                 )
+            } else if ((current == Screen.HOME || current == Screen.DRAWER) && carry == null) {
+                recent.current?.let { edit ->
+                    UndoPill(edit.hidden, { undo(edit) }, Modifier.align(Alignment.BottomCenter))
+                }
             }
         }
     }

@@ -257,4 +257,10 @@
     <string name="tv_index_first">Start</string>
     <string name="tv_index_last">End</string>
     <string name="tv_index_hint">← → Choose a letter  ·  OK to jump  ·  Back to cancel</string>
+    <string name="action_undo">Undo</string>
+    <string name="recent_hidden">App hidden</string>
+    <string name="recent_removed">Removed from Home</string>
+    <string name="recent_conflict">The layout changed. Undo is no longer available.</string>
+    <string name="recent_undone">Restored to its previous position</string>
+    <string name="tv_recent_undo">%1$s  ·  Menu or hold OK to undo</string>
 </resources>

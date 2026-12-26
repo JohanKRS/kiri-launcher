@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -65,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.scrollToIndex
 import androidx.compose.ui.semantics.semantics
@@ -165,6 +168,9 @@ internal fun inputArt(banner: TvBanner?, input: TvInput, name: String): BannerAr
     return BannerArt.Drawn(own.glyph, own.color, name, input.ownName)
 }
 
+/** Offers one action without taking DPAD focus away from the next available card. */
+class TvUndo(val key: String, val hidden: Boolean, val perform: (after: () -> Unit) -> Unit)
+
 /** What the TV's home screen asks of the launcher. */
 class TvHomeActions(
     /** Opens an app; the rectangle is where its banner is on the screen, in pixels, when known. */
@@ -239,6 +245,7 @@ fun TvHome(
     actions: TvHomeActions,
     marketRows: @Composable () -> List<MarketRow>?,
     modifier: Modifier = Modifier,
+    undo: TvUndo? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -340,6 +347,44 @@ fun TvHome(
         }
     }
     val say: (String) -> Unit = { toast = Toast(it) }
+    var restored by remember { mutableStateOf<String?>(null) }
+    val canUndo = undo != null && active && moving == null && jumping == null &&
+        (layer == TvLayer.HOME || layer == TvLayer.ALL)
+    fun undoLast() {
+        val action = undo ?: return
+        val origin = layer
+        action.perform {
+            pending = null
+            pendingWidgets = null
+            if (origin == layer) restored = action.key
+            say(context.getString(R.string.recent_undone))
+        }
+    }
+    // DataStore confirms a write before its snapshot necessarily reaches this composition.
+    LaunchedEffect(restored, shown, widgets, allKeys, layer) {
+        val key = restored ?: return@LaunchedEffect
+        when {
+            layer == TvLayer.ALL && key in allKeys -> selectAll(allKeys.indexOf(key))
+            layer == TvLayer.HOME && widgets.byKey(key) != null -> {
+                widgetFocus = key
+                onGear = false
+            }
+            layer == TvLayer.HOME && shown.any { it.key == key } -> {
+                widgetFocus = null
+                focusKey = key
+                onGear = false
+            }
+            else -> return@LaunchedEffect
+        }
+        restored = null
+    }
+    LaunchedEffect(restored) {
+        if (restored != null) {
+            delay(1200)
+            restored = null
+        }
+    }
+    LaunchedEffect(undo?.key) { if (undo != null) toast = null }
     var resetTick by remember { mutableIntStateOf(0) }
     val scroll = remember { floatArrayOf(0f) }
     val resetFocus = {
@@ -394,6 +439,12 @@ fun TvHome(
                 if (!active) return@onKeyEvent false
                 // The banners faded back: a key brings them back, and does only that.
                 if (rest.wake(event)) return@onKeyEvent true
+                if (event.key == Key.Menu) {
+                    if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) {
+                        if (canUndo) undoLast() else actions.openSettings()
+                    }
+                    return@onKeyEvent true
+                }
                 val key = event.tvKey() ?: return@onKeyEvent false
                 val handler = keys.screen ?: keys.panel
                 if (key == TvKey.OK) {
@@ -571,11 +622,12 @@ fun TvHome(
                 hold = {
                     val widget = widgets.byKey(widgetFocus)
                     when {
-                        onGear -> Unit
+                        onGear -> if (canUndo) undoLast()
                         widget != null -> openWidgetMenu(widget, widgetBoxes)
                         else -> {
                             val item = shown.getOrNull(focusIndex)
-                            if (item != null) openMenu(item, TvLayer.HOME, placement.boxes[focusIndex])
+                            if (canUndo && item?.item == null) undoLast()
+                            else if (item != null) openMenu(item, TvLayer.HOME, placement.boxes[focusIndex])
                         }
                     }
                 },
@@ -637,6 +689,7 @@ fun TvHome(
                     val item = allList.getOrNull(allFocus)
                     val box = allBox(allFocus, allPlaced)
                     if (item != null && box != null) openMenu(item, TvLayer.ALL, box)
+                    else if (canUndo) undoLast()
                 },
                 move = move@{ direction ->
                     val from = allPlaced.tiles.getOrNull(allFocus) ?: return@move
@@ -749,6 +802,12 @@ fun TvHome(
                 }
             }
             val openMenu = menu
+            val undoEntry = if (undo != null && openMenu != null) {
+                MenuEntry("undo", stringResource(R.string.action_undo), TvIcons.UNDO) {
+                    closeMenu()
+                    undoLast()
+                }
+            } else null
             val menuWidget = openMenu?.let { widgets.byKey(it.key) }
             if (openMenu != null && menuWidget != null) {
                 val kind = menuWidget.kind
@@ -783,6 +842,7 @@ fun TvHome(
                             menu = MenuOpen(ADD_WIDGET, TvLayer.HOME, openMenu.anchor)
                         })
                     }
+                    if (undoEntry != null) add(undoEntry)
                 }
                 TvMenu(
                     open = openMenu,
@@ -862,6 +922,7 @@ fun TvHome(
                                 say(context.getString(R.string.tv_toast_hidden, item.name))
                             })
                         }
+                        if (undoEntry != null) add(undoEntry)
                     }
                     val quick = if (item.app == null) {
                         emptyList()
@@ -915,7 +976,10 @@ fun TvHome(
                     )
                 }
             }
-            ToastPill(toast?.text)
+            if (canUndo && toast == null) {
+                val result = stringResource(if (undo.hidden) R.string.recent_hidden else R.string.recent_removed)
+                ToastPill(stringResource(R.string.tv_recent_undo, result), ::undoLast)
+            } else ToastPill(toast?.text)
         }
     }
 }
@@ -1200,7 +1264,8 @@ private fun clockText(context: android.content.Context): String =
     DateFormat.getTimeFormat(context).format(Date())
 
 @Composable
-private fun ToastPill(text: String?) {
+private fun ToastPill(text: String?, undo: (() -> Unit)? = null) {
+    val label = stringResource(R.string.action_undo)
     val units = LocalTvUnits.current
     val shown = remember { mutableStateOf(text) }
     if (text != null) shown.value = text
@@ -1213,7 +1278,10 @@ private fun ToastPill(text: String?) {
             style = TextStyle(fontFamily = TvFont, fontSize = units.sp(15f), color = Color.White),
             modifier = Modifier
                 .padding(bottom = units.dp(26f))
-                .semantics { liveRegion = LiveRegionMode.Polite }
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    if (undo != null) onClick(label) { undo(); true }
+                }
                 .graphicsLayer {
                     alpha = seen
                     translationY = units.px(14f) * (1f - seen)

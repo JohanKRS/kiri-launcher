@@ -22,6 +22,7 @@ import io.github.johankrs.kiri.core.GridField
 import io.github.johankrs.kiri.core.GridProfile
 import io.github.johankrs.kiri.core.GridSpec
 import io.github.johankrs.kiri.core.HiddenApps
+import io.github.johankrs.kiri.core.RecentEdit
 import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.backup.BackupPlan
 import io.github.johankrs.kiri.core.backup.StoredValue
@@ -127,8 +128,7 @@ data class PictureLook(
 
 /** The launcher's saved settings. Which keys exist and what they mean is decided in `core`. */
 @Stable
-class SettingsStore private constructor(context: Context) {
-    private val store = context.applicationContext.settingsDataStore
+class SettingsStore internal constructor(private val store: DataStore<Preferences>) {
 
     private val stringKeys = ConcurrentHashMap<String, Preferences.Key<String>>()
     private val intKeys = ConcurrentHashMap<String, Preferences.Key<Int>>()
@@ -276,8 +276,10 @@ class SettingsStore private constructor(context: Context) {
     }
 
     /** Takes [content] off the home screen, in both orientations. */
-    suspend fun removeFromHome(profile: GridProfile, content: ItemContent, isInstalled: InstalledCheck) {
+    suspend fun removeFromHome(profile: GridProfile, content: ItemContent, isInstalled: InstalledCheck): RecentEdit? {
+        var edit: RecentEdit? = null
         store.edit { preferences ->
+            val before = preferences.dump()
             val current = preferences.readHomeLayout(profile).visibleOn(preferences.readGridSize(profile), isInstalled)
             preferences[homeLayoutKey(profile)] = HomeLayoutCodec.encode(current.without(content))
 
@@ -285,7 +287,10 @@ class SettingsStore private constructor(context: Context) {
             HomeLayoutCodec.decode(preferences[homeLayoutKey(other)])?.let { saved ->
                 preferences[homeLayoutKey(other)] = HomeLayoutCodec.encode(saved.without(content))
             }
+            // External widgets release an Android binding immediately and cannot just be reinserted.
+            if (content !is ItemContent.AppWidget) edit = RecentEdit.between(before, preferences.dump())
         }
+        return edit
     }
 
     /**
@@ -529,13 +534,15 @@ class SettingsStore private constructor(context: Context) {
      * folder it was on, in both orientations; shown again, it comes back to the drawer only,
      * like a newly installed app.
      */
-    suspend fun setAppHidden(appKey: String, hidden: Boolean) {
+    suspend fun setAppHidden(appKey: String, hidden: Boolean): RecentEdit? {
+        var edit: RecentEdit? = null
         store.edit { preferences ->
             val key = boolKey(HiddenApps.storageKey(appKey))
             if (!hidden) {
                 preferences.remove(key)
                 return@edit
             }
+            val before = preferences.dump()
             preferences[key] = true
             val app = ItemContent.App(appKey)
             for ((layoutKey, value) in preferences.asMap().entries.toList()) {
@@ -550,7 +557,9 @@ class SettingsStore private constructor(context: Context) {
                 val without = tvHome.without(TvItem.App(appKey))
                 if (without != tvHome) preferences[KEY_TV_HOME] = TvHomeItems.encode(without)
             }
+            edit = RecentEdit.between(before, preferences.dump(), hidden = true, tvKey = TvItem.App(appKey).key)
         }
+        return edit
     }
 
     /** How the TV's home screen looks as a whole. */
@@ -577,12 +586,22 @@ class SettingsStore private constructor(context: Context) {
      * Changes what is on the TV's home screen by [change], from what is saved now; [start] is
      * what it is while nothing was saved yet. Two changes in a row never undo each other.
      */
-    suspend fun editTvHome(start: TvHomeItems, change: (TvHomeItems) -> TvHomeItems) {
+    suspend fun editTvHome(start: TvHomeItems, change: (TvHomeItems) -> TvHomeItems): RecentEdit? {
+        var edit: RecentEdit? = null
         store.edit { preferences ->
             val now = TvHomeItems.decode(preferences[KEY_TV_HOME]) ?: start
             val next = change(now)
+            if (next.items.size < now.items.size) {
+                val removed = now.items.singleOrNull { it !in next }
+                if (removed != null) edit = RecentEdit.between(
+                    mapOf(TvHomeItems.KEY to StoredValue.Text(TvHomeItems.encode(now))),
+                    mapOf(TvHomeItems.KEY to StoredValue.Text(TvHomeItems.encode(next))),
+                    tvKey = removed.key,
+                )
+            }
             if (next != now || preferences[KEY_TV_HOME] == null) preferences[KEY_TV_HOME] = TvHomeItems.encode(next)
         }
+        return edit
     }
 
     /** The banner of one place of the TV's home screen; null goes back to what it has by itself. */
@@ -599,12 +618,32 @@ class SettingsStore private constructor(context: Context) {
     }
 
     /** Changes the widgets over the TV's home screen by [change], from what is saved now. */
-    suspend fun editTvWidgets(change: (TvWidgets) -> TvWidgets) {
+    suspend fun editTvWidgets(change: (TvWidgets) -> TvWidgets): RecentEdit? {
+        var edit: RecentEdit? = null
         store.edit { preferences ->
             val now = TvWidgets.decode(preferences[KEY_TV_WIDGETS])
             val next = change(now)
-            if (next != now) preferences[KEY_TV_WIDGETS] = TvWidgets.encode(next)
+            val removed = now.list.singleOrNull { !next.has(it.kind) }
+            if (removed != null) {
+                val before = preferences.dump()
+                preferences[KEY_TV_WIDGETS] = TvWidgets.encode(next)
+                edit = RecentEdit.between(before, preferences.dump(), tvKey = removed.key)
+            } else if (next != now) preferences[KEY_TV_WIDGETS] = TvWidgets.encode(next)
         }
+        return edit
+    }
+
+    /** Check and revert atomically. Do not replace settings outside the edit or the backup undo file. */
+    suspend fun undo(edit: RecentEdit): Boolean {
+        var restored = false
+        store.edit { preferences ->
+            if (!edit.canUndo(preferences.dump())) return@edit
+            for ((name, value) in edit.previous) {
+                if (value == null) preferences.remove(strKey(name)) else preferences.write(name, value)
+            }
+            restored = true
+        }
+        return restored
     }
 
     /**
@@ -709,17 +748,21 @@ class SettingsStore private constructor(context: Context) {
         }
         for ((name, value) in values) {
             if (now[name] == value.raw) continue
-            // Keys are told apart by name only: a setting saved before as another kind of value
-            // is replaced, not kept beside it.
-            when (value) {
-                is StoredValue.Text -> this[strKey(name)] = value.value
-                is StoredValue.Whole -> this[intKey(name)] = value.value
-                is StoredValue.Flag -> this[boolKey(name)] = value.value
-                is StoredValue.Big -> this[longPreferencesKey(name)] = value.value
-                is StoredValue.Fraction -> this[floatPreferencesKey(name)] = value.value
-                is StoredValue.Precise -> this[doublePreferencesKey(name)] = value.value
-                is StoredValue.Texts -> this[stringSetPreferencesKey(name)] = value.value
-            }
+            write(name, value)
+        }
+    }
+
+    private fun MutablePreferences.write(name: String, value: StoredValue) {
+        // Keys are told apart by name only: a setting saved before as another kind of value
+        // is replaced, not kept beside it.
+        when (value) {
+            is StoredValue.Text -> this[strKey(name)] = value.value
+            is StoredValue.Whole -> this[intKey(name)] = value.value
+            is StoredValue.Flag -> this[boolKey(name)] = value.value
+            is StoredValue.Big -> this[longPreferencesKey(name)] = value.value
+            is StoredValue.Fraction -> this[floatPreferencesKey(name)] = value.value
+            is StoredValue.Precise -> this[doublePreferencesKey(name)] = value.value
+            is StoredValue.Texts -> this[stringSetPreferencesKey(name)] = value.value
         }
     }
 
@@ -874,7 +917,7 @@ class SettingsStore private constructor(context: Context) {
         private var instance: SettingsStore? = null
 
         fun of(context: Context): SettingsStore = instance ?: synchronized(this) {
-            instance ?: SettingsStore(context.applicationContext).also { instance = it }
+            instance ?: SettingsStore(context.applicationContext.settingsDataStore).also { instance = it }
         }
     }
 }

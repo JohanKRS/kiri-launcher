@@ -254,4 +254,10 @@
     <string name="tv_index_first">Início</string>
     <string name="tv_index_last">Fim</string>
     <string name="tv_index_hint">← → Escolher uma letra  ·  OK para ir  ·  Voltar para cancelar</string>
+    <string name="action_undo">Desfazer</string>
+    <string name="recent_hidden">App oculto</string>
+    <string name="recent_removed">Removido da tela inicial</string>
+    <string name="recent_conflict">A organização mudou. Já não é possível desfazer.</string>
+    <string name="recent_undone">Item recuperado na posição anterior</string>
+    <string name="tv_recent_undo">%1$s  ·  Menu ou segure OK para desfazer</string>
 </resources>

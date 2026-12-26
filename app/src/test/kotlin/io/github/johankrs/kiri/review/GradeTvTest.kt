@@ -14,6 +14,7 @@ import io.github.johankrs.kiri.core.tv.*
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.tv.TvHome
 import io.github.johankrs.kiri.ui.tv.TvHomeActions
+import io.github.johankrs.kiri.ui.tv.TvUndo
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -37,6 +38,7 @@ class GradeTvTest {
         look = TvLook(wallpaper = TvWallpaper.AURORA)))
     private val abertos = mutableListOf<String>()
     private val ocultos = mutableListOf<String>()
+    private val desfazer = mutableStateOf<TvUndo?>(null)
     private val acoes = TvHomeActions(
         launch = { app, _ -> abertos += app.label },
         watch = {false}, openSettings = {}, editHome = {_,_->},
@@ -57,7 +59,7 @@ class GradeTvTest {
         regra.setContent {
             KiriTheme(dark = true) {
                 TvHome(apps = lista.value, inputs = entradas, tvAppKeys = emptySet(), tv = tela.value,
-                    repository = null, active = true, homeTick = 0, actions = acoes, marketRows = { null })
+                    repository = null, active = true, homeTick = 0, actions = acoes, marketRows = { null }, undo = desfazer.value)
             }
         }
         regra.waitForIdle()
@@ -132,6 +134,30 @@ class GradeTvTest {
         regra.onNodeWithContentDescription("S").performSemanticsAction(SemanticsActions.OnClick)
         regra.waitForIdle()
         regra.onNodeWithContentDescription("Sol, App").assertIsSelected()
+    }
+
+    @Test fun desfazerDoControleRecuperaUltimoSemRoubarFoco() {
+        carregar(8)
+        val inicio = lista.value
+        tecla(KEYCODE_DPAD_CENTER)
+        tecla(KEYCODE_DPAD_DOWN)
+        tecla(KEYCODE_DPAD_RIGHT)
+        regra.runOnIdle {
+            lista.value = inicio.dropLast(1)
+            desfazer.value = TvUndo(TvItem.App(inicio.last().key).key, true) { depois ->
+                lista.value = inicio
+                desfazer.value = null
+                depois()
+            }
+        }
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Canal 007, App").assertIsSelected()
+        regra.onNodeWithText("segure OK", substring = true).assertHasClickAction()
+        capturar("tv-desfazer")
+        tecla(KEYCODE_MENU)
+        regra.onNodeWithContentDescription("Canal 008, App").assertIsSelected()
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 008"), abertos)
     }
 
     @Test fun esconderUltimoMantemControle() {

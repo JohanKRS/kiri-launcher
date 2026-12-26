@@ -97,6 +97,7 @@ internal fun glyphLines(glyph: TvGlyph): String = when (glyph) {
 
 /** The small drawings of the TV's menus and screens, on a 24 by 24 box. */
 internal object TvIcons {
+    const val UNDO = "M9 5L3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"
     const val MOVE = "M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"
     const val EDIT = "M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z M13.5 7l3 3"
     const val REMOVE = "M6 6l12 12M18 6L6 18"
