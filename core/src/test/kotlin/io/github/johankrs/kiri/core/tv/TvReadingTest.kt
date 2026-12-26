@@ -1,6 +1,8 @@
 package io.github.johankrs.kiri.core.tv
 
+import io.github.johankrs.kiri.core.look.GlassLevel
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -14,6 +16,17 @@ class TvReadingTest {
         assertEquals(TvReading(), TvReading.decode(null))
         assertEquals(TvReading(), TvReading.decode("bad value"))
         assertEquals(TvReading(0, true, 5), TvReading.decode("-1,1,100"))
+    }
+
+    @Test fun previewExplainsTheOutlineOnlyWhenThereIsNoOtherCue() {
+        val quiet = TvLook(focusRing = 0, focusZoom = 0, shadow = GlassLevel.OFF, names = TvNameShow.NEVER)
+        assertTrue(quiet.needsFocusOutline)
+        assertTrue(quiet.copy(names = TvNameShow.ALWAYS).needsFocusOutline)
+        assertFalse(quiet.copy(names = TvNameShow.FOCUS).needsFocusOutline)
+        assertFalse(quiet.copy(shadow = GlassLevel.LIGHT).needsFocusOutline)
+        assertFalse(quiet.copy(focusZoom = 1).needsFocusOutline)
+        assertFalse(quiet.copy(focusRing = 1).needsFocusOutline)
+        assertFalse(quiet.copy(reading = TvReading(contrast = true)).needsFocusOutline)
     }
 
     @Test fun atEitherEndTheWholeFocusAndLargeNameFitInsideTheSafeArea() {

@@ -153,6 +153,10 @@ data class TvLook(
     /** How thick the line round what has the focus is, in units of the TV's 960 wide screen: 0 is none. */
     val ringWidth: Float get() = if (reading.contrast) RING_WIDTHS.last() else RING_WIDTHS[focusRing.coerceIn(RINGS)]
 
+    /** Keep a visible selection when all four ways of telling banners apart are off. */
+    val needsFocusOutline: Boolean
+        get() = ringWidth == 0f && zoomShare == 0f && shadowAmount == 0f && names != TvNameShow.FOCUS
+
     /** After how many minutes left alone the banners fade back; null when they never do. */
     val restMinutes: Int? get() = REST_MINUTES[rest.coerceIn(RESTS)].takeIf { it > 0 }
 

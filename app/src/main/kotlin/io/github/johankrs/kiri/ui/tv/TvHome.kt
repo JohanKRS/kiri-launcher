@@ -1071,6 +1071,7 @@ private fun TvBanners(
                 moving = moving == item.key,
                 focusScale = placement.focusScale,
                 names = look.names,
+                needsOutline = look.needsFocusOutline,
                 carousel = carousel,
                 origin = origin,
                 animatedOrigin = animatedOrigin,
@@ -1093,6 +1094,7 @@ private fun BannerSlot(
     moving: Boolean,
     focusScale: Float,
     names: TvNameShow,
+    needsOutline: Boolean,
     carousel: Boolean,
     origin: Float,
     animatedOrigin: State<Float>,
@@ -1128,8 +1130,7 @@ private fun BannerSlot(
     // White through: a see-through one looked grey on a white banner.
     val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White
     // Moving must stay distinct. Also provide a cue when all other focus cues are off.
-    val needsCue = focusScale <= 1f && shadow == 0f && names != TvNameShow.FOCUS
-    val ringWidth = LocalFocusRing.current.let { if ((moving || needsCue) && it == 0f) TvLook().ringWidth else it }
+    val ringWidth = LocalFocusRing.current.let { if ((moving || needsOutline) && it == 0f) TvLook().ringWidth else it }
     val round = LocalBannerRound.current
     Box(
         Modifier
@@ -1172,7 +1173,7 @@ private fun BannerSlot(
                         drawContent()
                         // Over the banner, a little into its edge (see RING_INTO).
                         if (r > 0f && line > 0f) {
-                            focusRing(ringColor.copy(alpha = ringColor.alpha * r), size, corner, line, units.px(RING_INTO), units.reading.contrast)
+                            focusRing(ringColor.copy(alpha = ringColor.alpha * r), size, corner, line, units.px(RING_INTO), units.reading.contrast || needsOutline)
                         }
                     }
                 },

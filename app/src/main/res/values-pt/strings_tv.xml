@@ -76,6 +76,8 @@
     <string name="tv_look_size">Tamanho dos banners</string>
     <string name="tv_look_gap">Espaço entre os banners</string>
     <string name="tv_look_zoom">Zoom no foco</string>
+    <string name="tv_look_focus_hint">Quando não há outro sinal de foco, um contorno fino mostra qual app o botão OK vai abrir.</string>
+    <string name="tv_look_contrast_hint">Leitura na sala usa um contorno duplo. Desative o alto contraste para usar a largura de borda escolhida.</string>
     <string name="tv_look_ring">Borda do foco</string>
     <string name="tv_look_corners">Cantos dos banners</string>
     <string name="tv_corners_square">Retos</string>

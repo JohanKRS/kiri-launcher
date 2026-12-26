@@ -137,7 +137,7 @@ fun TvScreenSettings(
                         .weight(1.15f)
                         .fillMaxHeight()
                         .padding(bottom = 16.dp),
-                ) { Preview(preview) }
+                ) { Preview(draft, preview) }
                 controls(
                     Modifier
                         .weight(1f)
@@ -145,7 +145,7 @@ fun TvScreenSettings(
                 )
             }
         } else {
-            Preview(preview)
+            Preview(draft, preview)
             Spacer(Modifier.height(12.dp))
             controls(
                 Modifier
@@ -158,14 +158,28 @@ fun TvScreenSettings(
 
 /** The TV's home screen small, 16:9, as it is now. */
 @Composable
-private fun Preview(preview: @Composable (Modifier) -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(18.dp))
-            .clearAndSetSemantics { },
-    ) { preview(Modifier) }
+private fun Preview(look: TvLook, preview: @Composable (Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(18.dp))
+                .clearAndSetSemantics { },
+        ) { preview(Modifier) }
+        val note = when {
+            look.needsFocusOutline -> R.string.tv_look_focus_hint
+            look.reading.contrast -> R.string.tv_look_contrast_hint
+            else -> null
+        }
+        if (note != null) {
+            BasicText(
+                text = stringResource(note),
+                style = KiriType.caption.copy(color = KiriTheme.colors.onSurface),
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
+    }
 }
 
 @Composable
