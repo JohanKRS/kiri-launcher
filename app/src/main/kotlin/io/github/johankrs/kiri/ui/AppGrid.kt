@@ -82,7 +82,7 @@ import io.github.johankrs.kiri.ui.theme.kiriGlassPlate
 import kotlin.math.roundToInt
 
 /** Use the same pixel rounding in the grid and its settings preview. */
-internal val DrawerTouchWidth = 48.dp
+internal val DrawerTouchTarget = 48.dp
 
 /**
  * A scrolling grid of apps laid out by [spec].
@@ -119,11 +119,14 @@ fun AppGrid(
         // 48 dp per column, give that width back to the apps. Leave the saved value intact.
         val density = LocalDensity.current
         val marginPx = with(density) {
-            val room = (constraints.maxWidth - spec.columns * DrawerTouchWidth.roundToPx()).coerceAtLeast(0)
+            val room = (constraints.maxWidth - spec.columns * DrawerTouchTarget.roundToPx()).coerceAtLeast(0)
             minOf(spec.marginHorizontalDp.dp.roundToPx(), room / 2)
         }
         val margin = with(density) { marginPx.toDp() }
         val cellWidthPx = (constraints.maxWidth - 2 * marginPx) / spec.columns
+        // Leave space between adjacent names, never between their tap targets.
+        val labelInset = with(density) { minOf(2.dp.roundToPx(), cellWidthPx / 12).toDp() }
+        val labelRoomPx = cellWidthPx - 2 * with(density) { labelInset.roundToPx() }
         // Only the drawer scrolls. Fit names as their items enter the lazy grid and let
         // each row use its own tallest label. The fixed home grid still measures as a unit.
         val fitter = rememberTextMeasurer(cacheSize = 64)
@@ -159,8 +162,8 @@ fun AppGrid(
             }
             items(apps, key = { it.key }) { app ->
                 val fitted = if (spec.showLabels) {
-                    remember(app.label, labelStyle, cellWidthPx, fitter, density) {
-                        fitter.fitLabel(app.label, labelStyle, cellWidthPx)
+                    remember(app.label, labelStyle, labelRoomPx, fitter, density) {
+                        fitter.fitLabel(app.label, labelStyle, labelRoomPx)
                     }
                 } else null
                 AppCell(
@@ -173,7 +176,8 @@ fun AppGrid(
                     onClick = { bounds -> onLaunch(app, bounds) },
                     onLongClick = if (onLongPress != null) { { bounds: Rect -> onLongPress(app, bounds) } } else null,
                     fittedLabelStyle = fitted,
-                    modifier = Modifier.itemMove(move),
+                    labelInset = labelInset,
+                    modifier = Modifier.itemMove(move).heightIn(min = DrawerTouchTarget),
                 )
             }
         }
@@ -432,6 +436,7 @@ internal fun AppCell(
     modifier: Modifier = Modifier,
     onLongClick: ((iconBounds: Rect) -> Unit)? = null,
     fittedLabelStyle: TextStyle? = null,
+    labelInset: Dp = 0.dp,
 ) {
     val iconSizePx = with(LocalDensity.current) { spec.iconSizeDp.dp.roundToPx() }
     val icon by rememberAppIcon(app, repository, iconSizePx)
@@ -502,7 +507,7 @@ internal fun AppCell(
                 .fillMaxWidth()
                 .heightIn(min = labelHeight)
             if (fittedLabelStyle != null) {
-                BasicText(text = app.label, style = fittedLabelStyle, modifier = labelModifier)
+                BasicText(text = app.label, style = fittedLabelStyle, modifier = labelModifier.padding(horizontal = labelInset))
             } else {
                 AppLabel(text = app.label, style = labelStyle, modifier = labelModifier)
             }

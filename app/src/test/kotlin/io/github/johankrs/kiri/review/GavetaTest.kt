@@ -3,6 +3,8 @@ package io.github.johankrs.kiri.review
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -16,6 +18,7 @@ import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.ui.DrawerSurface
 import io.github.johankrs.kiri.ui.settings.GridSettingsScreen
 import io.github.johankrs.kiri.ui.theme.KiriTheme
+import io.github.johankrs.kiri.ui.theme.kiriSheet
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -90,12 +93,14 @@ class GavetaTest {
         val repo = preparar(21)
         regra.setContent {
             KiriTheme(dark = true) {
-                GridSettingsScreen(profile, original, { changes.add(it) }, {}, preview = { draft ->
-                    DrawerSurface(
-                        apps = dados.value, spec = draft, look = DrawerLook(), repository = repo,
-                        interactive = false, onLaunch = { _, _ -> },
-                    )
-                })
+                Box(Modifier.fillMaxSize().kiriSheet()) {
+                    GridSettingsScreen(profile, original, { changes.add(it) }, {}, preview = { draft ->
+                        DrawerSurface(
+                            apps = dados.value, spec = draft, look = DrawerLook(), repository = repo,
+                            interactive = false, onLaunch = { _, _ -> },
+                        )
+                    })
+                }
             }
         }
         regra.waitUntil(timeoutMillis = 12000) {
@@ -149,6 +154,29 @@ class GavetaTest {
         quadro("25-ultimo")
         regra.onNodeWithText("Um aplicativo com nome realmente extenso").performClick()
         regra.runOnIdle { assertEquals(listOf("Um aplicativo com nome realmente extenso"),log) }
+    }
+
+    @Test fun menorIconeSemNomeMantemUmAlvoInteiro() {
+        abrir(10)
+        regra.runOnIdle { grade.value = grade.value.copy(iconSizeDp = GridSpec.ICON_SIZE_DP.first, showLabels = false) }
+        val minimo = 48f * regra.activity.resources.displayMetrics.density
+        val itens = regra.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(10, itens.size)
+        assertTrue("Alvos da gaveta: $itens", itens.all { it.height >= minimo && it.width >= minimo })
+        assertTrue(itens[4].bottom <= itens[5].top)
+        regra.onNodeWithContentDescription("App 006").performClick()
+        regra.runOnIdle { assertEquals(listOf("App 006"), log) }
+    }
+
+    @Test fun textosDeColunasVizinhasDeixamUmIntervaloSemEncolherOAlvo() {
+        grade.value = grade.value.copy(marginHorizontalDp = GridSpec.MARGIN_DP.last)
+        abrir(10)
+        fun limite(rotulo: String) = regra.onNodeWithText(rotulo, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val esquerda = limite("App 001")
+        val direita = limite("App 002")
+        assertTrue(direita.left - esquerda.right >= 4f * regra.activity.resources.displayMetrics.density)
+        val celula = regra.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes().first()
+        assertTrue(celula.boundsInRoot.width >= 48f * regra.activity.resources.displayMetrics.density)
     }
 
     @Test fun semNomeContinuaAcessivel() {

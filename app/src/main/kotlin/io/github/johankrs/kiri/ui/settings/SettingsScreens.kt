@@ -62,7 +62,7 @@ import io.github.johankrs.kiri.core.look.MotionSettings
 import io.github.johankrs.kiri.core.look.ScreenTurn
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.data.WallpaperReading
-import io.github.johankrs.kiri.ui.DrawerTouchWidth
+import io.github.johankrs.kiri.ui.DrawerTouchTarget
 import io.github.johankrs.kiri.ui.SearchLink
 import io.github.johankrs.kiri.ui.actionLabel
 import io.github.johankrs.kiri.ui.gestureLabel
@@ -937,7 +937,7 @@ private fun GridControls(
 private fun DrawerColumnsHint(columns: Int) {
     val width = LocalWindowInfo.current.containerSize.width
     if (width <= 0) return
-    val limit = width / with(LocalDensity.current) { DrawerTouchWidth.roundToPx().coerceAtLeast(1) }
+    val limit = width / with(LocalDensity.current) { DrawerTouchTarget.roundToPx().coerceAtLeast(1) }
     if (columns <= limit) return
     val hint = if (limit < GridSpec.COLUMNS.first) {
         stringResource(R.string.grid_widen_window)
