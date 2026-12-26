@@ -457,6 +457,10 @@ fun RestoreScreen(
             }
 
             SectionTitle(stringResource(R.string.restore_section_parts))
+            if (opened.pictureBlocked) {
+                InfoCard(stringResource(R.string.backup_part_wallpaper), stringResource(R.string.restore_keep_large_picture))
+                Spacer(Modifier.height(8.dp))
+            }
             SettingsGroup {
                 for (part in opened.parts) {
                     ToggleCard(

@@ -68,6 +68,8 @@ class OpenedBackup internal constructor(
     private val missing: Map<String, String>,
     val widgetsToPlace: Int,
     val canRestorePicture: Boolean,
+    /** The local original exists but cannot safely be included in the undo file. */
+    val pictureBlocked: Boolean,
     val compare: (Set<BackupPart>) -> RestorePreview?,
     /** Icon packs its icons come from that are not installed here, by name. */
     val missingPacks: List<String>,
@@ -156,15 +158,17 @@ class Backups internal constructor(
             summary = BackupSummary.of(saved, plain, formFactor),
             hasMarket = plain.isNotEmpty(),
             hasKeys = secrets.isNotEmpty(),
-            hasWallpaper = hasReadablePicture(),
+            hasWallpaper = originalState() == Original.READABLE,
         )
     }
 
-    private suspend fun hasReadablePicture(): Boolean = try {
-        studio.openOriginal(BackupFile.MAX_WALLPAPER)?.use { true } == true
+    private enum class Original { ABSENT, READABLE, UNAVAILABLE }
+
+    private suspend fun originalState(): Original = try {
+        studio.openOriginal(BackupFile.MAX_WALLPAPER, forUndo = true)?.use { Original.READABLE } ?: Original.ABSENT
     } catch (failure: Exception) {
         if (failure is CancellationException) throw failure
-        false
+        Original.UNAVAILABLE
     }
 
     @Immutable
@@ -378,12 +382,13 @@ class Backups internal constructor(
     ): OpenedBackup {
         val backup = input.backup
         val packs = IconPacks(appContext).installed().mapTo(HashSet()) { it.packageName }
+        val original = if (input.hasPicture) originalState() else Original.ABSENT
         val parts = buildList {
             add(BackupPart.HOME)
             add(BackupPart.ICONS)
             add(BackupPart.HIDDEN)
             add(BackupPart.LOOK)
-            if (input.hasPicture) add(BackupPart.WALLPAPER)
+            if (input.hasPicture && original != Original.UNAVAILABLE) add(BackupPart.WALLPAPER)
             if (backup.market.isNotEmpty()) add(BackupPart.MARKET)
         }
         val current = settings.dumpAll()?.plus(APP_ICON to StoredValue.Text(appIcons.current().name))
@@ -395,8 +400,8 @@ class Backups internal constructor(
             missing = BackupSummary.allApps(backup.settings).filterNot(isInstalled)
                 .associateWith { key -> backup.names[key] ?: key.substringBefore('/') },
             widgetsToPlace = unboundWidgets(backup),
-            canRestorePicture = input.hasPicture && current != null && canReplay(current, backup) &&
-                hasReadablePicture(),
+            canRestorePicture = original == Original.READABLE && current != null && canReplay(current, backup),
+            pictureBlocked = original == Original.UNAVAILABLE,
             compare = { selected ->
                 if (current == null || plain == null) null
                 else RestorePreview.compare(current, plain, backup, selected, formFactor)
@@ -424,6 +429,7 @@ class Backups internal constructor(
         lock.withLock {
             if (this@Backups.opened !== opened) return@withLock null
             if (parts.isEmpty() && secrets == null) return@withLock null
+            if (BackupPart.WALLPAPER in parts && opened.pictureBlocked) return@withLock null
             // How things are now, to go back to. Without it, nothing is changed.
             val undo = make(emptyMap(), opened.backup.info.formFactor, password = null, forUndo = true) ?: return@withLock null
             val replacePicture = BackupPart.WALLPAPER in parts && opened.input.hasPicture
@@ -433,7 +439,7 @@ class Backups internal constructor(
             // The photo can disappear between preview and confirmation. Never silently weaken undo.
             if (replacePicture && opened.canRestorePicture && !replay) return@withLock null
             val kept = try {
-                val original = if (replacePicture) studio.openOriginal(BackupFile.MAX_WALLPAPER) else null
+                val original = if (replacePicture) studio.openOriginal(BackupFile.MAX_WALLPAPER, forUndo = true) else null
                 if (replacePicture && opened.canRestorePicture && original == null) return@withLock null
                 original.use { picture ->
                     BackupTransfer.stage(partial, undo, picture) { context.ensureActive() }
@@ -460,7 +466,7 @@ class Backups internal constructor(
                 }
                 withContext(Dispatchers.Main) { undoAt = now }
                 val report = applySafely {
-                    apply(opened.input, parts, secrets, screen, density)
+                    apply(opened.input, parts, secrets, screen, density, importAt = now)
                 }
                 if (report.sourceReplaced) {
                     notes.edit {
@@ -502,10 +508,14 @@ class Backups internal constructor(
         currentCoroutineContext().ensureActive()
         return withContext(NonCancellable) {
             val report = applySafely {
-                apply(
+                val restored = apply(
                     input, parts, backup.secrets.orEmpty(), screen, density,
                     sameDeviceUndo = true, applyImage = photo == WallpaperUndo.REAPPLY,
-                ).copy(
+                )
+                if (restoreSource && !input.hasPicture) {
+                    studio.undoFirstImport(backup.info.createdAt, savedIds)
+                }
+                restored.copy(
                     undone = true,
                     wallpaperNeedsChoice = photo == WallpaperUndo.MANUAL,
                     wallpaperKept = photo == WallpaperUndo.CHANGED_SINCE,
@@ -568,6 +578,7 @@ class Backups internal constructor(
         density: Float,
         sameDeviceUndo: Boolean = false,
         applyImage: Boolean = true,
+        importAt: Long? = null,
     ): RestoreReport {
         val backup = input.backup
         val picture = if (BackupPart.WALLPAPER in parts) input.rewindPicture() else null
@@ -582,7 +593,7 @@ class Backups internal constructor(
         var sourceReplaced = false
         if (picture != null) {
             val setup = WallpaperSetup.fromStored((backup.settings[WallpaperSetup.KEY] as? StoredValue.Text)?.value)
-            sourceReplaced = studio.restoreOriginal(picture)
+            sourceReplaced = studio.restoreOriginal(picture, importAt)
             wallpaperOk = sourceReplaced && (!applyImage || studio.apply(setup, screen, density))
             if (wallpaperOk && applyImage) WallpaperSource.of(appContext).changed()
         }

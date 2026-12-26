@@ -139,6 +139,88 @@ class RestoreFlowTest {
         assertContentEquals(green, studio.openOriginal(4096)?.use { it.readBytes() })
     }
 
+    @Test fun undoAfterFirstPhotoImportLeavesNoSourceForFutureBackups() = exercise {
+        val before = settings.dumpAll()
+        assertNull(studio.openOriginal(4096))
+        val imported = backups.restore(open(), setOf(BackupPart.WALLPAPER), null, IntSize.Zero, 1f)
+        assertTrue(assertNotNull(imported).sourceReplaced)
+        assertNotNull(studio.openOriginal(4096)).close()
+        // Recreate the manager and the studio, as after a restart.
+        val next = WallpaperStudio(context)
+        val reopened = Backups(context, settings, next)
+        val report = assertNotNull(reopened.undo(screen, 1f))
+        assertTrue(report.undone)
+        assertFalse(report.incomplete)
+        assertNull(next.openOriginal(4096)?.use { it.readBytes() })
+        assertEquals(0, next.version)
+        assertNull(next.sourceAndScreenIds())
+        assertEquals(before, settings.dumpAll())
+        assertFalse(assertNotNull(reopened.current(FormFactor.PHONE)).hasWallpaper)
+    }
+
+    @Test fun aNewPhotoWinsEvenIfTheUndoneImportCreatedTheFirstSource() = exercise {
+        assertNull(studio.openOriginal(4096))
+        val imported = backups.restore(open(), setOf(BackupPart.WALLPAPER), null, IntSize.Zero, 1f)
+        assertTrue(assertNotNull(imported).sourceReplaced)
+        val red = picture(Color.RED)
+        val file = File(context.cacheDir, "later.png").apply { writeBytes(red) }
+        assertTrue(studio.choose(Uri.fromFile(file)))
+        val result = assertNotNull(backups.undo(screen, 1f))
+        assertTrue(result.wallpaperKept)
+        assertContentEquals(red, studio.openOriginal(4096)?.use { it.readBytes() })
+    }
+
+    @Test fun undoFirstSuccessfulImportDoesNotClearTheAndroidWallpaper() = exercise {
+        val manager = android.app.WallpaperManager.getInstance(context)
+        val report = assertNotNull(backups.restore(open(), setOf(BackupPart.WALLPAPER), null, screen, 1f))
+        assertTrue(report.wallpaperOk)
+        assertTrue(report.sourceReplaced)
+        val homeId = manager.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM)
+        val lockId = manager.getWallpaperId(android.app.WallpaperManager.FLAG_LOCK)
+        val result = assertNotNull(backups.undo(screen, 1f))
+        assertFalse(result.incomplete)
+        assertTrue(result.wallpaperNeedsChoice)
+        assertEquals(homeId, manager.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM))
+        assertEquals(lockId, manager.getWallpaperId(android.app.WallpaperManager.FLAG_LOCK))
+        assertNull(studio.openOriginal(4096)?.use { it.readBytes() })
+    }
+
+    @Test fun growingBeyondTheLimitAfterPreviewStopsTheWholeRestoreBeforeItsFirstEdit() = exercise {
+        val incoming = open()
+        assertFalse(incoming.pictureBlocked)
+        assertTrue(BackupPart.WALLPAPER in incoming.parts)
+        assertTrue(studio.restoreOriginal(picture(Color.RED).inputStream()))
+        val original = File(context.filesDir, "wallpaper/original")
+        java.io.RandomAccessFile(original, "rw").use { it.setLength(BackupFile.MAX_WALLPAPER + 1) }
+        val before = settings.dumpAll()
+        assertNull(backups.restore(incoming, setOf(BackupPart.HOME, BackupPart.WALLPAPER), null, screen, 1f))
+        assertEquals(BackupFile.MAX_WALLPAPER + 1, original.length())
+        assertEquals(before, settings.dumpAll())
+        assertNull(backups.undoAt)
+        assertFalse(File(context.noBackupFilesDir, "before-restore.kiri.part").exists())
+        backups.discardPreview(incoming)
+    }
+
+    @Test fun anOversizedSourceIsNotMistakenForAnEmptyStudio() = exercise {
+        assertTrue(studio.restoreOriginal(picture(Color.GREEN).inputStream()))
+        val original = File(context.filesDir, "wallpaper/original")
+        java.io.RandomAccessFile(original, "rw").use { it.setLength(BackupFile.MAX_WALLPAPER + 1) }
+        val before = settings.dumpAll()
+        val id = studio.sourceAndScreenIds()
+        val incoming = open()
+        assertTrue(incoming.pictureBlocked)
+        assertFalse(BackupPart.WALLPAPER in incoming.parts)
+        assertNull(backups.restore(incoming, setOf(BackupPart.WALLPAPER, BackupPart.HOME), null, screen, 1f))
+        assertEquals(BackupFile.MAX_WALLPAPER + 1, original.length())
+        assertEquals(id, studio.sourceAndScreenIds())
+        assertEquals(before, settings.dumpAll())
+        assertNull(backups.undoAt)
+        // The same preview can still be applied without replacing the oversize photo.
+        assertNotNull(backups.restore(incoming, setOf(BackupPart.HOME), null, screen, 1f))
+        assertEquals(id, studio.sourceAndScreenIds())
+        assertEquals(BackupFile.MAX_WALLPAPER + 1, original.length())
+    }
+
     @Test fun newPhotoChosenAfterImportWinsEvenBeforeItReachesAndroid() = exercise {
         assertTrue(studio.restoreOriginal(picture(Color.GREEN).inputStream()))
         val report = backups.restore(open(), setOf(BackupPart.WALLPAPER), null, screen, 1f)

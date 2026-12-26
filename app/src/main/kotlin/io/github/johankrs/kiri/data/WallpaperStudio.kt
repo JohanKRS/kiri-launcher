@@ -25,6 +25,7 @@ import io.github.johankrs.kiri.core.look.BoxBlur
 import io.github.johankrs.kiri.core.look.WallpaperFraming
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -96,12 +97,15 @@ class WallpaperStudio internal constructor(private val appContext: Context) {
     }
 
     /** The caller owns [picture]. Do not close a preview that may be retried. */
-    suspend fun restoreOriginal(picture: InputStream): Boolean = replaceOriginal { out ->
+    suspend fun restoreOriginal(picture: InputStream, importAt: Long? = null): Boolean = replaceOriginal(importAt) { out ->
         picture.copyTo(out, 64 * 1024)
         true
     }
 
-    private suspend fun replaceOriginal(copy: (OutputStream) -> Boolean): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun replaceOriginal(
+        importAt: Long? = null,
+        copy: (OutputStream) -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
         lock.withLock {
             val incoming = File(folder, "incoming")
             try {
@@ -110,13 +114,9 @@ class WallpaperStudio internal constructor(private val appContext: Context) {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(incoming.path, bounds)
                 currentCoroutineContext().ensureActive()
+                val firstImport = importAt?.takeUnless { original.exists() }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || !incoming.renameTo(original)) return@withLock false
-                sourceChanged()
-                decoded?.recycle()
-                decoded = null
-                decodedKey = ""
-                shapeOf = null
-                withContext(NonCancellable + Dispatchers.Main) { version++ }
+                sourceChanged(firstImport)
                 true
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -129,15 +129,32 @@ class WallpaperStudio internal constructor(private val appContext: Context) {
     }
 
     /** Return an independent descriptor. Edits always rename a finished file over the old one. */
-    suspend fun openOriginal(maxBytes: Long): java.io.FileInputStream? = lock.withLock {
-        original.takeIf { it.isFile && it.length() in 1..maxBytes }?.inputStream()
+    suspend fun openOriginal(maxBytes: Long, forUndo: Boolean = false): java.io.FileInputStream? = lock.withLock {
+        if (original.isFile && original.length() in 1..maxBytes) return@withLock original.inputStream()
+        // An optional export can omit an oversized file. Replacing that file needs an undo copy.
+        if (forUndo && original.exists()) throw IOException("The original cannot be kept for undo")
+        null
     }
 
-    private fun sourceChanged() {
+    /** Remove only the private source created by this import. Never clear Android's wallpaper. */
+    internal suspend fun undoFirstImport(importAt: Long, expectedIds: String) = lock.withLock {
+        if (!notes.contains(KEY_FIRST_IMPORT) || notes.getLong(KEY_FIRST_IMPORT, 0L) != importAt) return@withLock
+        if (sourceAndScreenIds() != expectedIds) return@withLock
+        if (original.exists() && !original.delete()) throw IOException("Could not undo the imported picture")
+        sourceChanged(firstImport = null, empty = true)
+    }
+
+    private suspend fun sourceChanged(firstImport: Long?, empty: Boolean = false) {
         notes.edit {
             remove(KEY_SOURCE_SETUP)
-            putString(KEY_SOURCE_ID, UUID.randomUUID().toString())
+            if (firstImport == null) remove(KEY_FIRST_IMPORT) else putLong(KEY_FIRST_IMPORT, firstImport)
+            if (empty) remove(KEY_SOURCE_ID) else putString(KEY_SOURCE_ID, UUID.randomUUID().toString())
         }
+        decoded?.recycle()
+        decoded = null
+        decodedKey = ""
+        shapeOf = null
+        withContext(NonCancellable + Dispatchers.Main) { version = if (empty) 0 else version + 1 }
     }
 
     /** A new local file counts even if Android refused the image or the user has yet to apply it. */
@@ -313,6 +330,7 @@ class WallpaperStudio internal constructor(private val appContext: Context) {
         private const val MAX_APPLY_PIXELS = 4096L * 4096L
         private const val KEY_APPLIED_ID = "appliedId"
         private const val KEY_LOCK_ID = "lockId"
+        private const val KEY_FIRST_IMPORT = "firstImport"
         private const val KEY_SOURCE_ID = "sourceId"
         private const val KEY_SOURCE_SETUP = "sourceSetup"
         private const val NO_ID = Int.MIN_VALUE

@@ -108,6 +108,7 @@
     </plurals>
     <string name="restore_nothing">Ligue pelo menos uma parte</string>
     <string name="restore_working">Guardando como está e restaurando…</string>
+    <string name="restore_keep_large_picture">O Kiri não consegue guardar a foto atual para desfazer a troca. Ela pode estar ilegível ou ter mais de 64 MiB. A foto será mantida. Você pode restaurar os outros itens.</string>
     <string name="restore_failed">Não foi possível ler todos os ajustes atuais ou salvar a cópia de retorno. Nada foi restaurado. Confira o espaço livre e tente de novo.</string>
 
     <plurals name="backup_pages">

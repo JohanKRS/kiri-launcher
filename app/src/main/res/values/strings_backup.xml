@@ -104,6 +104,7 @@
     </plurals>
     <string name="restore_nothing">Turn on at least one part</string>
     <string name="restore_working">Saving how things are and restoring…</string>
+    <string name="restore_keep_large_picture">Kiri cannot save a copy of your current picture for undo. It may be unreadable or larger than 64 MiB. Your picture will be kept. You can still restore the other items.</string>
     <string name="restore_failed">Kiri could not read all current settings or save the undo copy. Nothing was restored. Check available storage and try again.</string>
 
     <plurals name="backup_pages">
