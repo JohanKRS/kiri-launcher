@@ -10,6 +10,7 @@ import android.os.Process
 import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceHolder
+import androidx.core.graphics.withScale
 import io.github.johankrs.kiri.core.look.LiveLook
 import io.github.johankrs.kiri.core.look.LiveMotion
 import kotlin.math.max
@@ -199,11 +200,10 @@ class LiveRenderer(name: String, private val stretched: Boolean) {
             }
             // Without a layer to stretch, drawn small and stretched all the same.
             val (w, h, along) = scene(now)
-            canvas.save()
-            canvas.scale(width / sceneWidth(w), height / h.toFloat())
-            canvas.translate(-along, 0f)
-            painter.draw(canvas, w, h, time, now.scene, now.color)
-            canvas.restore()
+            canvas.withScale(width / sceneWidth(w), height / h.toFloat()) {
+                canvas.translate(-along, 0f)
+                painter.draw(canvas, w, h, time, now.scene, now.color)
+            }
             return
         }
         val (w, h, along) = scene(now)
@@ -220,11 +220,10 @@ class LiveRenderer(name: String, private val stretched: Boolean) {
             }
             recorded = wanted
         }
-        canvas.save()
-        canvas.scale(width / sceneWidth(w), height / h.toFloat())
-        canvas.translate(-along, 0f)
-        canvas.drawRenderNode(node)
-        canvas.restore()
+        canvas.withScale(width / sceneWidth(w), height / h.toFloat()) {
+            canvas.translate(-along, 0f)
+            canvas.drawRenderNode(node)
+        }
     }
 
     /**

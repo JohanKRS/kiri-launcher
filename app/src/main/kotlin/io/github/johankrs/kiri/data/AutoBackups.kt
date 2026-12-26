@@ -17,6 +17,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import io.github.johankrs.kiri.AutoBackupJob
 import io.github.johankrs.kiri.core.FormFactor
 import io.github.johankrs.kiri.core.backup.AutoBackupFiles
@@ -153,21 +155,20 @@ class AutoBackups private constructor(private val appContext: Context) {
     fun update(next: BackupSchedule) {
         val normalized = next.normalized()
         if (normalized == schedule) return
-        val editor = prefs.edit()
-        if (normalized.on && !schedule.on) editor.putLong(KEY_SINCE, System.currentTimeMillis())
-        // Somewhere else, the next one is written whether or not anything changed.
-        if (normalized.target != schedule.target) forgetSaved(editor)
-        editor
-            .putBoolean(KEY_ON, normalized.on)
-            .putString(KEY_REPEAT, normalized.repeat.key)
-            .putInt(KEY_EVERY, normalized.everyDays)
-            .putInt(KEY_WEEKDAY, normalized.weekday.value)
-            .putInt(KEY_MONTH_DAY, normalized.monthDay)
-            .putInt(KEY_HOUR, normalized.hour)
-            .putString(KEY_TARGET, normalized.target.key)
-            .putInt(KEY_KEEP, normalized.keep)
-            .putBoolean(KEY_ONLY_CHANGED, normalized.onlyWhenChanged)
-            .apply()
+        prefs.edit {
+            if (normalized.on && !schedule.on) putLong(KEY_SINCE, System.currentTimeMillis())
+            // Somewhere else, the next one is written whether or not anything changed.
+            if (normalized.target != schedule.target) forgetSaved(this)
+            putBoolean(KEY_ON, normalized.on)
+            putString(KEY_REPEAT, normalized.repeat.key)
+            putInt(KEY_EVERY, normalized.everyDays)
+            putInt(KEY_WEEKDAY, normalized.weekday.value)
+            putInt(KEY_MONTH_DAY, normalized.monthDay)
+            putInt(KEY_HOUR, normalized.hour)
+            putString(KEY_TARGET, normalized.target.key)
+            putInt(KEY_KEEP, normalized.keep)
+            putBoolean(KEY_ONLY_CHANGED, normalized.onlyWhenChanged)
+        }
         schedule = normalized
         reschedule()
     }
@@ -184,7 +185,10 @@ class AutoBackups private constructor(private val appContext: Context) {
         folder?.uri?.takeIf { moved && it != file?.uri }?.let(::releaseAccess)
         writePlace(FOLDER, place)
         folder = place
-        if (moved) prefs.edit().remove(KEY_MADE).also(::forgetSaved).apply()
+        if (moved) prefs.edit {
+            remove(KEY_MADE)
+            forgetSaved(this)
+        }
         return true
     }
 
@@ -195,7 +199,7 @@ class AutoBackups private constructor(private val appContext: Context) {
         file?.uri?.takeIf { it != document && it != folder?.uri }?.let(::releaseAccess)
         writePlace(FILE, place)
         file = place
-        prefs.edit().also(::forgetSaved).apply()
+        prefs.edit { forgetSaved(this) }
         return true
     }
 
@@ -205,7 +209,13 @@ class AutoBackups private constructor(private val appContext: Context) {
      */
     suspend fun setKeys(password: CharArray?): Boolean = withContext(Dispatchers.Default) {
         if (password == null) {
-            prefs.edit().putBoolean(KEY_KEYS_ON, false).remove(KEY_KEY_SALT).remove(KEY_KEY_ROUNDS).remove(KEY_KEY_IV).remove(KEY_KEY_DATA).apply()
+            prefs.edit {
+                putBoolean(KEY_KEYS_ON, false)
+                remove(KEY_KEY_SALT)
+                remove(KEY_KEY_ROUNDS)
+                remove(KEY_KEY_IV)
+                remove(KEY_KEY_DATA)
+            }
             runCatching { keyStore().deleteEntry(VAULT_ALIAS) }
             withContext(Dispatchers.Main) { keysOn = false }
             return@withContext true
@@ -214,13 +224,13 @@ class AutoBackups private constructor(private val appContext: Context) {
         password.fill(' ')
         val sealed = runCatching { seal(prepared.key) }.getOrNull() ?: return@withContext false
         prepared.key.fill(0)
-        prefs.edit()
-            .putBoolean(KEY_KEYS_ON, true)
-            .putString(KEY_KEY_SALT, prepared.salt.encode())
-            .putInt(KEY_KEY_ROUNDS, prepared.rounds)
-            .putString(KEY_KEY_IV, sealed.first.encode())
-            .putString(KEY_KEY_DATA, sealed.second.encode())
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_KEYS_ON, true)
+            putString(KEY_KEY_SALT, prepared.salt.encode())
+            putInt(KEY_KEY_ROUNDS, prepared.rounds)
+            putString(KEY_KEY_IV, sealed.first.encode())
+            putString(KEY_KEY_DATA, sealed.second.encode())
+        }
         withContext(Dispatchers.Main) { keysOn = true }
         true
     }
@@ -263,14 +273,14 @@ class AutoBackups private constructor(private val appContext: Context) {
         withContext(Dispatchers.Main) { busy = true }
         try {
             val outcome = withContext(Dispatchers.IO) { make(force) }
-            prefs.edit()
-                .putLong(KEY_LAST_AT, outcome.at)
-                .putString(KEY_LAST_OUTCOME, outcome.outcome.name)
-                .putString(KEY_LAST_NAME, outcome.name)
-                .putString(KEY_LAST_KIND, outcome.kind?.name)
-                .putBoolean(KEY_LAST_KEYS_LEFT, outcome.keysLeftOut)
-                .putString(KEY_LAST_FOLDER, outcome.folder)
-                .apply()
+            prefs.edit {
+                putLong(KEY_LAST_AT, outcome.at)
+                putString(KEY_LAST_OUTCOME, outcome.outcome.name)
+                putString(KEY_LAST_NAME, outcome.name)
+                putString(KEY_LAST_KIND, outcome.kind?.name)
+                putBoolean(KEY_LAST_KEYS_LEFT, outcome.keysLeftOut)
+                putString(KEY_LAST_FOLDER, outcome.folder)
+            }
             withContext(Dispatchers.Main) { lastRun = outcome }
             outcome
         } finally {
@@ -301,7 +311,7 @@ class AutoBackups private constructor(private val appContext: Context) {
             snapshot = backups.snapshot(names, formFactor, prepared, pending) { fingerprint ->
                 !force && schedule.onlyWhenChanged &&
                     fingerprint == prefs.getString(KEY_SAVED_PRINT, null) &&
-                    prefs.getString(KEY_SAVED_URI, null)?.let { exists(Uri.parse(it)) } == true
+                    prefs.getString(KEY_SAVED_URI, null)?.let { exists(it.toUri()) } == true
             } ?: return AutoRun(now, AutoOutcome.NO_SETTINGS)
             if (snapshot.skipped) {
                 return AutoRun(
@@ -326,11 +336,11 @@ class AutoBackups private constructor(private val appContext: Context) {
         val keysLeftOut = keysOn && snapshot.keysLeftOut
         val name = displayName(written) ?: place?.name ?: AutoBackupFiles.name(now, ZoneId.systemDefault())
         val kind = place?.kind ?: PlaceKind.DOWNLOADS
-        prefs.edit()
-            .putString(KEY_SAVED_PRINT, snapshot.fingerprint)
-            .putString(KEY_SAVED_URI, written.toString())
-            .putString(KEY_SAVED_NAME, name)
-            .apply()
+        prefs.edit {
+            putString(KEY_SAVED_PRINT, snapshot.fingerprint)
+            putString(KEY_SAVED_URI, written.toString())
+            putString(KEY_SAVED_NAME, name)
+        }
         if (target == BackupTarget.FOLDER) forgetOld(written)
         val authority = when (kind) {
             PlaceKind.DOWNLOADS -> Backups.DOWNLOADS_AUTHORITY
@@ -362,7 +372,7 @@ class AutoBackups private constructor(private val appContext: Context) {
         val made = prefs.getString(KEY_MADE, null).orEmpty().split('\n').filter { it.isNotBlank() } + written.toString()
         val old = AutoBackupFiles.toForget(made, schedule.keep)
         for (gone in old) {
-            val uri = Uri.parse(gone)
+            val uri = gone.toUri()
             runCatching {
                 if (DocumentsContract.isDocumentUri(appContext, uri)) {
                     DocumentsContract.deleteDocument(appContext.contentResolver, uri)
@@ -372,7 +382,7 @@ class AutoBackups private constructor(private val appContext: Context) {
             }
         }
         // A file that could not be deleted (already gone, or no longer Kiri's) is not tried again.
-        prefs.edit().putString(KEY_MADE, (made - old.toSet()).joinToString("\n")).apply()
+        prefs.edit { putString(KEY_MADE, (made - old.toSet()).joinToString("\n")) }
     }
 
     /** Forgets which backup was the last one written, so the next is written even if nothing changed. */
@@ -479,12 +489,12 @@ class AutoBackups private constructor(private val appContext: Context) {
     }
 
     private fun writePlace(which: String, place: AutoPlace) {
-        prefs.edit()
-            .putString("$which.uri", place.uri.toString())
-            .putString("$which.name", place.name)
-            .putString("$which.kind", place.kind.name)
-            .putString("$which.app", place.app)
-            .apply()
+        prefs.edit {
+            putString("$which.uri", place.uri.toString())
+            putString("$which.name", place.name)
+            putString("$which.kind", place.kind.name)
+            putString("$which.app", place.app)
+        }
     }
 
     private fun readRun(): AutoRun? {

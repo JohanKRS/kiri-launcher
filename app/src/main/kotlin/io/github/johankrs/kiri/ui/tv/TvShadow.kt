@@ -10,6 +10,7 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.graphics.createBitmap
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -71,7 +72,7 @@ private object ShadowPictures {
         val sigma = 0.57735f * radius + 0.5f
         // A gaussian is all but gone three spreads out.
         val reach = ceil(3f * sigma + 1f)
-        val bitmap = Bitmap.createBitmap(
+        val bitmap = createBitmap(
             ceil(width + 2f * reach).toInt(),
             ceil(height + 2f * reach + drop.coerceAtLeast(0f)).toInt(),
             Bitmap.Config.ALPHA_8,

@@ -15,6 +15,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import io.github.johankrs.kiri.core.GlassStyle
 import io.github.johankrs.kiri.core.look.GlassBevel
 import io.github.johankrs.kiri.core.look.GlassLevel
@@ -104,7 +106,7 @@ internal object IconRenderer {
      * no icon allocates temporary bitmaps and arrays of its own.
      */
     private class Scratch {
-        val probeBitmap: Bitmap = Bitmap.createBitmap(PROBE, PROBE, Bitmap.Config.ARGB_8888)
+        val probeBitmap: Bitmap = createBitmap(PROBE, PROBE, Bitmap.Config.ARGB_8888)
         val probeCanvas: Canvas = Canvas(probeBitmap)
         val probePixels: IntArray = IntArray(PROBE * PROBE)
         var srcPixels: IntArray = IntArray(0)
@@ -170,10 +172,10 @@ internal object IconRenderer {
         val bitmap = cutTo(look.shape, size) { canvas ->
             if (!onGlass && background != null) drawLayer(canvas, background, size)
             if (foreground != null) {
-                val saved = canvas.save()
-                if (artPercent != null && art != null && (onGlass || !wholePicture)) canvas.fit(art, size, artPercent)
-                drawLayer(canvas, foreground, size)
-                canvas.restoreToCount(saved)
+                canvas.withSave {
+                    if (artPercent != null && art != null && (onGlass || !wholePicture)) canvas.fit(art, size, artPercent)
+                    drawLayer(canvas, foreground, size)
+                }
             }
         }
         return finish(
@@ -220,11 +222,11 @@ internal object IconRenderer {
 
         val draw: (Canvas) -> Unit = { canvas ->
             if (plateColor != null) canvas.drawColor(plateColor)
-            val saved = canvas.save()
-            if (percent != null && fitted != null) canvas.fit(fitted, size, percent)
-            icon.setBounds(0, 0, size, size)
-            icon.draw(canvas)
-            canvas.restoreToCount(saved)
+            canvas.withSave {
+                if (percent != null && fitted != null) canvas.fit(fitted, size, percent)
+                icon.setBounds(0, 0, size, size)
+                icon.draw(canvas)
+            }
         }
         val shaped = onGlass || fills || percent != null
         val bitmap = if (shaped) cutTo(look.shape, size, draw) else picture(size, draw).asImageBitmap()
@@ -357,7 +359,7 @@ internal object IconRenderer {
     }
 
     private fun picture(size: Int, draw: (Canvas) -> Unit): Bitmap {
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         draw(Canvas(bitmap))
         return bitmap
     }
@@ -365,7 +367,7 @@ internal object IconRenderer {
     /** What [draw] draws, cut to [shape] with a smooth edge. */
     private fun cutTo(shape: IconShape, size: Int, draw: (Canvas) -> Unit): ImageBitmap {
         val whole = picture(size, draw)
-        val cut = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cut = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(whole, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }

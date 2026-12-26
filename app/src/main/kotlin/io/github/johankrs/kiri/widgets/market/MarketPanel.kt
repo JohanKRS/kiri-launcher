@@ -261,37 +261,37 @@ private data class RowTaps(
  * and a line without a price asks for it again.
  */
 @Composable
-private fun MarketRow.tap(taps: RowTaps): Modifier {
+private fun Modifier.tap(row: MarketRow, taps: RowTaps): Modifier = with(row) {
     val code = currency
     val id = stock
     val onCurrencyClick = taps.onCurrencyClick
     val onStockClick = taps.onStockClick
     val onRefresh = taps.onRefresh
     val tap = when {
-        code != null && onCurrencyClick != null -> Modifier.clickable(
+        code != null && onCurrencyClick != null -> this@tap.clickable(
             interactionSource = null,
             indication = PanePressIndication,
             onClickLabel = stringResource(R.string.market_converter_open, symbol),
             role = Role.Button,
             onClick = { onCurrencyClick(code) },
         )
-        id != null && onStockClick != null -> Modifier.clickable(
+        id != null && onStockClick != null -> this@tap.clickable(
             interactionSource = null,
             indication = PanePressIndication,
             onClickLabel = stringResource(R.string.market_detail_open, symbol),
             role = Role.Button,
             onClick = { onStockClick(id) },
         )
-        code == null && id == null && onRefresh != null -> Modifier.clickable(
+        code == null && id == null && onRefresh != null -> this@tap.clickable(
             interactionSource = null,
             indication = PanePressIndication,
             onClickLabel = stringResource(R.string.market_refresh_now),
             role = Role.Button,
             onClick = onRefresh,
         )
-        else -> Modifier
+        else -> this@tap
     }
-    return if (staleNote == null) tap else tap.semantics { stateDescription = staleNote }
+    if (staleNote == null) tap else tap.semantics { stateDescription = staleNote }
 }
 
 /**
@@ -322,7 +322,7 @@ private fun QuoteList(
     updatedText: String?,
     taps: RowTaps,
     refreshing: Boolean,
-    fading: Modifier,
+    modifier: Modifier,
     scroll: SnapScroll,
 ) {
     val onRefresh = taps.onRefresh
@@ -378,11 +378,11 @@ private fun QuoteList(
                 .weight(1f)
                 .snapScroll(scroll)
                 .scrollMark(scroll, glass.contentMuted, outside = (MarketPlanner.LIST_PADDING_H / 2f).dp)
-                .then(fading),
+                .then(modifier),
         ) {
             for (row in rows) {
                 val extended = row.extended.takeIf { plan.showExtended }
-                val tap = row.tap(taps)
+                val tap = Modifier.tap(row, taps)
                 if (plan.dense) {
                     DenseRow(row, plan.showChart, extended, settings, glass, tap)
                 } else {
@@ -574,13 +574,13 @@ private fun QuoteRow(
     extended: ExtendedRow?,
     settings: MarketSettings,
     glass: GlassSpec,
-    tap: Modifier,
+    modifier: Modifier,
 ) {
     Column(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .then(tap)
+            .then(modifier)
             .padding(vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -612,13 +612,13 @@ private fun DenseRow(
     extended: ExtendedRow?,
     settings: MarketSettings,
     glass: GlassSpec,
-    tap: Modifier,
+    modifier: Modifier,
 ) {
     Column(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .then(tap)
+            .then(modifier)
             .padding(vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -745,7 +745,7 @@ private fun Tiles(
     settings: MarketSettings,
     glass: GlassSpec,
     taps: RowTaps,
-    fading: Modifier,
+    modifier: Modifier,
     scroll: SnapScroll,
 ) {
     EqualGrid(
@@ -762,12 +762,12 @@ private fun Tiles(
             .padding(MarketPlanner.TILES_PADDING.dp)
             .snapScroll(scroll)
             .scrollMark(scroll, glass.contentMuted, outside = (MarketPlanner.TILES_PADDING / 2f).dp)
-            .then(fading),
+            .then(modifier),
     ) {
         for (row in rows) {
             Column(
                 verticalArrangement = Arrangement.Center,
-                modifier = row.tap(taps).padding(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.tap(row, taps).padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 if (plan.dense) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -803,7 +803,7 @@ private fun SingleItems(
     settings: MarketSettings,
     glass: GlassSpec,
     taps: RowTaps,
-    fading: Modifier,
+    modifier: Modifier,
     scroll: SnapScroll,
 ) {
     val last = rows.lastIndex
@@ -813,7 +813,7 @@ private fun SingleItems(
             for (index in first..minOf(first + 1, last)) {
                 key(index) {
                     val row = rows[index]
-                    SingleItem(row, showExtended, settings, glass, row.tap(taps), fading)
+                    SingleItem(row, showExtended, settings, glass, Modifier.tap(row, taps).then(modifier))
                 }
             }
         },
@@ -844,15 +844,13 @@ private fun SingleItem(
     showExtended: Boolean,
     settings: MarketSettings,
     glass: GlassSpec,
-    tap: Modifier,
-    fading: Modifier,
+    modifier: Modifier,
 ) {
     val extended = row.extended.takeIf { showExtended }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .then(tap)
-            .then(fading)
+            .then(modifier)
             .padding(14.dp),
     ) {
         val density = LocalDensity.current

@@ -21,6 +21,7 @@ import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.geometry.Rect as PaneRect
+import androidx.core.graphics.drawable.toDrawable
 import io.github.johankrs.kiri.ui.theme.PanePress
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -246,7 +247,7 @@ internal class HostView(context: Context) : AppWidgetHostView(context) {
             val selector = view.selector
             if (selector != null && selector !== worn[view]?.givenSelector) {
                 val entry = worn.getOrPut(view) { Worn() }
-                val none = ColorDrawable(Color.TRANSPARENT)
+                val none = Color.TRANSPARENT.toDrawable()
                 entry.selector = selector
                 entry.givenSelector = none
                 view.selector = none

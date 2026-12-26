@@ -129,7 +129,10 @@ class SystemWidgets private constructor(context: Context) {
         // The screen belongs to another app: since Android 14 opening it has to be allowed here.
         val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ActivityOptions.makeBasic()
-                .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                .setPendingIntentBackgroundActivityStartMode(
+                    if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+                    else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+                )
                 .toBundle()
         } else {
             null

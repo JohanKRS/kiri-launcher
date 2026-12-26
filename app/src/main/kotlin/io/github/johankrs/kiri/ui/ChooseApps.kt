@@ -62,7 +62,7 @@ internal fun ChooseAppsScreen(
     }
     val index = remember(eligible) { LocalSearch.Apps(eligible) }
     val keys = remember(eligible) { eligible.mapTo(HashSet()) { it.key } }
-    var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     val chosen = remember(keys, selected) { selected.filter { it in keys } }
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(index, query) { if (query.isBlank()) eligible else index.matching(query) }
@@ -95,7 +95,7 @@ internal fun ChooseAppsScreen(
                     app, repository,
                     Modifier.fillMaxWidth().groupPiece(i == 0, i == results.lastIndex)
                         .toggleable(selectedNow, enabled = !adding, role = Role.Checkbox) {
-                            selected = ArrayList(chosen).apply { if (it) add(app.key) else remove(app.key) }
+                            selected = if (it) chosen + app.key else chosen - app.key
                         }
                         .semantics { if (selectedNow) stateDescription = (order + 1).toString() },
                 ) {

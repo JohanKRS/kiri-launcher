@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntSize
+import androidx.core.content.edit
 import io.github.johankrs.kiri.core.FormFactor
 import io.github.johankrs.kiri.core.PinnedShortcuts
 import io.github.johankrs.kiri.core.backup.Backup
@@ -375,12 +376,12 @@ class Backups private constructor(private val appContext: Context) {
             }
             if (!kept) return@withLock null
             val now = System.currentTimeMillis()
-            notes.edit()
-                .putLong(KEY_UNDO_AT, now)
-                .putBoolean(KEY_UNDO_WALLPAPER, replacePicture)
-                .putBoolean(KEY_UNDO_REPLAY, replay)
-                .putString(KEY_UNDO_WIDGETS, BackupSummary.appWidgets(undo.settings).joinToString(",") { it.appWidgetId.toString() })
-                .apply()
+            notes.edit {
+                putLong(KEY_UNDO_AT, now)
+                putBoolean(KEY_UNDO_WALLPAPER, replacePicture)
+                putBoolean(KEY_UNDO_REPLAY, replay)
+                putString(KEY_UNDO_WIDGETS, BackupSummary.appWidgets(undo.settings).joinToString(",") { it.appWidgetId.toString() })
+            }
             withContext(Dispatchers.Main) { undoAt = now }
 
             apply(opened.backup, parts, secrets, screen, density).also { report ->
@@ -405,7 +406,12 @@ class Backups private constructor(private val appContext: Context) {
             val report = apply(backup, parts, backup.secrets.orEmpty(), screen, density, sameDeviceUndo = true, applyImage = replay)
                 .copy(undone = true, wallpaperNeedsChoice = requested && !replay)
             undoFile.delete()
-            notes.edit().remove(KEY_UNDO_AT).remove(KEY_UNDO_WIDGETS).remove(KEY_UNDO_WALLPAPER).remove(KEY_UNDO_REPLAY).apply()
+            notes.edit {
+                remove(KEY_UNDO_AT)
+                remove(KEY_UNDO_WIDGETS)
+                remove(KEY_UNDO_WALLPAPER)
+                remove(KEY_UNDO_REPLAY)
+            }
             withContext(Dispatchers.Main) {
                 undoAt = null
                 this@Backups.report = report
@@ -508,11 +514,11 @@ class Backups private constructor(private val appContext: Context) {
 
     private fun remember(backup: LastBackup) {
         // Also from the automatic backup, which may run away from the main thread.
-        notes.edit()
-            .putString(KEY_LAST_NAME, backup.name)
-            .putString(KEY_LAST_AUTHORITY, backup.authority)
-            .putLong(KEY_LAST_AT, backup.at)
-            .apply()
+        notes.edit {
+            putString(KEY_LAST_NAME, backup.name)
+            putString(KEY_LAST_AUTHORITY, backup.authority)
+            putLong(KEY_LAST_AT, backup.at)
+        }
         last = backup
     }
 

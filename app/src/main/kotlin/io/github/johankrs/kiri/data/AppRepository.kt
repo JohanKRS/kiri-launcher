@@ -18,15 +18,16 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.LruCache
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.FormFactor
 import io.github.johankrs.kiri.core.PinnedShortcuts
@@ -383,8 +384,8 @@ class AppRepository private constructor(context: Context) {
      * store app, then on the Play Store's website. The first one that opens is enough.
      */
     fun storeIntents(app: AppEntry): List<Intent> {
-        val market = Uri.parse("market://details?id=${app.packageName}")
-        val web = Uri.parse("https://play.google.com/store/apps/details?id=${app.packageName}")
+        val market = "market://details?id=${app.packageName}".toUri()
+        val web = "https://play.google.com/store/apps/details?id=${app.packageName}".toUri()
         return listOf(
             Intent(Intent.ACTION_VIEW, market).setPackage(PLAY_STORE),
             Intent(Intent.ACTION_VIEW, market),

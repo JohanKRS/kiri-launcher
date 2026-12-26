@@ -13,6 +13,9 @@ import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import io.github.johankrs.kiri.core.look.LiveColor
 import io.github.johankrs.kiri.core.look.LiveScene
 import io.github.johankrs.kiri.core.look.LiveShapes
@@ -141,10 +144,9 @@ class LivePainter {
         line.shader = shaders.getOrPut("flower") {
             LinearGradient(0f, cl.top, 0f, cl.top + cl.size, c.top, mix(c.top, c.mist, 0.75f), Shader.TileMode.CLAMP)
         }
-        canvas.save()
-        canvas.clipPath(clusterPath)
-        threads(canvas, w, h, time, inside = true, unit = unit, cl = cl)
-        canvas.restore()
+        canvas.withClip(clusterPath) {
+            threads(canvas, w, h, time, inside = true, unit = unit, cl = cl)
+        }
         line.shader = null
     }
 
@@ -263,7 +265,7 @@ class LivePainter {
 
     /** The wall of glass tiles, made once: a faint fill and a lit edge, brighter at the top left. */
     private fun tiles(w: Float, h: Float, c: LiveColor): Bitmap {
-        val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
         val into = Canvas(bitmap)
         val unit = min(w, h) / 1080f
         val side = 232f * unit
@@ -322,7 +324,7 @@ class LivePainter {
     private fun ridge(w: Float, h: Float, c: LiveColor, index: Int, base: Float, height: Float): Bitmap {
         val far = mix(c.ground, c.mist, if (c.light) 0.35f else 0.3f)
         val near = if (c.light) mix(c.top, 0xFF2A2046.toInt(), 0.35f) else mix(c.deep, Color.BLACK, 0.35f)
-        val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
         val points = (w / 2f).toInt().coerceAtLeast(2) + 2
         val heights = LiveShapes.ridge(points, 100 + index * 17)
         val path = Path().apply {
@@ -358,13 +360,12 @@ class LivePainter {
             }
             val flower = bitmaps.getOrPut("flower$soft") { flower(c, soft) }
             val turn = ((petal.phase + time * (0.12 + 0.18 * near) * petal.turn) % (2 * PI)).toFloat()
-            canvas.save()
-            canvas.translate(x, y)
-            canvas.rotate(turn * 180f / PI.toFloat())
-            picture.alpha = ((if (near > 0.8f) 0.6f else 0.42f + 0.5f * near) * 255).roundToInt().coerceIn(0, 255)
-            box.set(-size / 2f, -size / 2f, size / 2f, size / 2f)
-            canvas.drawBitmap(flower, null, box, picture)
-            canvas.restore()
+            canvas.withTranslation(x, y) {
+                canvas.rotate(turn * 180f / PI.toFloat())
+                picture.alpha = ((if (near > 0.8f) 0.6f else 0.42f + 0.5f * near) * 255).roundToInt().coerceIn(0, 255)
+                box.set(-size / 2f, -size / 2f, size / 2f, size / 2f)
+                canvas.drawBitmap(flower, null, box, picture)
+            }
         }
         picture.alpha = 255
     }
@@ -375,7 +376,7 @@ class LivePainter {
      */
     private fun flower(c: LiveColor, soft: Int): Bitmap {
         val size = FLOWER_SIZE
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val into = Canvas(bitmap)
         into.translate(size / 2f, size / 2f)
         val blur = when (soft) {
@@ -428,12 +429,11 @@ class LivePainter {
                 Shader.TileMode.CLAMP,
             )
         }
-        canvas.save()
-        canvas.translate(x, y)
-        canvas.scale(radius, radius)
-        fill.shader = shader
-        canvas.drawRect(-1f, -1f, 1f, 1f, fill)
-        canvas.restore()
+        canvas.withTranslation(x, y) {
+            canvas.scale(radius, radius)
+            fill.shader = shader
+            canvas.drawRect(-1f, -1f, 1f, 1f, fill)
+        }
         fill.shader = null
     }
 
@@ -464,13 +464,12 @@ class LivePainter {
         val tile = BAND_W * sx
         var ox = (shift % tile).toFloat()
         if (ox > 0f) ox -= tile
-        canvas.save()
-        canvas.translate(ox, top)
-        canvas.scale(sx, sy)
-        fill.shader = shader
-        fill.alpha = (strength * 255).roundToInt().coerceIn(0, 255)
-        canvas.drawRect(0f, 0f, (w - ox) / sx, BAND_H.toFloat(), fill)
-        canvas.restore()
+        canvas.withTranslation(ox, top) {
+            canvas.scale(sx, sy)
+            fill.shader = shader
+            fill.alpha = (strength * 255).roundToInt().coerceIn(0, 255)
+            canvas.drawRect(0f, 0f, (w - ox) / sx, BAND_H.toFloat(), fill)
+        }
         fill.shader = null
         fill.alpha = 255
     }

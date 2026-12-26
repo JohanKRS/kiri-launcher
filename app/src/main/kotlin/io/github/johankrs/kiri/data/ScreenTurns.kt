@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import androidx.core.content.edit
 import io.github.johankrs.kiri.core.look.ScreenTurn
 
 /**
@@ -28,7 +29,7 @@ object ScreenTurns {
         val wanted = turn.orientation
         if (activity.requestedOrientation != wanted) activity.requestedOrientation = wanted
         val notes = notes(activity)
-        if (notes.getString(KEY_TURN, null) != turn.key) notes.edit().putString(KEY_TURN, turn.key).apply()
+        if (notes.getString(KEY_TURN, null) != turn.key) notes.edit { putString(KEY_TURN, turn.key) }
     }
 
     /** What Android is asked for. "Sensor" ones turn around within the shape asked for. */

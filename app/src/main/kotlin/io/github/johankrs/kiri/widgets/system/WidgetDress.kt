@@ -2,6 +2,7 @@ package io.github.johankrs.kiri.widgets.system
 
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.fonts.Font
@@ -110,7 +111,7 @@ internal fun rememberWidgetDress(look: WidgetLook): WidgetDress? {
             textMuted = if (recolours) spec.contentMuted.toArgb() else null,
             darkGlass = darkGlass,
             fonts = if (look.changesFont) KiriTypefaces.of(context) else null,
-            tones = if (handsTones && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) kiriTones(accent, inverted) else null,
+            tones = if (handsTones) kiriTones(accent, inverted) else null,
             tonesKey = if (handsTones) "$accent/$inverted" else null,
         )
     }
@@ -120,7 +121,7 @@ internal fun rememberWidgetDress(look: WidgetLook): WidgetDress? {
  * Kiri's typeface for the views of a widget, in the weight nearest to what the widget asked
  * for. One file holds every weight, so each is made once and kept.
  */
-internal class KiriTypefaces private constructor(private val context: Context) {
+internal class KiriTypefaces private constructor(private val resources: Resources) {
     private val byWeight = HashMap<Int, Typeface?>()
 
     /** Kiri's typeface standing in for [original]: as heavy as it, as far as Kiri's goes. */
@@ -129,7 +130,7 @@ internal class KiriTypefaces private constructor(private val context: Context) {
         val weight = (asked / 100 * 100).coerceIn(LIGHTEST, HEAVIEST)
         return byWeight.getOrPut(weight) {
             runCatching {
-                val font = Font.Builder(context.resources, R.font.figtree)
+                val font = Font.Builder(resources, R.font.figtree)
                     .setFontVariationSettings("'wght' $weight")
                     .setWeight(weight)
                     .build()
@@ -147,7 +148,7 @@ internal class KiriTypefaces private constructor(private val context: Context) {
         private var instance: KiriTypefaces? = null
 
         fun of(context: Context): KiriTypefaces = instance ?: synchronized(this) {
-            instance ?: KiriTypefaces(context.applicationContext).also { instance = it }
+            instance ?: KiriTypefaces(context.applicationContext.resources).also { instance = it }
         }
     }
 }

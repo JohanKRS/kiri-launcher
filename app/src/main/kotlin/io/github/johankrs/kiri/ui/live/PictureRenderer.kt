@@ -10,6 +10,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.SurfaceHolder
+import androidx.core.graphics.withTranslation
 
 /**
  * Draws the person's pictures as Kiri's live wallpaper on a phone or tablet, on a thread of its
@@ -171,10 +172,9 @@ class PictureRenderer(name: String) {
         val scale = height / picture.height.toFloat()
         val spare = (picture.width * scale - width).coerceAtLeast(0f)
         paint.alpha = alpha
-        canvas.save()
-        canvas.translate(-spare * offset.coerceIn(0f, 1f), 0f)
-        canvas.scale(scale, scale)
-        canvas.drawBitmap(picture, 0f, 0f, paint)
-        canvas.restore()
+        canvas.withTranslation(-spare * offset.coerceIn(0f, 1f), 0f) {
+            canvas.scale(scale, scale)
+            canvas.drawBitmap(picture, 0f, 0f, paint)
+        }
     }
 }

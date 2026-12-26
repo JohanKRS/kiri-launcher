@@ -1,13 +1,13 @@
 package io.github.johankrs.kiri.ui.tv
 
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.core.graphics.drawable.toDrawable
 
 /**
  * The window of the TV's home screen: see-through, with the TV's own wallpaper behind it, only
@@ -28,10 +28,10 @@ internal fun TvWindow(showsSystem: Boolean) {
 private fun Window.showWallpaper(show: Boolean) {
     if (show) {
         addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
     } else {
         clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         // A solid background makes the window opaque, so nothing under it is laid together with it.
-        setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        setBackgroundDrawable(Color.BLACK.toDrawable())
     }
 }

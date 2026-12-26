@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.withScale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -120,10 +121,9 @@ fun LiveCanvas(look: LiveLook, modifier: Modifier = Modifier) {
                 val h = max(1, (size.height * look.scene.share).roundToInt())
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
-                    native.save()
-                    native.scale(size.width / w, size.height / h)
-                    painter.draw(native, w, h, now, look.scene, look.color)
-                    native.restore()
+                    native.withScale(size.width / w, size.height / h) {
+                        painter.draw(native, w, h, now, look.scene, look.color)
+                    }
                 }
             },
     )
