@@ -1,11 +1,12 @@
 package io.github.johankrs.kiri.data
 
 import android.content.Context
+import android.os.Trace
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -38,9 +39,9 @@ import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.layout.mirrorFolders
-import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.FolderLook
+import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconGround
 import io.github.johankrs.kiri.core.look.IconLook
@@ -65,9 +66,11 @@ import io.github.johankrs.kiri.core.tv.TvWidgets
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -143,42 +146,55 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
     fun snapshot(homeProfile: GridProfile, drawerProfile: GridProfile): Flow<LauncherSettings> = store.data
         .catch { emit(emptyPreferences()) }
         .map { preferences ->
-            LauncherSettings(
-                homeSpec = preferences.readGridSpec(homeProfile),
-                drawerSpec = preferences.readGridSpec(drawerProfile),
-                homeLayout = preferences.readHomeLayout(homeProfile),
-                gestures = GestureMap.fromStored { key -> preferences[strKey(key)] },
-                motion = MotionSettings.fromStored(
-                    string = { key -> preferences[strKey(key)] },
-                    int = { key -> preferences[intKey(key)] },
-                ),
-                drawerLook = DrawerLook.fromStored(
-                    string = { key -> preferences[strKey(key)] },
-                    int = { key -> preferences[intKey(key)] },
-                ),
-                labelLook = LabelLook.fromStored(
-                    string = { key -> preferences[strKey(key)] },
-                    int = { key -> preferences[intKey(key)] },
-                ),
-                wallpaperSetup = WallpaperSetup.fromStored(preferences[KEY_WALLPAPER_SETUP]),
-                iconSettings = preferences.readIconSettings(),
-                widgetLooks = preferences.readWidgetLooks(),
-                appNames = preferences.readAppNames(),
-                folderLook = FolderLook.fromStored(
-                    string = { key -> preferences[strKey(key)] },
-                    int = { key -> preferences[intKey(key)] },
-                    boolean = { key -> preferences[boolKey(key)] },
-                ),
-                hiddenApps = preferences.readHiddenApps(),
-                tv = preferences.readTvSettings(),
-                theme = Theme.fromKey(preferences[strKey(Theme.KEY)]),
-                liveLook = LiveLook.fromStored(preferences[KEY_LIVE_LOOK]),
-                pictures = preferences.readPictureLook(),
-                glassColor = GlassColor.decode(preferences[strKey(GlassColor.KEY)], GlassColor.Plain),
-                screenTurn = ScreenTurn.fromKey(preferences[strKey(ScreenTurn.KEY)]),
-            )
+            Trace.beginSection("Kiri.settings.snapshot")
+            try {
+                preferences.decodeSnapshot(homeProfile, drawerProfile)
+            } finally {
+                Trace.endSection()
+            }
         }
         .distinctUntilChanged()
+        // Keep expensive layout decoding off the UI thread without queuing obsolete frames.
+        .buffer(0)
+        .flowOn(Dispatchers.Default)
+
+    private fun Preferences.decodeSnapshot(homeProfile: GridProfile, drawerProfile: GridProfile): LauncherSettings {
+        val items = readItemSettings()
+        return LauncherSettings(
+            homeSpec = readGridSpec(homeProfile),
+            drawerSpec = readGridSpec(drawerProfile),
+            homeLayout = readHomeLayout(homeProfile),
+            gestures = GestureMap.fromStored { key -> this[strKey(key)] },
+            motion = MotionSettings.fromStored(
+                string = { key -> this[strKey(key)] },
+                int = { key -> this[intKey(key)] },
+            ),
+            drawerLook = DrawerLook.fromStored(
+                string = { key -> this[strKey(key)] },
+                int = { key -> this[intKey(key)] },
+            ),
+            labelLook = LabelLook.fromStored(
+                string = { key -> this[strKey(key)] },
+                int = { key -> this[intKey(key)] },
+            ),
+            wallpaperSetup = WallpaperSetup.fromStored(this[KEY_WALLPAPER_SETUP]),
+            iconSettings = readIconSettings(items),
+            widgetLooks = items.widgetLooks,
+            appNames = items.appNames,
+            folderLook = FolderLook.fromStored(
+                string = { key -> this[strKey(key)] },
+                int = { key -> this[intKey(key)] },
+                boolean = { key -> this[boolKey(key)] },
+            ),
+            hiddenApps = items.hidden,
+            tv = readTvSettings(items),
+            theme = Theme.fromKey(this[strKey(Theme.KEY)]),
+            liveLook = LiveLook.fromStored(this[KEY_LIVE_LOOK]),
+            pictures = readPictureLook(),
+            glassColor = GlassColor.decode(this[strKey(GlassColor.KEY)], GlassColor.Plain),
+            screenTurn = ScreenTurn.fromKey(this[strKey(ScreenTurn.KEY)]),
+        )
+    }
 
     suspend fun setGridSpec(profile: GridProfile, spec: GridSpec) {
         store.edit { preferences ->
@@ -202,8 +218,9 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
     suspend fun addAppsToHome(profile: GridProfile, keys: List<String>, page: Int, installed: InstalledCheck): CellPosition? {
         var first: CellPosition? = null
         store.edit { preferences ->
-            val hidden = preferences.readHiddenApps()
-            val chosen = keys.filter { it !in hidden && installed?.invoke(it) == true }
+            val chosen = keys.filter {
+                installed?.invoke(it) == true && preferences[boolKey(HiddenApps.storageKey(it))] != true
+            }
             if (chosen.isEmpty()) return@edit
             val grid = preferences.readGridSize(profile)
             val current = preferences.readHomeLayout(profile).fitTo(grid)
@@ -791,94 +808,79 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
         }
     }
 
-    private fun Preferences.readHiddenApps(): Set<String> {
-        var hidden: HashSet<String>? = null
-        for ((key, value) in asMap()) {
-            val appKey = HiddenApps.appKeyOf(key.name) ?: continue
-            if (value == true) (hidden ?: HashSet<String>().also { hidden = it }) += appKey
-        }
-        return hidden ?: emptySet()
+    /** Built once for one immutable DataStore value. No maps are reused across reads or profiles. */
+    private class ItemSettings {
+        val hidden = HashSet<String>()
+        val appNames = HashMap<String, String>()
+        val banners = HashMap<String, TvBanner>()
+        val inputNames = HashMap<String, String>()
+        val choices = HashMap<String, IconChoice>()
+        val artPercents = HashMap<String, Int>()
+        val grounds = HashMap<String, IconGround>()
+        val colors = HashMap<String, GlassColor>()
+        val widgetLooks = HashMap<Int, WidgetLook>()
     }
 
-    private fun Preferences.readTvSettings(): TvSettings {
-        var banners: HashMap<String, TvBanner>? = null
-        var names: HashMap<String, String>? = null
+    // One traversal for all variable-length keys. Fixed keys still use direct lookups.
+    private fun Preferences.readItemSettings(): ItemSettings {
+        val items = ItemSettings()
         for ((key, value) in asMap()) {
             val name = key.name
-            if (!name.startsWith(TV_PREFIX)) continue
-            TvBanner.itemKeyOf(name)?.let { item ->
-                val banner = TvBanner.fromStored(value as? String) ?: return@let
-                (banners ?: HashMap<String, TvBanner>().also { banners = it })[item] = banner
+            if (name.startsWith(TV_PREFIX)) {
+                TvBanner.itemKeyOf(name)?.let { item ->
+                    TvBanner.fromStored(value as? String)?.let { items.banners[item] = it }
+                }
+                TvInputNames.inputIdOf(name)?.let { input ->
+                    if (value is String && value.isNotBlank()) items.inputNames[input] = value
+                }
+                continue
             }
-            TvInputNames.inputIdOf(name)?.let { input ->
-                val typed = (value as? String)?.takeIf { it.isNotBlank() } ?: return@let
-                (names ?: HashMap<String, String>().also { names = it })[input] = typed
+            when (value) {
+                true -> HiddenApps.appKeyOf(name)?.let { items.hidden += it }
+                is Int -> IconLook.appKeyOfArt(name)?.let { items.artPercents[it] = value.coerceIn(IconLook.APP_ART_PERCENT) }
+                is String -> {
+                    AppNames.appKeyOf(name)?.let { if (value.isNotBlank()) items.appNames[it] = value }
+                    IconChoice.appKeyOf(name)?.let { appKey ->
+                        IconChoice.fromStored(value)?.let { items.choices[appKey] = it }
+                    }
+                    IconLook.appKeyOfGround(name)?.let { appKey ->
+                        IconGround.fromKey(value)?.let { items.grounds[appKey] = it }
+                    }
+                    GlassColor.appKeyOf(name)?.let { items.colors[it] = GlassColor.decode(value, GlassColor.AsAll) }
+                }
             }
+            WidgetLook.appWidgetIdOf(name)?.let { items.widgetLooks[it] = WidgetLook.decode(value as? String) }
         }
+        return items
+    }
+
+    private fun Preferences.readTvSettings(items: ItemSettings): TvSettings {
         return TvSettings(
             look = TvLook.fromStored(
                 string = { key -> this[strKey(key)] },
                 int = { key -> this[intKey(key)] },
             ),
             home = TvHomeItems.decode(this[KEY_TV_HOME]),
-            banners = banners ?: emptyMap(),
-            inputNames = names ?: emptyMap(),
+            banners = items.banners,
+            inputNames = items.inputNames,
             widgets = TvWidgets.decode(this[KEY_TV_WIDGETS]),
             homeButton = this[KEY_TV_HOME_BUTTON] == true,
             homeButtonOffered = this[KEY_TV_HOME_BUTTON_OFFERED] == true,
         )
     }
 
-    private fun Preferences.readAppNames(): Map<String, String> {
-        val names = HashMap<String, String>()
-        for ((key, value) in asMap()) {
-            val appKey = AppNames.appKeyOf(key.name) ?: continue
-            (value as? String)?.takeIf { it.isNotBlank() }?.let { names[appKey] = it }
-        }
-        return names
-    }
-
-    private fun Preferences.readIconSettings(): IconSettings {
-        val choices = HashMap<String, IconChoice>()
-        val artPercents = HashMap<String, Int>()
-        val grounds = HashMap<String, IconGround>()
-        val colors = HashMap<String, GlassColor>()
-        for ((key, value) in asMap()) {
-            val name = key.name
-            IconChoice.appKeyOf(name)?.let { appKey ->
-                IconChoice.fromStored(value as? String)?.let { choices[appKey] = it }
-            }
-            IconLook.appKeyOfArt(name)?.let { appKey ->
-                (value as? Int)?.let { artPercents[appKey] = it.coerceIn(IconLook.APP_ART_PERCENT) }
-            }
-            IconLook.appKeyOfGround(name)?.let { appKey ->
-                IconGround.fromKey(value as? String)?.let { grounds[appKey] = it }
-            }
-            GlassColor.appKeyOf(name)?.let { appKey ->
-                (value as? String)?.let { colors[appKey] = GlassColor.decode(it, GlassColor.AsAll) }
-            }
-        }
+    private fun Preferences.readIconSettings(items: ItemSettings): IconSettings {
         return IconSettings(
             look = IconLook.fromStored(
                 string = { key -> this[strKey(key)] },
                 int = { key -> this[intKey(key)] },
                 boolean = { key -> this[boolKey(key)] },
             ),
-            choices = choices,
-            artPercents = artPercents,
-            grounds = grounds,
-            colors = colors,
+            choices = items.choices,
+            artPercents = items.artPercents,
+            grounds = items.grounds,
+            colors = items.colors,
         )
-    }
-
-    private fun Preferences.readWidgetLooks(): Map<Int, WidgetLook> {
-        var looks: HashMap<Int, WidgetLook>? = null
-        for ((key, value) in asMap()) {
-            val id = WidgetLook.appWidgetIdOf(key.name) ?: continue
-            val map = looks ?: HashMap<Int, WidgetLook>().also { looks = it }
-            map[id] = WidgetLook.decode(value as? String)
-        }
-        return looks ?: emptyMap()
     }
 
     private fun Preferences.readGridSpec(profile: GridProfile): GridSpec = GridSpec.fromStored(
