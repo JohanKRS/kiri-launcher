@@ -246,4 +246,8 @@
     <string name="market_last_success">Last price received at %1$s · %2$s</string>
     <string name="market_ambiguous">Check the separator. For one thousand two hundred thirty-four, enter 1234 without grouping.</string>
     <string name="market_invalid_amount">Enter a value from 0 to 999999999 with up to two decimal places.</string>
+    <string name="pin_failed">Could not add the shortcut. Try again from the original app.</string>
+    <string name="launch_app_failed">Could not open this app. Refreshing the app list.</string>
+    <string name="launch_shortcut_failed">Could not open this shortcut. Check whether it is still available.</string>
+    <string name="action_failed">This action is unavailable on this device.</string>
 </resources>

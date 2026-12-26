@@ -134,6 +134,30 @@ class BannersTest {
         assertEquals(listOf("Canal 049"),abertos)
     }
 
+    @Test fun atualizarSomenteArteRecarregaCartaoVisivel() {
+        carregar(1, true)
+        val app = lista.value.first()
+        val tamanhos = 170..173
+        regra.waitUntil(timeoutMillis = 25000) { entradas(tamanhos).isNotEmpty() }
+        val antes = checkNotNull(entradas(tamanhos).first().picture).asAndroidBitmap()
+        val outro = repositorio.revision("nao.alterado")
+        regra.runOnIdle {
+            val a = regra.activity
+            shadowOf(a.packageManager).addOrUpdateActivity(ActivityInfo().apply {
+                applicationInfo = a.applicationInfo
+                packageName = app.packageName
+                name = app.activityName
+                banner = R.drawable.tv_banner_rose
+                exported = true
+            })
+            repositorio.invalidatePackage(app.packageName)
+        }
+        regra.waitUntil(timeoutMillis = 25000) { entradas(tamanhos).isNotEmpty() }
+        val depois = checkNotNull(entradas(tamanhos).first().picture).asAndroidBitmap()
+        assertFalse(antes.sameAs(depois))
+        assertEquals(outro, repositorio.revision("nao.alterado"))
+    }
+
     @Test fun zoomDoCarrosselPedeImagemMaior() {
         carregar(4,true)
         regra.waitUntil(timeoutMillis=25000) { entradas(170..173).size >= 4 }

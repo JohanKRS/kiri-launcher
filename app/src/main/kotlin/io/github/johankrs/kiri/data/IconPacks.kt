@@ -46,6 +46,14 @@ class IconPacks(context: Context) {
         val searched: Array<String> by lazy { Array(all.size) { searchable(all[it]) } }
     }
 
+    /** An update can keep the same package, resource names and launcher label. */
+    internal fun invalidate(packageName: String) {
+        contents.remove(packageName)
+        packLocks.remove(packageName)
+        val prefix = "$packageName\t"
+        bitmaps.snapshot().keys.filter { it.startsWith(prefix) }.forEach { bitmaps.remove(it) }
+    }
+
     /** Drops cached preview bitmaps when leaving the icon picker or under memory pressure. */
     fun clearPreviewCache() {
         bitmaps.evictAll()

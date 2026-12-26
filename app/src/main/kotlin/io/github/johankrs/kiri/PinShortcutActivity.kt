@@ -33,7 +33,6 @@ import io.github.johankrs.kiri.core.FormFactor
 import io.github.johankrs.kiri.core.GridProfile
 import io.github.johankrs.kiri.core.PinnedShortcuts
 import io.github.johankrs.kiri.core.Surface
-import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.layout.startPage
 import io.github.johankrs.kiri.core.look.GlassBevel
 import io.github.johankrs.kiri.core.look.Theme
@@ -141,6 +140,7 @@ private fun PinShortcutScreen(
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
+    val application = context.applicationContext
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -194,22 +194,27 @@ private fun PinShortcutScreen(
                     onAdd = {
                         if (!answered) {
                             answered = true
+                            val result = repository.pins.submit(
+                                homeProfile, PinnedShortcuts.key(shortcut.`package`, shortcut.id), loaded.homeLayout.startPage,
+                                accept = { accept().also { if (it) repository.noteShortcutAdded(shortcut) } },
+                                onFailure = {
+                                    application.mainExecutor.execute {
+                                        android.widget.Toast.makeText(application, R.string.pin_failed, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                            )
+                            // Only the closing animation depends on this composition.
                             scope.launch {
-                                val kept = withContext(Dispatchers.Default) { accept() }
-                                if (kept) {
-                                    repository.noteShortcutAdded(shortcut)
-                                    val content = ItemContent.App(PinnedShortcuts.key(shortcut.`package`, shortcut.id))
-                                    // What is on the home screen now is not known here: nothing is taken for gone.
-                                    val placed = settings.addToHome(homeProfile, content, loaded.homeLayout.startPage, isInstalled = null)
-                                    PinShortcutActivity.landedOn(placed?.page)
-                                }
+                                result.await()
                                 visible = false
                             }
                         }
                     },
                     onCancel = {
-                        answered = true
-                        visible = false
+                        if (!answered) {
+                            answered = true
+                            visible = false
+                        }
                     },
                     onHidden = onDone,
                 )

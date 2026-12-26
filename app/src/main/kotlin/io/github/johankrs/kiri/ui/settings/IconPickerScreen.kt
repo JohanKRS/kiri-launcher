@@ -137,17 +137,17 @@ fun IconPickerScreen(
     }
 
     // Null while the list of packs is being read.
-    val installed by produceState<List<IconPack>?>(null) { value = packs.installed() }
+    val installed by produceState<List<IconPack>?>(null, repository.appChanges) { value = packs.installed() }
     var query by rememberSaveable { mutableStateOf("") }
     // The packs opened, by package: all start closed.
     var opened by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
-    val forApp by produceState(emptyList<PackIcons>(), installed, app.key) {
+    val forApp by produceState(emptyList<PackIcons>(), installed, app.key, repository.appChanges) {
         value = installed?.let { packs.suggestionsEverywhere(app, it) }.orEmpty()
     }
     // Null while there is nothing to search or the first search is on its way. While more is
     // typed, what was found stays until the next search has its answer.
-    val found by produceState<List<PackIcons>?>(null, query, installed) {
+    val found by produceState<List<PackIcons>?>(null, query, installed, repository.appChanges) {
         val known = installed
         if (known == null || query.isBlank()) {
             value = null
@@ -157,7 +157,7 @@ fun IconPickerScreen(
             value = packs.search(query, apps, known)
         }
     }
-    val openIcons by produceState(emptyMap<String, List<String>>(), opened) {
+    val openIcons by produceState(emptyMap<String, List<String>>(), opened, repository.appChanges) {
         value = opened.associateWith { packs.allIcons(it) }
     }
 
@@ -482,7 +482,7 @@ private const val NAME_PAUSE_MS = 500L
 private fun OriginalRow(app: AppEntry, repository: AppRepository, tilePx: Int, selected: Boolean, onClick: () -> Unit) {
     val original = stringResource(R.string.icon_picker_original)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val ownIcon by produceState<ImageBitmap?>(null, app.key) {
+        val ownIcon by produceState<ImageBitmap?>(null, app.key, tilePx, repository.revision(app.packageName)) {
             value = repository.loadOwnIcon(app, tilePx)
         }
         IconTile(
@@ -585,11 +585,12 @@ private fun PackIconTile(
     onChoose: (IconChoice?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cached = remember(choice, sizePx) { repository.iconPacks.cachedBitmap(choice, sizePx) }
+    val revision = repository.revision(choice.pack)
+    val cached = remember(choice, sizePx, revision) { repository.iconPacks.cachedBitmap(choice, sizePx) }
     val bitmap = if (cached != null) {
         cached
     } else {
-        produceState<ImageBitmap?>(null, choice, sizePx) {
+        produceState<ImageBitmap?>(null, choice, sizePx, revision) {
             value = repository.iconPacks.bitmap(choice, sizePx)
         }.value
     }

@@ -73,7 +73,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -446,7 +445,9 @@ fun KiriApp(
     // home screen app may read them, and until then none is taken for gone.
     var ownShortcuts by remember { mutableStateOf<List<AppEntry>?>(null) }
     LaunchedEffect(repository.appChanges, repository.shortcutChanges, formFactor) {
-        ownShortcuts = if (formFactor == FormFactor.TV) emptyList() else repository.loadShortcuts()
+        val pinned = if (formFactor == FormFactor.TV) null else repository.loadShortcuts()
+        if (pinned != null) repository.pins.recover(pinned.mapTo(HashSet()) { it.key })
+        ownShortcuts = if (formFactor == FormFactor.TV) emptyList() else pinned
     }
 
     // An app that turned to another of its icons (an activity-alias each, switched from inside
@@ -664,16 +665,32 @@ fun KiriApp(
         steadily { appAway.animateTo(0f, homeReturnSpring(motion.home, motion.stiffnessScale)) }
     }
 
+    fun unavailable(key: String, message: Int) {
+        repository.invalidatePackage(key.substringBefore('/'), shortcutOnly = PinnedShortcuts.isShortcut(key))
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    fun systemAction(app: AppEntry, vararg intents: Intent) {
+        if (intents.none { runCatching { context.startActivity(it) }.isSuccess }) {
+            unavailable(app.key, R.string.action_failed)
+        }
+    }
+
     val launch: (AppEntry, Rect?) -> Unit = { app, iconBounds ->
         val started = runCatching {
             val options = appOpenOptions(view, iconBounds)
             if (app.isShortcut) {
-                check(repository.startShortcut(app, iconBounds?.toAndroidRect(), options?.toBundle()))
+                val bounds = iconBounds?.let {
+                    android.graphics.Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+                }
+                check(repository.startShortcut(app, bounds, options?.toBundle()))
             } else {
                 context.startActivity(repository.launchIntent(app), options?.toBundle())
             }
         }.isSuccess
-        if (started && motion.home != HomeStyle.NONE) {
+        if (!started) {
+            unavailable(app.key, if (app.isShortcut) R.string.launch_shortcut_failed else R.string.launch_app_failed)
+        } else if (motion.home != HomeStyle.NONE) {
             appPivot = iconBounds?.center
             leavingForApp = true
             launchTick++
@@ -729,6 +746,7 @@ fun KiriApp(
                 menuTarget = MenuTarget.Home(Rect(at ?: Offset(screen.width / 2f, screen.height * 0.6f), Size.Zero))
             }
             is LauncherAction.LaunchApp -> appsByKey[action.appKey]?.let { launch(it, null) }
+                ?: unavailable(action.appKey, R.string.launch_app_failed)
         }
     }
 
@@ -1122,9 +1140,9 @@ fun KiriApp(
             setAppName = { app, name -> scope.launch { settings.setAppName(app.key, name) } },
             setInputName = { input, name -> scope.launch { settings.setTvInputName(input.id, name) } },
             hide = { app -> scope.launch { settings.setAppHidden(app.key, true) } },
-            info = { app -> runCatching { context.startActivity(repository.infoIntent(app)) } },
-            store = { app -> repository.storeIntents(app).firstOrNull { runCatching { context.startActivity(it) }.isSuccess } },
-            uninstall = { app -> runCatching { context.startActivity(repository.uninstallIntent(app)) } },
+            info = { app -> systemAction(app, repository.infoIntent(app)) },
+            store = { app -> systemAction(app, *repository.storeIntents(app).toTypedArray()) },
+            uninstall = { app -> systemAction(app, repository.uninstallIntent(app)) },
             canUninstall = { app -> repository.canUninstall(app) },
             editWidgets = { change -> scope.launch { settings.editTvWidgets(change) } },
             openWidgetSettings = { kind ->
@@ -2273,19 +2291,17 @@ fun KiriApp(
                     // What the system does with the app, side by side at the bottom.
                     val infoAction = MenuAction(stringResource(R.string.action_app_info), Glyph.INFO) {
                         closeMenu()
-                        runCatching { context.startActivity(repository.infoIntent(app)) }
+                        systemAction(app, repository.infoIntent(app))
                     }
                     val storeAction = MenuAction(stringResource(R.string.action_store_page), Glyph.STORE) {
                         closeMenu()
-                        repository.storeIntents(app).firstOrNull { intent ->
-                            runCatching { context.startActivity(intent) }.isSuccess
-                        }
+                        systemAction(app, *repository.storeIntents(app).toTypedArray())
                     }
                     val canUninstall = remember(app.packageName, repository.appChanges) { !app.isShortcut && repository.canUninstall(app) }
                     val uninstallAction = if (canUninstall) {
                         MenuAction(stringResource(R.string.action_uninstall), Glyph.UNINSTALL) {
                             closeMenu()
-                            runCatching { context.startActivity(repository.uninstallIntent(app)) }
+                            systemAction(app, repository.uninstallIntent(app))
                         }
                     } else {
                         null

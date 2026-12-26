@@ -20,6 +20,7 @@ import android.util.DisplayMetrics
 import android.util.LruCache
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -92,7 +93,26 @@ class AppRepository private constructor(context: Context) {
     /** The icon picked for each app that has one, or null while that is not known yet. */
     val iconChoices: Map<String, IconChoice>? get() = iconSettings?.choices
 
-    /** Goes up only when an app is installed, updated, removed or (un)suspended. */
+    // Read only by the art that depends on this package. Changing one app must not reload the grid.
+    private val revisions = ConcurrentHashMap<String, MutableIntState>()
+
+    fun revision(packageName: String): Int = revisions.computeIfAbsent(packageName) { mutableIntStateOf(0) }.intValue
+
+    fun artRevision(app: AppEntry, settings: IconSettings?): Long {
+        val pack = settings?.choices?.get(app.key)?.pack
+        return (revision(app.packageName).toLong() shl 32) or ((pack?.let(::revision) ?: 0).toLong() and 0xffffffffL)
+    }
+
+    /** Package callbacks and failures on launch both arrive on the main thread. */
+    internal fun invalidatePackage(packageName: String, shortcutOnly: Boolean = false) {
+        revisions[packageName]?.let { it.intValue++ }
+        if (!shortcutOnly) {
+            iconPacks.invalidate(packageName)
+            appChanges++
+        } else shortcutChanges++
+    }
+
+    /** Goes up when an app is installed, updated, removed, (un)suspended or needs rechecking. */
     var appChanges by mutableIntStateOf(0)
         private set
 
@@ -106,34 +126,34 @@ class AppRepository private constructor(context: Context) {
     /** The shortcuts on the home screen as Android last told them, by `AppEntry.key`. */
     private val shortcuts = ConcurrentHashMap<String, ShortcutInfo>()
 
+    internal val pins = ShortcutPins(java.io.File(appContext.noBackupFilesDir, "pins")) { profile, key, page ->
+        val placed = SettingsStore.of(appContext).addToHome(
+            profile, io.github.johankrs.kiri.core.layout.ItemContent.App(key), page, isInstalled = null,
+        )
+        io.github.johankrs.kiri.PinShortcutActivity.landedOn(placed?.page)
+    }
+
     init {
         val launcherApps = launcherApps
         if (launcherApps != null) {
             val main = Handler(Looper.getMainLooper())
-            val notifyChanged = {
-                main.post { appChanges++ }
-                Unit
-            }
             runCatching {
                 launcherApps.registerCallback(
                     object : LauncherApps.Callback() {
-                        override fun onPackageRemoved(packageName: String, user: UserHandle) = notifyChanged()
-                        override fun onPackageAdded(packageName: String, user: UserHandle) = notifyChanged()
-                        override fun onPackageChanged(packageName: String, user: UserHandle) {
-                            val prefix = "$packageName/"
-                            icons.snapshot().keys.forEach { key -> if (key.startsWith(prefix)) icons.remove(key) }
-                            banners.snapshot().keys.forEach { key -> if (key.startsWith(prefix)) banners.remove(key) }
-                            notifyChanged()
-                        }
+                        override fun onPackageRemoved(packageName: String, user: UserHandle) = invalidatePackage(packageName)
+                        override fun onPackageAdded(packageName: String, user: UserHandle) = invalidatePackage(packageName)
+                        override fun onPackageChanged(packageName: String, user: UserHandle) = invalidatePackage(packageName)
 
                         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
-                            notifyChanged()
+                            packageNames.forEach { invalidatePackage(it) }
 
                         override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
-                            notifyChanged()
+                            packageNames.forEach { invalidatePackage(it) }
 
-                        override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) = notifyChanged()
-                        override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) = notifyChanged()
+                        override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) =
+                            packageNames.forEach { invalidatePackage(it) }
+                        override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) =
+                            packageNames.forEach { invalidatePackage(it) }
 
                         // Only the home screen app hears this, and only about its shortcuts.
                         override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
@@ -175,16 +195,19 @@ class AppRepository private constructor(context: Context) {
     }
 
     /** The banner of [app] if it was already read at this width. Instant, so it can be asked while drawing. */
-    fun cachedBanner(app: AppEntry, widthPx: Int): AppBanner? = banners.get("${app.key}@$widthPx")
+    fun cachedBanner(app: AppEntry, widthPx: Int): AppBanner? = banners.get(bannerKey(app, widthPx))
+
+    private fun bannerKey(app: AppEntry, width: Int) = "${app.key}@$width@${revision(app.packageName)}"
 
     /**
      * The banner [app] came with for a TV's home screen, [widthPx] wide and 16:9: the one of its
      * TV entry, or else the one of the whole app. Many apps made for phones have none.
      */
     suspend fun loadBanner(app: AppEntry, widthPx: Int): AppBanner {
-        val key = "${app.key}@$widthPx"
+        val key = bannerKey(app, widthPx)
         banners.get(key)?.let { return it }
         return withContext(iconDispatcher) {
+            banners.get(key)?.let { return@withContext it }
             val drawable = runCatching { packageManager.getActivityBanner(app.componentName()) }.getOrNull()
                 ?: runCatching { packageManager.getApplicationBanner(app.packageName) }.getOrNull()
             val picture = drawable?.let { art ->
@@ -279,7 +302,7 @@ class AppRepository private constructor(context: Context) {
         val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
         val found = runCatching { launcherApps.getShortcuts(query, Process.myUserHandle()) }.getOrNull()
             ?: return@withContext null
-        val byKey = found.associateBy { PinnedShortcuts.key(it.`package`, it.id) }
+        val byKey = found.filter { it.isEnabled }.associateBy { PinnedShortcuts.key(it.`package`, it.id) }
         shortcuts.keys.retainAll(byKey.keys)
         shortcuts.putAll(byKey)
         byKey.values.map(::shortcutEntry).sortedByLabel()
@@ -298,7 +321,7 @@ class AppRepository private constructor(context: Context) {
      */
     fun noteShortcutAdded(info: ShortcutInfo) {
         shortcuts[PinnedShortcuts.key(info.`package`, info.id)] = info
-        Handler(Looper.getMainLooper()).post { shortcutChanges++ }
+        Handler(Looper.getMainLooper()).post { invalidatePackage(info.`package`, shortcutOnly = true) }
     }
 
     /**
@@ -311,10 +334,9 @@ class AppRepository private constructor(context: Context) {
         for (appKey in known) {
             val after = fresh[appKey]
             if (after != null && after.lastChangedTimestamp == shortcuts[appKey]?.lastChangedTimestamp) continue
-            icons.snapshot().keys.forEach { key -> if (key.startsWith("$appKey@")) icons.remove(key) }
-            if (after != null) shortcuts[appKey] = after
+            if (after != null) shortcuts[appKey] = after else shortcuts.remove(appKey)
         }
-        shortcutChanges++
+        invalidatePackage(packageName, shortcutOnly = true)
     }
 
     /**
@@ -332,7 +354,7 @@ class AppRepository private constructor(context: Context) {
     /** Everything the picture of an icon depends on. Another app's settings are not part of it. */
     private fun cacheKey(app: AppEntry, sizePx: Int, settings: IconSettings): String {
         val look = settings.look
-        return "${app.key}@$sizePx@${settings.choices[app.key]?.stored.orEmpty()}" +
+        return "${app.key}@${artRevision(app, settings)}@$sizePx@${settings.choices[app.key]?.stored.orEmpty()}" +
             "@${look.shape.key}.${look.glassUse.key}.${look.glass.key}.${look.glassOpacity}.${look.artPercent}" +
             "@${look.relief.key}.${look.edgeLight.key}.${look.edgeWidth}.${look.shadow.key}" +
             "@${settings.artPercents[app.key] ?: ""}@${settings.grounds[app.key]?.key.orEmpty()}"

@@ -348,7 +348,8 @@ private fun ownBanner(app: AppEntry, width: Dp, repository: AppRepository?, focu
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx() }
     val asked = TvArrange.bannerPixels(widthPx, focusScale)
-    val banner by produceState(repository?.cachedBanner(app, asked), app.key, asked, repository) {
+    val revision = repository?.revision(app.packageName)
+    val banner by produceState(repository?.cachedBanner(app, asked), app.key, asked, repository, revision) {
         // produceState retains its value when asked changes. loadBanner checks the LRU first.
         value = repository?.loadBanner(app, asked)
     }
@@ -384,6 +385,7 @@ private fun AppGlassFace(app: AppEntry, width: Dp, repository: AppRepository?) {
         app.key,
         iconPx,
         settings,
+        repository?.artRevision(app, settings),
     ) {
         if (settings != null) value = repository.loadIcon(app, iconPx, settings)
     }

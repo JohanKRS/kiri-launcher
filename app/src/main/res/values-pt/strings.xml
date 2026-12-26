@@ -243,4 +243,8 @@
     <string name="market_last_success">Último valor recebido às %1$s · %2$s</string>
     <string name="market_ambiguous">Confira o separador. Para mil duzentos e trinta e quatro, use 1234 sem ponto nem vírgula.</string>
     <string name="market_invalid_amount">Use um valor de 0 a 999999999 com até duas casas decimais.</string>
+    <string name="pin_failed">Não foi possível adicionar o atalho. Tente de novo no app de origem.</string>
+    <string name="launch_app_failed">Não foi possível abrir este app. Atualizando a lista.</string>
+    <string name="launch_shortcut_failed">Não foi possível abrir o atalho. Confira se ele ainda está disponível.</string>
+    <string name="action_failed">Esta ação não está disponível neste aparelho.</string>
 </resources>

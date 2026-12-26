@@ -309,7 +309,8 @@ internal val LocalOutOfSight = staticCompositionLocalOf<() -> Boolean> { { false
 @Composable
 internal fun rememberAppIcon(app: AppEntry, repository: AppRepository, sizePx: Int): State<IconPicture?> {
     val settings = LocalIconSettings.current ?: repository.iconSettings
-    val cached = remember(app.key, sizePx, settings) {
+    val revision = repository.artRevision(app, settings)
+    val cached = remember(app.key, sizePx, settings, revision) {
         settings?.let { repository.cachedIcon(app, sizePx, it) }
     }
     val loaded = remember(app.key) { mutableStateOf(cached) }
@@ -320,7 +321,7 @@ internal fun rememberAppIcon(app: AppEntry, repository: AppRepository, sizePx: I
         return remember(cached) { FixedState(cached) }
     }
     if (settings != null && sizePx > 0) {
-        LaunchedEffect(app.key, sizePx, settings) {
+        LaunchedEffect(app.key, sizePx, settings, revision) {
             loaded.value = repository.loadIcon(app, sizePx, settings)
         }
     }
