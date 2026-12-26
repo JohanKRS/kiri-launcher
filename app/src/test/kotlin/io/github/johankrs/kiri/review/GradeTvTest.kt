@@ -1,0 +1,145 @@
+package io.github.johankrs.kiri.review
+
+import android.view.KeyEvent
+import android.view.KeyEvent.*
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import io.github.johankrs.kiri.core.AppEntry
+import io.github.johankrs.kiri.core.look.GlassLevel
+import io.github.johankrs.kiri.core.tv.*
+import io.github.johankrs.kiri.ui.theme.KiriTheme
+import io.github.johankrs.kiri.ui.tv.TvHome
+import io.github.johankrs.kiri.ui.tv.TvHomeActions
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+
+/** Dados locais. Exercita TvHome real com o controle, sem abrir apps, rede ou dados pessoais. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],qualifiers="pt-rBR-w960dp-h540dp-land-television-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class GradeTvTest {
+    @get:Rule val regra = createAndroidComposeRule<ComponentActivity>()
+    private val pasta = File(checkNotNull(System.getProperty("kiri.capturas"))).apply { mkdirs() }
+    private val lista = mutableStateOf(emptyList<AppEntry>())
+    private val tela = mutableStateOf(TvSettings(home = TvHomeItems.EMPTY, widgets = TvWidgets.NONE,
+        look = TvLook(wallpaper = TvWallpaper.AURORA)))
+    private val abertos = mutableListOf<String>()
+    private val ocultos = mutableListOf<String>()
+    private val acoes = TvHomeActions(
+        launch = { app, _ -> abertos += app.label },
+        watch = {false}, openSettings = {}, editHome = {_,_->},
+        setBanner = {_,_->}, setAppName = {_,_->}, setInputName = {_,_->},
+        hide = { app -> ocultos += app.label; lista.value = lista.value.filter { it.key != app.key } },
+        info = {}, store = {}, uninstall = {}, canUninstall = {false}, editWidgets = {}, openWidgetSettings = {}
+    )
+
+    private fun carregar(n: Int = 4, nomes: List<String> = emptyList(), casa: Boolean = false) {
+        lista.value = List(n) { i ->
+            AppEntry("app.teste$i","app.teste$i.Tela", nomes.getOrNull(i) ?: "Canal "+(i+1).toString().padStart(3,'0'))
+        }
+        if (casa) {
+            val itens = lista.value.map { TvItem.App(it.key) }
+            tela.value = tela.value.copy(home=TvHomeItems(itens),widgets=TvWidgets.DEFAULT,
+                banners=itens.associate { it.key to TvBanner.Kiri })
+        }
+        regra.setContent {
+            KiriTheme(dark = true) {
+                TvHome(apps = lista.value, inputs = emptyList(), tvAppKeys = emptySet(), tv = tela.value,
+                    repository = null, active = true, homeTick = 0, actions = acoes, marketRows = { null })
+            }
+        }
+        regra.waitForIdle()
+    }
+
+    private fun tecla(codigo: Int, segurar: Boolean = false) {
+        regra.runOnIdle { regra.activity.dispatchKeyEvent(KeyEvent(ACTION_DOWN, codigo)) }
+        if (segurar) regra.mainClock.advanceTimeBy(1100)
+        regra.runOnIdle { regra.activity.dispatchKeyEvent(KeyEvent(ACTION_UP, codigo)) }
+        regra.waitForIdle()
+    }
+
+    private fun capturar(nome: String) {
+        regra.waitForIdle()
+        File(pasta, "$nome.txt").writeText(regra.onRoot(useUnmergedTree = true).printToString(maxDepth = 20))
+        regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
+    }
+
+    @Test fun esconderUltimoMantemControle() {
+        carregar(nomes = listOf("Cinema","Esportes","Música","Vídeos"))
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.onNodeWithText("Vídeos",useUnmergedTree = true).assertExists()
+        repeat(3) { tecla(KEYCODE_DPAD_RIGHT) }
+        capturar("01-ultimo")
+        tecla(KEYCODE_DPAD_CENTER, true)
+        repeat(2) { tecla(KEYCODE_DPAD_DOWN) }
+        capturar("02-menu")
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Vídeos"), ocultos)
+        capturar("03-apos-ocultar")
+        tecla(KEYCODE_DPAD_LEFT)
+        capturar("04-esquerda")
+        tecla(KEYCODE_DPAD_CENTER)
+        println("Escondidos $ocultos, após esquerda e OK abriu $abertos")
+        assertEquals(listOf("Esportes"), abertos)
+    }
+
+    @Test fun reordenarPreservaMesmoItem() {
+        carregar(nomes = listOf("Cinema","Esportes","Música","Vídeos"))
+        tecla(KEYCODE_DPAD_CENTER)
+        tecla(KEYCODE_DPAD_RIGHT)
+        regra.runOnIdle {
+            lista.value = lista.value.map {
+                if (it.label == "Esportes") it.copy(label="Xilofone") else it
+            }.sortedBy { it.label }
+        }
+        capturar("11-renomeado")
+        tecla(KEYCODE_DPAD_CENTER)
+        println("Depois de renomear Esportes, esperava Xilofone e abriu $abertos")
+        assertEquals(listOf("Xilofone"), abertos)
+    }
+
+    @Test fun listaGrande() {
+        carregar(n = 120)
+        tecla(KEYCODE_DPAD_CENTER)
+        fun quantos() = regra.onAllNodes(hasText("Canal ", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().size
+        val inicio = quantos()
+        capturar("05-grade-inicio")
+        repeat(8) { tecla(KEYCODE_DPAD_DOWN) }
+        val meio = quantos()
+        capturar("06-grade-meio")
+        tecla(KEYCODE_DPAD_CENTER)
+        println("120 apps, nós de texto Canal no início $inicio e depois de oito descidas $meio, abriu $abertos")
+        assertEquals(listOf("Canal 049"),abertos)
+    }
+
+    @Test fun estadosVisuais() {
+        carregar(nomes=listOf("Cinema em casa", "Rádio", "Meus vídeos", "Jogos"), casa=true)
+        capturar("07-inicial")
+        regra.runOnIdle {
+            val antes = tela.value
+            tela.value = antes.copy(look=antes.look.copy(focusRing=0,focusZoom=0,shadow=GlassLevel.OFF,names=TvNameShow.NEVER))
+        }
+        capturar("08-foco-a")
+        tecla(KEYCODE_DPAD_RIGHT)
+        capturar("09-foco-b")
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Rádio"),abertos)
+        regra.runOnIdle {
+            val antes = tela.value
+            tela.value = antes.copy(look = TvLook(wallpaper=TvWallpaper.AURORA, names=TvNameShow.ALWAYS))
+            lista.value = lista.value.mapIndexed { i,v -> v.copy(label = "Aplicativo número ${i+1} com nome bem longo") }
+        }
+        capturar("10-nomes-longos")
+    }
+}

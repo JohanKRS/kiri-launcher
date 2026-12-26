@@ -39,6 +39,10 @@ class TvPlacement(
 object TvArrange {
     const val WIDTH = 960f
 
+    /** Retain the old cache size for ordinary tiles and cover every pixel at maximum focus. */
+    fun bannerPixels(widthPx: Float, focusScale: Float): Int =
+        maxOf((widthPx.toInt().coerceAtLeast(1) * 1.16f).toInt(), kotlin.math.ceil(widthPx * focusScale).toInt())
+
     /** The usual height of a TV's screen, in the same units. */
     const val HEIGHT = 540f
 

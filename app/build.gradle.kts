@@ -109,6 +109,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "1600m"
+            it.maxParallelForks = 1
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            it.systemProperty("kiri.capturas", layout.buildDirectory.dir("reports/screens").get().asFile.absolutePath)
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -137,4 +147,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // Draws the code a phone reads to send pictures to a TV (MIT, see licenses/).
     implementation(libs.qrcodegen)
+
+    testImplementation(libs.kotlin.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.compose.test)
+    debugImplementation(libs.androidx.compose.test.manifest)
 }

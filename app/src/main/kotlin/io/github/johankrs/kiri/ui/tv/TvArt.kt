@@ -75,6 +75,7 @@ import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.tv.BesideDrawing
 import io.github.johankrs.kiri.core.tv.Console
 import io.github.johankrs.kiri.core.tv.ConsoleStyle
+import io.github.johankrs.kiri.core.tv.TvArrange
 import io.github.johankrs.kiri.core.tv.TvColor
 import io.github.johankrs.kiri.core.tv.TvConsoles
 import io.github.johankrs.kiri.core.tv.TvCorners
@@ -346,10 +347,7 @@ private fun wordsFit(text: String, room: Dp, base: TextUnit, style: TextStyle): 
 private fun ownBanner(app: AppEntry, width: Dp, repository: AppRepository?, focusScale: Float): AppBanner? {
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx() }
-    // Keep the existing pixel grid for ordinary tiles. Raise the request only if the
-    // focused image actually needs more pixels. Reuse that size with and without focus.
-    val usual = (widthPx.toInt().coerceAtLeast(1) * 1.16f).toInt()
-    val asked = maxOf(usual, kotlin.math.ceil(widthPx * focusScale).toInt())
+    val asked = TvArrange.bannerPixels(widthPx, focusScale)
     val banner by produceState(repository?.cachedBanner(app, asked), app.key, asked, repository) {
         // produceState retains its value when asked changes. loadBanner checks the LRU first.
         value = repository?.loadBanner(app, asked)
@@ -387,7 +385,7 @@ private fun AppGlassFace(app: AppEntry, width: Dp, repository: AppRepository?) {
         iconPx,
         settings,
     ) {
-        if (settings != null && repository != null) value = repository.loadIcon(app, iconPx, settings)
+        if (settings != null) value = repository.loadIcon(app, iconPx, settings)
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,

@@ -1,0 +1,111 @@
+package io.github.johankrs.kiri.review
+
+import android.content.pm.ActivityInfo
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import io.github.johankrs.kiri.R
+import io.github.johankrs.kiri.core.*
+import io.github.johankrs.kiri.core.look.DrawerLook
+import io.github.johankrs.kiri.core.look.IconSettings
+import io.github.johankrs.kiri.data.AppRepository
+import io.github.johankrs.kiri.ui.DrawerSurface
+import io.github.johankrs.kiri.ui.theme.KiriTheme
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.*
+
+/** Gaveta original e ícones do Kiri com atividades locais de teste. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35], qualifiers="pt-rBR-sw320dp-w320dp-h640dp-port-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class GavetaTest {
+    @get:Rule val regra = createAndroidComposeRule<ComponentActivity>()
+    private val pasta = File(checkNotNull(System.getProperty("kiri.capturas"))).apply { mkdirs() }
+    private val dados = mutableStateOf(emptyList<AppEntry>())
+    private val grade = mutableStateOf(GridSpec.default(FormFactor.PHONE, landscape=false))
+    private val log = mutableListOf<String>()
+    private val imagens = listOf(R.mipmap.ic_launcher_lilac, R.mipmap.ic_launcher_blue,
+        R.mipmap.ic_launcher_smoke, R.mipmap.ic_launcher_mist, R.mipmap.ic_launcher_night, R.mipmap.ic_launcher_rose)
+
+    private fun abrir(qtd: Int=120) {
+        val a = regra.activity
+        val pm = shadowOf(a.packageManager)
+        val repo = AppRepository.of(a)
+        repo.iconSettings = IconSettings()
+        dados.value = List(qtd) { i ->
+            val nome = a.packageName+".Gaveta"+i
+            pm.addOrUpdateActivity(ActivityInfo().apply {
+                applicationInfo = a.applicationInfo
+                packageName = a.packageName
+                name = nome
+                icon = imagens[i%imagens.size]
+                exported = true
+            })
+            AppEntry(a.packageName,nome,"App "+(i+1).toString().padStart(3,'0'))
+        }
+        regra.setContent {
+            KiriTheme(dark=true) {
+                DrawerSurface(apps=dados.value,spec=grade.value,look=DrawerLook(),
+                    repository=repo,interactive=true,onLaunch={app,_->log+=app.label},
+                    modifier=Modifier.background(Color(0xFF403258)))
+            }
+        }
+        regra.waitForIdle()
+        regra.waitUntil(timeoutMillis=12000) {
+            repo.cachedIcon(dados.value.first(),112,IconSettings()) != null
+        }
+        regra.mainClock.advanceTimeBy(500)
+    }
+
+    private fun quadro(nome:String):Float {
+        regra.waitForIdle()
+        val nos=regra.onAllNodes(hasClickAction(),useUnmergedTree=true).fetchSemanticsNodes()
+        File(pasta,"$nome.txt").writeText(regra.onRoot(useUnmergedTree=true).printToString(maxDepth=30))
+        regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
+        val b=nos.firstOrNull()?.boundsInRoot
+        println("$nome, ${dados.value.size} apps, ${nos.size} ações, primeira célula ${b?.width} x ${b?.height} px")
+        return b?.width ?: 0f
+    }
+    @Test fun margemMaximaNaoPodeEsvaziarAGaveta() {
+        abrir()
+        val normal=quadro("21-gaveta")
+        regra.runOnIdle { grade.value=GridField.MARGIN_HORIZONTAL.set(grade.value,GridSpec.MARGIN_DP.last) }
+        val extrema=quadro("22-margem-maxima")
+        assertTrue("A primeira célula deve continuar visível, tinha $normal px e ficou com $extrema px",extrema>0f)
+        regra.onNodeWithText("App 001").performClick()
+        regra.runOnIdle { assertEquals(listOf("App 001"),log) }
+    }
+
+    @Test fun nomeNoFimEPrimeiraTela() {
+        abrir()
+        quadro("23-curtos")
+        regra.runOnIdle {
+            val lista=dados.value
+            dados.value=lista.dropLast(1)+lista.last().copy(label="Um aplicativo com nome realmente extenso")
+        }
+        quadro("24-longo-no-fim")
+        regra.onNode(hasScrollToIndexAction()).performScrollToIndex(119)
+        quadro("25-ultimo")
+        regra.onNodeWithText("Um aplicativo com nome realmente extenso").performClick()
+        regra.runOnIdle { assertEquals(listOf("Um aplicativo com nome realmente extenso"),log) }
+    }
+
+    @Test fun semNomeContinuaAcessivel() {
+        grade.value=grade.value.copy(showLabels=false)
+        abrir()
+        quadro("26-sem-nomes")
+        regra.onNodeWithContentDescription("App 001").assertHasClickAction().performClick()
+        regra.runOnIdle { assertEquals(listOf("App 001"),log) }
+    }
+}
