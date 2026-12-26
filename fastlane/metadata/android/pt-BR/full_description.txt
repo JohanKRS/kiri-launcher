@@ -1,35 +1,37 @@
-O Kiri é uma tela inicial (launcher) para celular, tablet e Android TV: leve, sem anúncios e de código aberto.
+O Kiri é uma tela inicial (launcher) para celular, tablet e Android TV. É leve, sem anúncios e de código aberto.
 
 <b>Vidro em tudo</b>
-Pastas, menus, painéis e widgets usam o mesmo vidro, Fumê, Cristal ou Névoa, sobre o seu papel de parede, com o desfoque feito pelo próprio Kiri. As animações acompanham o dedo, sem trancos.
+Pastas, menus, painéis e widgets usam o mesmo vidro, Fumê, Cristal ou Névoa, sobre o seu papel de parede, com o desfoque feito pelo próprio Kiri. As animações acompanham o dedo.
 
 <b>A sua tela, do seu jeito</b>
 • Grade com linhas, colunas e tamanhos ajustáveis, sempre com prévia ao vivo.
-• Nomes de apps nunca cortados: quebram em até duas linhas.
+• Na gaveta, os nomes se ajustam à largura de cada coluna e quebram em mais linhas quando precisam.
 • Pastas na tela inicial, com um painel quadrado de vidro.
-• Ícones por app: forma (círculo, cantos arredondados ou squircle), tamanho, vidro no fundo e pacotes de ícones.
+• Escolha a forma, o tamanho e o fundo de cada ícone ou use pacotes de ícones.
 • Várias páginas, que você adiciona, tira e reorganiza.
-• Esconda apps da gaveta e da tela inicial.
+• Escolha vários apps para a tela inicial de uma vez, sem mover os que já estão lá.
+• Oculte apps e desfaça a última remoção ou ocultação.
 • Apps novos vão só para a gaveta e nunca bagunçam a sua tela.
 
 <b>Gaveta em tela cheia</b>
-Todos os apps em ordem, abrindo com o dedo.
+Deslize para cima e procure apps pelo nome original ou pelo que você escolheu. A busca também encontra configurações e funciona no aparelho. Em telas amplas, o índice fica ao lado dos ajustes.
 
 <b>Widgets</b>
-• Mercado: ações e moedas com gráfico, num painel que se abre a partir do widget, e um conversor de moedas.
+• O Mercado mostra ações, moedas e gráficos, com um conversor. Confira a hora da última atualização e a fonte de uma cotação quando ela estiver desatualizada.
 • Widgets de outros apps, com o visual do Kiri se você quiser.
-• Todos redimensionáveis e sempre legíveis.
+• Ajuste o tamanho dos widgets para a sua grade.
 
 <b>Gestos</b>
 Deslize para abrir a gaveta ou as notificações e escolha o que cada gesto faz, como tocar duas vezes para bloquear a tela.
 
 <b>Android TV</b>
-Uma tela inicial própria para a TV: banners em grade ou em carrossel, entradas HDMI com banners prontos, widgets de relógio e de mercado, papel de parede próprio e tudo pelo controle remoto.
+Organize os banners em grade ou carrossel, inclua entradas HDMI e use os widgets de relógio e Mercado. Com o controle remoto, pule para a letra do app e ajuste o tamanho do texto, o contraste e as margens. Envie fotos ou um vídeo do celular para o papel de parede da TV pela rede local.
 
 <b>Privacidade</b>
-O Kiri não tem conta, anúncios nem análise de uso, e não coleta dados. Os preços do Mercado vêm direto dos serviços de cotações que você escolhe. O backup é um arquivo seu, salvo onde você quiser.
+O Kiri não tem conta, anúncios nem análise de uso, e não coleta dados. Os preços do Mercado vêm direto dos serviços de cotações que você escolhe. Salve o backup onde quiser e confira o que vai mudar antes de restaurar.
 
 <b>Acessibilidade</b>
-O serviço de acessibilidade do Kiri é opcional e só existe para um gesto bloquear a tela. Ele não lê nada da tela e não coleta dados. O Kiri explica isso antes e só segue se você permitir.
+O serviço de acessibilidade é opcional. Ele permite bloquear a tela com um gesto. Em TVs compatíveis, também pode abrir o Kiri quando o botão Home mostra a tela de fábrica. Para isso, o serviço recebe avisos de janela apenas do aplicativo da tela inicial da TV. Ele não lê o conteúdo da tela. O Kiri explica cada uso antes de pedir sua autorização.
 
-Código aberto, licença GPL-3.0: https://github.com/JohanKRS/kiri-launcher
+Código aberto sob a licença GPL-3.0
+https://github.com/JohanKRS/kiri-launcher

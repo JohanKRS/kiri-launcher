@@ -17,11 +17,14 @@ Launcher Android leve e muito personalizável, em um único app para celular, ta
 Requer JDK 17 e o Android SDK (plataforma 36).
 
 ```
-./gradlew :core:test :app:assembleDebug
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+python3 -B scripts/tv/testar_leitura.py -v
 ```
 
 O APK de teste sai em `app/build/outputs/apk/debug/`. Cada push também gera esse APK no GitHub Actions,
-no artefato `kiri-debug-apk` da execução.
+no artefato `kiri-debug-apk` da execução. Os testes de interface rodam com Robolectric e gravam
+capturas em `app/build/reports/screens/`. O [roteiro para TV](scripts/tv/README.md) explica como
+comparar tempo de quadro e memória no aparelho, mantendo o mesmo catálogo e papel de parede.
 
 A versão de teste é instalada como `io.github.johankrs.kiri.debug` e assinada com a chave de debug do
 repositório, então uma versão nova instala por cima da anterior.
@@ -47,8 +50,9 @@ para declarar e justificar antes de publicar até um teste interno e não aceita
 acesso a todos os arquivos, ver todos os apps e as fotos
 ([app/src/play/AndroidManifest.xml](app/src/play/AndroidManifest.xml)). Cada tela que ofereceria
 um deles pergunta antes se a versão o tem (`declares`) e, se não tem, diz o que dá para fazer. O
-`scripts/release.sh` confere que nenhum ficou no `.aab`. O serviço de acessibilidade fica: no Play
-Console ele é declarado, com um vídeo do aviso que o Kiri mostra antes de mandar ligá-lo.
+`scripts/release.sh` confere que nenhum ficou no `.aab`. O serviço de acessibilidade continua disponível.
+Antes de publicar, confira a [lista de verificação do Google Play](docs/pre-publicacao.md),
+incluindo a declaração do serviço e a demonstração dos dois fluxos de consentimento.
 
 Rodado à mão (Actions › Release › Run workflow), o workflow lança a versão que está na branch
 escolhida, ou, se ela já tem release, compila de novo e troca o APK e as notas.
@@ -140,21 +144,42 @@ usada depois que a pessoa a escolhe. Como fazer um app assim:
 Nenhuma chave vai dentro do app: cada pessoa cola a sua nos ajustes do widget, e ela fica guardada só
 no aparelho. As fontes ficam atrás de `MarketRepository`, então dá para trocar uma sem mexer no widget.
 
+## Tela inicial e TV
+
+- Em uma tela inicial vazia, use **Escolher apps** para adicionar vários de uma vez. A ordem
+  dos toques define a ordem de inclusão. Também dá para abrir essa opção pelo menu da tela.
+- A busca local encontra apps pelo nome original ou editado e aceita termos como “desfoque”,
+  “ocultos” e “backup”. Na gaveta, os nomes se ajustam à largura da coluna e quebram em mais
+  linhas quando precisam. Em janelas amplas, os ajustes ficam ao lado do índice.
+- Na TV, abra **Todos os apps** e suba até o índice para pular para uma letra ou para o fim da
+  lista. Depois de ocultar ou remover um item, pressione Menu ou segure OK enquanto o aviso de
+  desfazer estiver visível. Nos ajustes de leitura, confira o contorno, a margem e o tamanho do
+  texto na prévia antes de aplicar.
+
+Na TV, a opção “Mandar do celular” mostra um código para abrir uma página na rede local. Conforme
+a tela escolhida, você pode enviar fotos ou um vídeo para usar como papel de parede. O arquivo vai
+do celular para a TV pela rede da casa. O Kiri encerra a página de transferência quando você sai
+dessa tela. Use uma rede de confiança e compartilhe o código apenas com quem vai enviar os
+arquivos.
+
 ## Acessibilidade
 
-O Kiri tem um serviço de acessibilidade, só para um gesto poder bloquear a tela (o Android não deixa
-um app fazer isso de outro jeito). Ele não lê nada da tela e não recebe eventos. Enquanto nenhum
-gesto bloqueia a tela, o serviço nem aparece para o Android: o manifesto o deixa desativado, e o
-Kiri só o oferece quando a pessoa escolhe "Bloquear a tela" para um gesto
-(`KiriAccessibilityService.offer`). Assim, quem não usa esse gesto não tem nenhum serviço de
-acessibilidade do Kiri no aparelho, o que alguns apps de banco exigem. Antes de abrir a
-Acessibilidade do Android, o Kiri mostra numa tela à parte (`LockDisclosureScreen`) para que serve
-o serviço e o que ele não faz, com "Permitir" e "Agora não", como o Google Play pede.
+O serviço de acessibilidade é opcional. No celular e no tablet, ele permite que um gesto bloqueie
+a tela. Para esse uso, o Kiri não solicita eventos de janela.
+
+Em TVs nas quais o botão Home abre a tela de fábrica, você pode escolher abrir o Kiri em seu
+lugar. Se ativar essa opção e autorizar o serviço no Android, o Kiri recebe avisos de mudança de
+janela apenas do aplicativo que fornece a tela inicial de fábrica. O serviço confere o nome do
+pacote e a classe da janela para reconhecer a tela inicial e abrir o Kiri.
+
+O Kiri explica cada uso antes de pedir sua autorização. O serviço não tem permissão para ler o
+conteúdo das janelas. Você pode desativá-lo nos ajustes de Acessibilidade do Android. Na TV,
+também pode desligar a substituição do botão Home nas configurações do Kiri.
 
 ## Privacidade
 
-O Kiri não coleta nada e não tem conta, anúncio nem análise de uso. Ver
-[docs/privacidade.md](docs/privacidade.md).
+O Kiri funciona sem conta, anúncios ou análise de uso. A [política de privacidade](docs/privacidade.md)
+explica os dados locais, as permissões e a comunicação com os serviços de cotações.
 
 ## Licença
 

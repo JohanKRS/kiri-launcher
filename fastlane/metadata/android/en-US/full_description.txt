@@ -1,35 +1,37 @@
-Kiri is a home screen (launcher) for phones, tablets and Android TV: light, ad-free and open source.
+Kiri is a home screen (launcher) for phones, tablets and Android TV. It’s lightweight, ad-free and open source.
 
 <b>Glass everywhere</b>
-Folders, menus, panels and widgets share the same glass, Smoke, Crystal or Mist, over your wallpaper, with the blur done by Kiri itself. Animations follow your finger, without jolts.
+Folders, menus, panels and widgets share the same glass, Smoke, Crystal or Mist, over your wallpaper, with the blur done by Kiri itself. Animations follow your finger.
 
 <b>Your screen, your way</b>
 • A grid with adjustable rows, columns and sizes, always with a live preview.
-• App names are never cut off: they wrap onto up to two lines.
+• In the app drawer, names fit the width of each cell and wrap onto extra lines when needed.
 • Folders on the home screen, with a square glass panel.
-• Icons per app: shape (circle, rounded corners or squircle), size, glass behind them and icon packs.
+• Choose each icon’s shape, size and background or use an icon pack.
 • Several pages that you add, remove and reorder.
-• Hide apps from the drawer and the home screen.
+• Add several apps at once without moving existing items.
+• Hide apps and undo the most recent removal or hide action.
 • New apps go to the drawer only and never clutter your screen.
 
 <b>Full-screen drawer</b>
-All your apps in order, opening with your finger.
+Swipe up to find apps by their original or custom names. Search also finds settings and runs on your device. On wide screens the settings list stays beside the controls.
 
 <b>Widgets</b>
-• Market: stocks and currencies with charts, in a panel that opens from the widget, plus a currency converter.
+• Market shows stocks, currencies and charts with a converter. Check the source and time of the last successful update when a quote is out of date.
 • Other apps' widgets, with Kiri's look if you want.
-• All resizable and always readable.
+• Resize widgets to fit your grid.
 
 <b>Gestures</b>
 Swipe to open the drawer or the notifications, and choose what each gesture does, like double-tapping to lock the screen.
 
 <b>Android TV</b>
-A home screen made for the TV: banners in a grid or a carousel, HDMI inputs with ready-made banners, clock and market widgets, its own wallpaper, and everything with the remote.
+Arrange banners in a grid or carousel and add HDMI inputs, a clock and Market widgets. Use your remote to jump to a letter in the app list and adjust text size, contrast and margins. Send photos or a video from your phone to use as TV wallpaper over your local network.
 
 <b>Privacy</b>
-Kiri has no account, ads or usage analytics, and collects no data. Market prices come straight from the quote services you choose. The backup is your own file, saved wherever you want.
+Kiri has no account, ads or usage analytics, and collects no data. Market prices come straight from the quote services you choose. Save your backup wherever you like and preview changes before restoring.
 
 <b>Accessibility</b>
-Kiri's accessibility service is optional and only exists so a gesture can lock the screen. It reads nothing on the screen and collects no data. Kiri explains this first and only goes ahead if you allow it.
+Kiri’s optional accessibility service lets you lock the screen with a gesture. On supported TVs, it can also open Kiri when the Home button brings up the built-in launcher. This TV feature receives window events only from that launcher. The service cannot read screen content. Kiri explains each use before asking for your permission.
 
-Open source, GPL-3.0 license: https://github.com/JohanKRS/kiri-launcher
+Open source under the GPL-3.0 license
+https://github.com/JohanKRS/kiri-launcher

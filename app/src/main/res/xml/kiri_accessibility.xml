@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Kiri's accessibility service only acts when asked (it locks the screen from a gesture): it
-    asks for no events and cannot read what is on the screen.
+    No events by default or for screen locking. With optional TV Home replacement,
+    watchHome() requests window state changes from the TV launcher package alone.
+    Window content is never available to the service.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"

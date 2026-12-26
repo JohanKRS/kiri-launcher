@@ -1,47 +1,63 @@
 # Política de privacidade do Kiri Launcher
 
-Última atualização: 28 de novembro de 2026.
+Atualizada em 26 de dezembro de 2026.
 
-O Kiri Launcher (`io.github.johankrs.kiri`) é um launcher de código aberto para Android. Ele não
-coleta, não guarda fora do aparelho e não compartilha dados pessoais. Não tem conta, login,
-anúncios nem análise de uso, e não usa nenhum serviço de terceiros para isso.
+O Kiri Launcher (`io.github.johankrs.kiri`) é uma tela inicial de código aberto para Android.
+Você pode usá-lo sem conta. O Kiri não tem anúncios, não faz análise de uso e não envia seus
+dados a um servidor do Kiri.
 
 ## O que fica no aparelho
 
-Tudo o que o Kiri guarda fica só no aparelho, nos dados do próprio app: a tela inicial, os ajustes,
-os ícones escolhidos, a lista de ações e moedas do widget Mercado e as chaves que a pessoa colar
-para os serviços de cotações. O backup automático do Android (da conta Google da pessoa) pode levar
-esses dados, como faz com qualquer app; o Kiri não tem acesso a esse backup. O backup feito pelo
-próprio Kiri é um arquivo que a pessoa salva onde escolher, e as chaves só entram nele, trancadas
-com senha, se ela ligar essa opção.
+O Kiri guarda a disposição da tela inicial, os ajustes, os ícones escolhidos, a lista de ações e
+moedas do widget Mercado e as chaves que você inserir para os serviços de cotações. A busca de
+apps e configurações funciona no aparelho. Os termos da pesquisa ficam nele.
 
-## Permissões e para que servem
+O backup automático do Android pode incluir dados do aplicativo, de acordo com as configurações
+do aparelho e da sua conta. O Kiri não tem acesso a esse backup. No backup feito pelo próprio
+Kiri, você escolhe o local de destino, que pode ser um serviço de armazenamento em nuvem.
+As chaves dos serviços de cotações só entram nesse arquivo se você escolher incluí-las com senha.
 
-- **Ver os apps instalados**: para mostrar os apps na gaveta e na tela inicial, os widgets que eles
-  oferecem e os pacotes de ícones. A lista nunca sai do aparelho.
-- **Internet**: só o widget Mercado usa, para buscar preços nos serviços que a pessoa escolheu
-  (brapi.dev, Alpaca, Finnhub, AwesomeAPI, Frankfurter). Esses pedidos levam só o código da ação
-  ou moeda e, quando o serviço pede, a chave da própria pessoa. Cada serviço tem a sua própria
-  política de privacidade.
-- **Rede da casa** (só na TV, em "Mandar do celular"): enquanto essa tela está aberta, a TV mostra
-  um código e abre uma página pequena só para a rede da casa, para o celular mandar fotos direto
-  para ela. Nada passa pela internet, a página não mostra nada da TV e fecha junto com a tela. As
-  fotos ficam só na TV, em Suas imagens.
-- **Acesso a todos os arquivos** (opcional): o Android só entrega a imagem do papel de parede a
-  apps com essa permissão. O Kiri a usa só para ler o papel de parede e desfocar a sua cópia atrás
-  do vidro, e para achar os backups do próprio Kiri salvos no aparelho. Ele não lê nem envia nenhum
-  outro arquivo.
-- **Fotos** (só na TV, opcional): para escolher imagens do aparelho e dos pendrives como fundo da
-  tela inicial. O Kiri guarda uma cópia de cada imagem escolhida, do tamanho da tela.
-- **Papel de parede**: para aplicar a imagem que a pessoa escolher no Kiri.
-- **Serviço de acessibilidade** (opcional): só para um gesto poder bloquear a tela. Ele não lê nada
-  da tela, não recebe eventos e só aparece no Android quando a pessoa escolhe esse gesto. Antes de
-  abrir a Acessibilidade, o Kiri explica isso numa tela à parte e só segue se a pessoa permitir.
-- **Abrir a barra de notificações** e **pedir para desinstalar um app**: ações que a pessoa toca.
+## Permissões e finalidades
 
-A versão do Google Play não pede acesso a todos os arquivos, a lista completa dos apps nem as
-fotos. Nela o vidro desfoca só um papel de parede escolhido no próprio Kiri, e a TV recebe as fotos
-pelo celular, em "Mandar do celular".
+- **Apps instalados** — o Kiri consulta os apps para exibi-los na gaveta e na tela inicial e
+  encontrar widgets e pacotes de ícones. Seu backup pode conter os identificadores dos apps que
+  você organizou.
+- **Internet** — o widget Mercado busca preços nos serviços que você escolheu (brapi.dev,
+  Alpaca, Finnhub, AwesomeAPI e Frankfurter). Os pedidos incluem o código da ação ou moeda e,
+  quando o serviço exige, a sua chave. Cada serviço tem sua própria política de privacidade.
+- **Acesso a todos os arquivos** — é opcional. Serve para ler a imagem do papel de parede do
+  Android, desfocar uma cópia atrás do vidro e localizar backups do Kiri salvos no aparelho.
+- **Fotos na TV** — o acesso é opcional. Permite escolher imagens do aparelho e de pendrives
+  para o fundo da tela inicial. O Kiri guarda uma cópia ajustada ao tamanho da tela.
+- **Papel de parede** — permite aplicar a imagem que você escolher.
+- **Barra de notificações e desinstalação** — o Kiri pode abrir a barra ou pedir ao Android
+  para desinstalar um app quando você solicitar.
+
+A versão do Google Play dispensa as permissões de acesso a todos os arquivos, à lista completa
+dos apps e à biblioteca de fotos. Nela o vidro pode desfocar um papel de parede escolhido no
+próprio Kiri.
+
+## Transferência pela rede local
+
+Na TV, a opção “Mandar do celular” mostra um código para abrir uma página na rede local. Conforme
+a tela escolhida, você pode enviar fotos ou um vídeo para usar como papel de parede. O arquivo vai
+do celular para a TV pela rede da casa. O Kiri encerra a página de transferência quando você sai
+dessa tela. Use uma rede de confiança e compartilhe o código apenas com quem vai enviar os
+arquivos.
+
+## Serviço de acessibilidade
+
+O serviço de acessibilidade é opcional. No celular e no tablet, ele permite que um gesto bloqueie
+a tela. Para esse uso, o Kiri não solicita eventos de janela.
+
+Em TVs nas quais o botão Home abre a tela de fábrica, você pode escolher abrir o Kiri em seu
+lugar. Se ativar essa opção e autorizar o serviço no Android, o Kiri recebe avisos de mudança de
+janela apenas do aplicativo que fornece a tela inicial de fábrica. O serviço confere o nome do
+pacote e a classe da janela para reconhecer a tela inicial e abrir o Kiri.
+
+O Kiri explica cada uso antes de pedir sua autorização. O serviço não tem permissão para ler o
+conteúdo das janelas. Você pode desativá-lo nos ajustes de Acessibilidade do Android. Na TV,
+também pode desligar a substituição do botão Home nas configurações do Kiri.
 
 ## Outros apps
 
@@ -50,4 +66,5 @@ do que está na lista, e só depois que a pessoa escolhe esse app como fonte.
 
 ## Contato
 
-Dúvidas ou pedidos: abra uma issue em https://github.com/JohanKRS/kiri-launcher/issues.
+Para dúvidas ou pedidos, [abra uma issue](https://github.com/JohanKRS/kiri-launcher/issues).
+As mensagens são públicas. Não inclua chaves, arquivos de backup nem dados pessoais.
