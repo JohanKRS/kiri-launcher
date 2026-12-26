@@ -62,7 +62,14 @@ enum class FailReason {
 sealed interface QuoteResult {
     val instrument: Instrument
 
-    data class Ok(val quote: Quote) : QuoteResult {
+    data class Ok(
+        val quote: Quote,
+        /** Provider of the price, which can differ from the chart or the fallback service. */
+        val provider: String? = null,
+        /** Local time of a successful request. Distinct from the market timestamp on the quote. */
+        val receivedAt: Long? = null,
+        val retained: Boolean = false,
+    ) : QuoteResult {
         override val instrument: Instrument get() = quote.instrument
     }
 

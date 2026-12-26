@@ -240,4 +240,7 @@
     <string name="restore_widgets">Widgets para vincular de novo</string>
     <string name="restore_local_media">Mídia deste aparelho</string>
     <string name="restore_local_media_detail">As fotos do álbum e os vídeos da TV ficam no aparelho de origem. Adicione os arquivos aqui para usar o mesmo fundo.</string>
+    <string name="market_last_success">Último valor recebido às %1$s · %2$s</string>
+    <string name="market_ambiguous">Confira o separador. Para mil duzentos e trinta e quatro, use 1234 sem ponto nem vírgula.</string>
+    <string name="market_invalid_amount">Use um valor de 0 a 999999999 com até duas casas decimais.</string>
 </resources>

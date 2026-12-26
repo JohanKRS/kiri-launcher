@@ -190,7 +190,7 @@ private fun MarketSettingsPage(
                     .padding(bottom = 16.dp)
                 if (tv) {
                     TvMarketPreview(
-                        rows = marketRows(prefs.watchlist.visible, controller),
+                        rows = marketRows(prefs.watchlist.visible, controller, prefs),
                         modifier = previewModifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(KiriTheme.colors.previewBackdrop),

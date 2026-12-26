@@ -77,7 +77,7 @@ class MarketWidget(context: Context) : KiriWidget {
     fun liveRows(): List<MarketRow>? {
         val prefs = store.prefs.collectAsState(initial = null).value ?: return null
         MarketAutoRefresh(controller, prefs)
-        return marketRows(prefs.watchlist.visible, controller)
+        return marketRows(prefs.watchlist.visible, controller, prefs)
     }
 
     @Composable
@@ -93,7 +93,7 @@ class MarketWidget(context: Context) : KiriWidget {
 @Composable
 fun MarketWithPanes(controller: MarketController, prefs: MarketPrefs, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    val rows = marketRows(prefs.watchlist.visible, controller)
+    val rows = marketRows(prefs.watchlist.visible, controller, prefs)
     val updated = updatedText(controller)
     val refreshing by controller.refreshing.collectAsState()
     // The id of the item whose pane is open, kept across a rotation.
@@ -137,7 +137,8 @@ fun MarketWithPanes(controller: MarketController, prefs: MarketPrefs, modifier: 
         if (instrument.market == Market.FX) {
             ConverterPane(
                 initialFrom = instrument.symbol,
-                rates = converterRates(controller),
+                rates = converterRates(controller, prefs),
+                stale = rows.mapNotNull { row -> row.currency?.let { code -> row.staleNote?.let { code to it } } }.toMap(),
                 settings = prefs.settings,
                 updatedText = updated,
                 refreshing = refreshing,
@@ -152,8 +153,10 @@ fun MarketWithPanes(controller: MarketController, prefs: MarketPrefs, modifier: 
 
 /** The lines to show for [instruments], in order, with whatever is known about each so far. */
 @Composable
-fun marketRows(instruments: List<Instrument>, controller: MarketController): List<MarketRow> {
-    val quotes by controller.quotes.collectAsState()
+fun marketRows(instruments: List<Instrument>, controller: MarketController, prefs: MarketPrefs): List<MarketRow> {
+    val fetched by controller.quotes.collectAsState()
+    val quotes = if (controller.matches(prefs)) fetched else emptyMap()
+    val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val noteMissingKey = stringResource(R.string.market_note_missing_key)
     val noteNotFound = stringResource(R.string.market_note_not_found)
@@ -179,8 +182,22 @@ fun marketRows(instruments: List<Instrument>, controller: MarketController): Lis
             ExtendedSession.POST to (postShort to postLong),
         )
     }
-    return remember(instruments, quotes, locale, notes, sessions) {
-        instruments.map { toRow(it, quotes[it], locale, notes, sessions) }
+    return remember(instruments, quotes, locale, notes, sessions, context) {
+        val time = DateFormat.getTimeFormat(context)
+        instruments.map { instrument ->
+            val result = quotes[instrument]
+            val row = toRow(instrument, result, locale, notes, sessions)
+            val stale = (result as? QuoteResult.Ok)?.takeIf { it.retained }
+            val date = stale?.receivedAt?.let(::Date)
+            if (date == null || stale.provider == null) row else {
+                val hour = time.format(date)
+                val day = if (android.text.format.DateUtils.isToday(date.time)) "" else DateFormat.getDateFormat(context).format(date) + " "
+                row.copy(
+                    staleTime = hour,
+                    staleNote = context.getString(R.string.market_last_success, day + hour, stale.provider),
+                )
+            }
+        }
     }
 }
 

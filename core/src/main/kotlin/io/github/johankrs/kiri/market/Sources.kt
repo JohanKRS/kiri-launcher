@@ -234,6 +234,7 @@ class FxSource(private val http: HttpFetcher) {
                 asOfEpochSeconds = null,
                 history = days.takeLast(SPARK_DAYS),
             ),
+            provider = "Frankfurter",
         )
     }
 

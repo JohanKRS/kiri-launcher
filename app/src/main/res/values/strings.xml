@@ -243,4 +243,7 @@
     <string name="restore_widgets">Widgets to reconnect</string>
     <string name="restore_local_media">Media on this device</string>
     <string name="restore_local_media_detail">Album photos and TV videos stay on the original device. Add them again here to use the same background.</string>
+    <string name="market_last_success">Last price received at %1$s · %2$s</string>
+    <string name="market_ambiguous">Check the separator. For one thousand two hundred thirty-four, enter 1234 without grouping.</string>
+    <string name="market_invalid_amount">Enter a value from 0 to 999999999 with up to two decimal places.</string>
 </resources>

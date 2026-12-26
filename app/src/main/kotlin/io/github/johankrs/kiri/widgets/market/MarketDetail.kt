@@ -118,17 +118,17 @@ fun MarketDetailPane(
     val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val single = remember(instrument) { listOf(instrument) }
-    val row = marketRows(single, controller).first()
+    val row = marketRows(single, controller, prefs).first()
     val quotes by controller.quotes.collectAsState()
-    val quote = (quotes[instrument] as? QuoteResult.Ok)?.quote
+    val quote = (quotes[instrument] as? QuoteResult.Ok)?.quote?.takeIf { controller.matches(prefs) }
     val refreshing by controller.refreshing.collectAsState()
     val updatedAt by controller.updatedAt.collectAsState()
 
     var range by rememberSaveable { mutableStateOf(ChartRange.DEFAULT) }
     // The chart that was last fetched, with the range it is of.
-    var fetched by remember { mutableStateOf<Pair<ChartRange, SeriesResult>?>(null) }
     val source = prefs.settings.source
     val keys = prefs.keys
+    var fetched by remember(instrument, source, keys) { mutableStateOf<Pair<ChartRange, SeriesResult>?>(null) }
     // Asked again when the prices are refreshed, so the chart ends where the price is.
     LaunchedEffect(instrument, range, source, keys, updatedAt) {
         fetched = range to controller.series(instrument, range, source, keys)
@@ -160,7 +160,7 @@ fun MarketDetailPane(
         range = range,
         chart = chart,
         settings = prefs.settings,
-        updatedText = updatedText(controller),
+        updatedText = row.staleNote ?: updatedText(controller),
         refreshing = refreshing,
         onRange = { range = it },
         onRefresh = { scope.launch { controller.refreshNow(prefs) } },

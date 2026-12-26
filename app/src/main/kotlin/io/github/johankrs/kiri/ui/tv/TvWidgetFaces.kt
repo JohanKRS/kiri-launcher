@@ -341,7 +341,7 @@ private fun MarketFace(rows: List<MarketRow>?) {
             if (index > 0) Spacer(Modifier.height(units.dp(5f)))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
-                    labels[index],
+                    if (row.staleTime == null) labels[index] else labels[index] + "*",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = line.copy(color = Color.White.copy(alpha = 0.8f)),
@@ -361,12 +361,12 @@ private fun MarketFace(rows: List<MarketRow>?) {
                 BasicText(row.priceNumber, maxLines = 1, style = line)
                 Box(Modifier.width(units.dp(62f)), contentAlignment = Alignment.CenterEnd) {
                     BasicText(
-                        row.changeText,
+                        row.staleTime ?: row.changeText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = line.copy(
                             fontSize = units.sp(13f),
-                            color = when (row.trend) {
+                            color = when (if (row.staleTime == null) row.trend else Trend.UNKNOWN) {
                                 Trend.UP -> Color(0xFF8FE3B0)
                                 Trend.DOWN -> Color(0xFFFFB3A6)
                                 else -> Color.White.copy(alpha = 0.7f)

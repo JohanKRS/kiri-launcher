@@ -50,12 +50,21 @@ class MarketRepository(
         source: MarketSource = MarketSource.DEFAULT,
         today: LocalDate = LocalDate.now(),
     ): QuoteResult {
-        completeSource(source)?.let { return it.quote(instrument) }
-        return when (instrument.market) {
+        val external = completeSource(source)
+        val result = external?.quote(instrument) ?: when (instrument.market) {
             Market.B3 -> brapi.quote(instrument, keys.brapi)
             Market.FX -> fx.quote(instrument, keys.awesome, today)
             Market.US -> us(instrument, keys)
         }
+        if (result.instrument != instrument) return QuoteResult.Failed(instrument, FailReason.BAD_RESPONSE)
+        if (result !is QuoteResult.Ok) return result
+        if (!result.quote.price.isFinite() || result.quote.price <= 0.0) return QuoteResult.Failed(instrument, FailReason.BAD_RESPONSE)
+        val provider = external?.name(java.util.Locale.getDefault()) ?: result.provider ?: when (instrument.market) {
+            Market.B3 -> "brapi"
+            Market.FX -> "AwesomeAPI"
+            Market.US -> if (keys.finnhub.isBlank() && keys.hasAlpaca) "Alpaca" else "Finnhub"
+        }
+        return result.copy(provider = provider)
     }
 
     /**

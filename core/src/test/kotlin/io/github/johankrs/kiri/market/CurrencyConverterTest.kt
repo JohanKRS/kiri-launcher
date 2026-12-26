@@ -9,6 +9,31 @@ class CurrencyConverterTest {
     private val brazil = Locale.forLanguageTag("pt-BR")
     private val rates = CurrencyRates(mapOf("USD" to 5.0, "EUR" to 6.0, "XXX" to 0.0))
 
+    @Test fun groupedInputIsValidatedBeforeConversion() {
+        for (locale in listOf(brazil, Locale.US)) {
+            for (valid in listOf("R$ 1.234,56", "1,234.56", "1 234,56", "1\u202f234.56")) {
+                assertEquals(1234.56, ConverterAmount.input(valid, locale).amount)
+            }
+            assertEquals(1234567.0, ConverterAmount.input("1,234,567", locale).amount)
+            for (invalid in listOf("1.234", "1,234", "1.23,45", "1,234.567", "-12", "1..2", "9999999999", "1e3")) {
+                val input = ConverterAmount.input(invalid, locale)
+                assertNull(input.amount, invalid)
+                assertEquals(invalid, input.text)
+            }
+        }
+        assertEquals(true, ConverterAmount.input("1.234", brazil).ambiguous)
+        assertEquals(0.5, ConverterAmount.input(",5", brazil).amount)
+        assertEquals(0.0, ConverterAmount.input("", brazil).amount)
+    }
+
+    @Test fun pricesInAnotherBaseOrForAnotherPairAreNotConvertible() {
+        val usd = Instrument(Market.FX, "USD")
+        val eur = Instrument(Market.FX, "EUR")
+        val wrong = QuoteResult.Ok(Quote(usd, null, 1.15, null, "EUR", null))
+        assertEquals(listOf("BRL"), CurrencyRates.from(mapOf(usd to wrong, eur to wrong)).codes)
+        assertEquals(10.0, CurrencyRates(mapOf("BRL" to 4.0, "USD" to 5.0)).convert(2.0, "USD", "BRL"))
+    }
+
     @Test
     fun `converts to and from the real`() {
         assertEquals(500.0, rates.convert(100.0, "USD", "BRL"))

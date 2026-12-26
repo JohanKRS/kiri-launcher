@@ -58,9 +58,13 @@ private val Result = PaneNumbers.copy(fontSize = 20.sp, lineHeight = 26.sp, font
 
 /** The rates the converter works with: the prices the widget already has. */
 @Composable
-fun converterRates(controller: MarketController): CurrencyRates {
+fun converterRates(controller: MarketController, prefs: MarketPrefs): CurrencyRates {
     val quotes by controller.quotes.collectAsState()
-    return remember(quotes) { CurrencyRates.from(quotes) }
+    val current = controller.matches(prefs)
+    val visible = prefs.watchlist.visible
+    return remember(quotes, visible, current) {
+        CurrencyRates.from(if (current) quotes.filterKeys { it in visible } else emptyMap())
+    }
 }
 
 /**
@@ -72,6 +76,7 @@ fun converterRates(controller: MarketController): CurrencyRates {
 fun ConverterPane(
     initialFrom: String,
     rates: CurrencyRates,
+    stale: Map<String, String>,
     settings: MarketSettings,
     updatedText: String?,
     refreshing: Boolean,
@@ -86,9 +91,13 @@ fun ConverterPane(
     var step by rememberSaveable { mutableIntStateOf(ConverterAmount.DEFAULT_STEP) }
     // A currency that lost its price falls back to the real, which always has one.
     val source = if (from in rates.codes) from else Instrument.BASE_CURRENCY
-    val amount = ConverterAmount.parse(amountText)
+    val input = remember(amountText, locale) { ConverterAmount.input(amountText, locale) }
+    val amount = input.amount
+    val invalid = if (amount == null) {
+        stringResource(if (input.ambiguous) R.string.market_ambiguous else R.string.market_invalid_amount)
+    } else null
     val changeBy: (Int) -> Unit = { by ->
-        amountText = ConverterAmount.format(ConverterAmount.stepped(amount, step, by), locale)
+        if (amount != null) amountText = ConverterAmount.format(ConverterAmount.stepped(amount, step, by), locale)
     }
 
     PaneFrame(
@@ -111,6 +120,7 @@ fun ConverterPane(
                 look = look,
                 onSelect = { from = it },
             )
+            stale[source]?.let { BasicText(it, style = PaneLabel.copy(color = glass.content)) }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -120,7 +130,7 @@ fun ConverterPane(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StepButton(Glyph.MINUS, stringResource(R.string.market_converter_decrease), amount > 0.0, true, look) {
+                StepButton(Glyph.MINUS, stringResource(R.string.market_converter_decrease), amount != null && amount > 0.0, true, look) {
                     changeBy(-1)
                 }
                 Row(
@@ -139,7 +149,7 @@ fun ConverterPane(
                     Spacer(Modifier.width(6.dp))
                     BasicTextField(
                         value = amountText,
-                        onValueChange = { amountText = ConverterAmount.clean(it, locale) },
+                        onValueChange = { amountText = ConverterAmount.input(it, locale).text },
                         singleLine = true,
                         textStyle = Amount.copy(color = glass.content, textAlign = TextAlign.End),
                         cursorBrush = SolidColor(glass.content),
@@ -149,10 +159,11 @@ fun ConverterPane(
                             .semantics { contentDescription = amountLabel },
                     )
                 }
-                StepButton(Glyph.PLUS, stringResource(R.string.market_converter_increase), true, false, look) {
+                StepButton(Glyph.PLUS, stringResource(R.string.market_converter_increase), amount != null && amount < ConverterAmount.MAX, false, look) {
                     changeBy(1)
                 }
             }
+            if (invalid != null) BasicText(invalid, style = PaneLabel.copy(color = glass.content))
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -170,8 +181,8 @@ fun ConverterPane(
         }
 
         Column {
-            for (target in rates.codes.filter { it != source }) {
-                val converted = rates.convert(amount, source, target)
+            for (target in rates.codes.filter { it != source && amount != null }) {
+                val converted = rates.convert(checkNotNull(amount), source, target)
                 val one = rates.convert(1.0, source, target)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -184,6 +195,7 @@ fun ConverterPane(
                 ) {
                     Column(Modifier.weight(1f)) {
                         BasicText(text = currencyTitle(target, locale), style = PaneStrong.copy(color = glass.content))
+                        stale[target]?.let { BasicText(it, style = PaneLabel.copy(color = glass.content)) }
                         if (one != null) {
                             BasicText(
                                 text = stringResource(

@@ -51,6 +51,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -115,7 +117,10 @@ data class MarketRow(
     val extended: ExtendedRow? = null,
     /** The id of the stock this line is about, when it has a price: tapping it opens its details. */
     val stock: String? = null,
+    val staleTime: String? = null,
+    val staleNote: String? = null,
 ) {
+    val displaySymbol: String get() = if (staleNote == null) symbol else "$symbol*"
     val priceText: String get() = if (priceSign.isEmpty()) priceNumber else "$priceSign $priceNumber"
 }
 
@@ -262,7 +267,7 @@ private fun MarketRow.tap(taps: RowTaps): Modifier {
     val onCurrencyClick = taps.onCurrencyClick
     val onStockClick = taps.onStockClick
     val onRefresh = taps.onRefresh
-    return when {
+    val tap = when {
         code != null && onCurrencyClick != null -> Modifier.clickable(
             interactionSource = null,
             indication = PanePressIndication,
@@ -286,6 +291,7 @@ private fun MarketRow.tap(taps: RowTaps): Modifier {
         )
         else -> Modifier
     }
+    return if (staleNote == null) tap else tap.semantics { stateDescription = staleNote }
 }
 
 /**
@@ -579,7 +585,7 @@ private fun QuoteRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(text = row.symbol, style = Strong.words().copy(color = glass.content))
+                BasicText(text = row.displaySymbol, style = Strong.words().copy(color = glass.content))
                 if (row.name.isNotEmpty()) {
                     BasicText(text = row.name, style = Small.words().copy(color = glass.contentMuted))
                 }
@@ -616,7 +622,7 @@ private fun DenseRow(
             .padding(vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicText(text = row.symbol, style = Strong.words().copy(color = glass.content), modifier = Modifier.weight(1f))
+            BasicText(text = row.displaySymbol, style = Strong.words().copy(color = glass.content), modifier = Modifier.weight(1f))
             if (chart) {
                 Spacer(Modifier.width(8.dp))
                 Sparkline(row.chart, glass.contentMuted, Modifier.size(width = 56.dp, height = 20.dp))
@@ -765,12 +771,12 @@ private fun Tiles(
             ) {
                 if (plan.dense) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(text = row.symbol, style = Small.words().copy(color = glass.contentMuted))
+                        BasicText(text = row.displaySymbol, style = Small.words().copy(color = glass.contentMuted))
                         Spacer(Modifier.width(6.dp))
                         ChangeLine(row.changeText, row.trend, settings.glass, glass)
                     }
                 } else {
-                    BasicText(text = row.symbol, style = Small.words().copy(color = glass.contentMuted))
+                    BasicText(text = row.displaySymbol, style = Small.words().copy(color = glass.contentMuted))
                 }
                 // The narrowest tile may not hold a long price with its sign: the number comes first.
                 FirstThatFits {
@@ -875,7 +881,7 @@ private fun SingleItem(
         }
         Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
             Column {
-                BasicText(text = row.symbol, style = Strong.words().copy(color = glass.content))
+                BasicText(text = row.displaySymbol, style = Strong.words().copy(color = glass.content))
                 if (showName) {
                     BasicText(text = row.name, style = Small.words().copy(color = glass.contentMuted))
                 }
