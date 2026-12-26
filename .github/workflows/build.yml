@@ -30,7 +30,7 @@ jobs:
         run: python3 -B scripts/tv/testar_leitura.py -v
 
       - name: Run unit, Compose and lint checks
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug --stacktrace
+        run: ./gradlew :core:test :core:checkBackupMemory :app:testDebugUnitTest :app:lintDebug --stacktrace
 
       - name: Keep UI captures and diagnostics if checks fail
         if: failure()

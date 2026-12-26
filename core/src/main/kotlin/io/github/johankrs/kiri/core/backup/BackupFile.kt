@@ -2,13 +2,19 @@ package io.github.johankrs.kiri.core.backup
 
 import io.github.johankrs.kiri.core.FormFactor
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.CancellationException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -178,23 +184,91 @@ object BackupFile {
         }
     }
 
-    /** The backup in [input], or null when it is not one Kiri can read. */
-    fun read(input: InputStream): Backup? = runCatching {
+    /** Convenience for small in-memory archives. The Android flows use [readForRestore]. */
+    fun read(input: InputStream): Backup? = decode(input, {}) { it.readAtMost(MAX_WALLPAPER) }
+
+    /** A preview owns just one file descriptor for the full-size picture. */
+    class RestoreInput internal constructor(val backup: Backup, private val picture: FileChannel?) : Closeable {
+        val hasPicture: Boolean get() = picture != null
+
+        /** Borrow the stream from the start. Calls are serialized by the restore lock. */
+        fun rewindPicture(): InputStream? = picture?.let {
+            it.position(0)
+            Channels.newInputStream(it)
+        }
+
+        override fun close() {
+            picture?.close()
+        }
+    }
+
+    /**
+     * Keep a stable copy even when a document provider cannot be opened twice. On Android
+     * DELETE_ON_CLOSE unlinks the private file at open. Closing the reader (or process
+     * death) frees its storage, without retaining a path or putting the picture on the heap.
+     */
+    fun readForRestore(input: InputStream, directory: File, checkActive: () -> Unit = {}): RestoreInput? {
+        var held: FileChannel? = null
+        try {
+            val backup = decode(input, checkActive) { zip ->
+                val path = directory.toPath().resolve("restore-${UUID.randomUUID()}.part")
+                val channel = FileChannel.open(
+                    path,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.READ,
+                    StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE,
+                )
+                held = channel
+                val out = Channels.newOutputStream(channel)
+                zip.chunks(MAX_WALLPAPER, checkActive) { bytes, size -> out.write(bytes, 0, size) }
+                if (channel.size() == 0L) {
+                    channel.close()
+                    held = null
+                }
+                null
+            } ?: return null
+            checkActive()
+            return RestoreInput(backup, held).also { held = null }
+        } finally {
+            held?.close()
+        }
+    }
+
+    private fun decode(
+        input: InputStream,
+        checkActive: () -> Unit,
+        readPicture: (ZipInputStream) -> ByteArray?,
+    ): Backup? = try {
         var json: JSONObject? = null
         var wallpaper: ByteArray? = null
+        var hasPicture = false
+        var unknownBudget = MAX_JSON
         ZipInputStream(input).use { zip ->
             var count = 0
             while (true) {
+                checkActive()
                 val entry = zip.nextEntry ?: break
                 if (++count > MAX_ENTRIES) return null
                 when (entry.name) {
-                    JSON_ENTRY -> json = JSONObject(String(zip.readAtMost(MAX_JSON) ?: return null, Charsets.UTF_8))
-                    WALLPAPER_ENTRY -> wallpaper = zip.readAtMost(MAX_WALLPAPER) ?: return null
+                    JSON_ENTRY -> {
+                        if (json != null) return null
+                        json = JSONObject(String(zip.readAtMost(MAX_JSON, checkActive), Charsets.UTF_8))
+                    }
+                    WALLPAPER_ENTRY -> {
+                        if (hasPicture) return null
+                        hasPicture = true
+                        wallpaper = readPicture(zip)
+                    }
+                    // Keep forward compatibility without inflating an unlimited unknown entry.
+                    else -> zip.chunks(unknownBudget, checkActive) { _, size -> unknownBudget -= size }
                 }
             }
         }
-        parse(json ?: return null, wallpaper)
-    }.getOrNull()
+        json?.let { parse(it, wallpaper) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
 
     private fun json(backup: Backup): JSONObject {
         val info = backup.info
@@ -240,18 +314,9 @@ object BackupFile {
         )
     }
 
-    /** What is left of this entry, or null when it is longer than [limit]. */
-    private fun InputStream.readAtMost(limit: Long): ByteArray? {
+    private fun InputStream.readAtMost(limit: Long, checkActive: () -> Unit = {}): ByteArray {
         val out = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        var total = 0L
-        while (true) {
-            val read = read(buffer)
-            if (read < 0) break
-            total += read
-            if (total > limit) return null
-            out.write(buffer, 0, read)
-        }
+        chunks(limit, checkActive) { data, size -> out.write(data, 0, size) }
         return out.toByteArray()
     }
 }

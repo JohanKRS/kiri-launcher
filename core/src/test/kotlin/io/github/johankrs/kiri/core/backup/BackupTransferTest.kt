@@ -13,6 +13,8 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BackupTransferTest {
@@ -25,6 +27,36 @@ class BackupTransferTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test fun previewOwnsItsPictureUntilClosedAndWorksAfterTheProviderChanges() = withFiles { archive, picture ->
+        val raw = Random(11).nextBytes(190_002)
+        picture.writeBytes(raw)
+        picture.inputStream().use { BackupTransfer.stage(archive, metadata, it) }
+        val pending = assertNotNull(BackupFile.readForRestore(archive.inputStream(), archive.parentFile))
+        archive.writeText("updated")
+        pending.use {
+            assertTrue(it.hasPicture)
+            assertNull(it.backup.wallpaper)
+            assertEquals(metadata.info, it.backup.info)
+            repeat(2) { assertContentEquals(raw, assertNotNull(pending.rewindPicture()).readBytes()) }
+        }
+        assertFailsWith<IOException> { pending.rewindPicture() }
+        assertEquals(2, archive.parentFile.listFiles()?.size)
+    }
+
+    @Test fun cancelledOrInvalidPreviewLeavesNoPictureOrPartial() = withFiles { archive, picture ->
+        picture.writeBytes(Random(9).nextBytes(500_123))
+        picture.inputStream().use { BackupTransfer.stage(archive, metadata, it) }
+        var count = 0
+        assertFailsWith<CancellationException> {
+            BackupFile.readForRestore(archive.inputStream().buffered(65536), archive.parentFile) {
+                if (++count == 9) throw CancellationException()
+            }
+        }
+        archive.writeBytes(archive.readBytes().copyOf(110_000))
+        assertNull(BackupFile.readForRestore(archive.inputStream(), archive.parentFile))
+        assertEquals(2, archive.parentFile.listFiles()?.size)
     }
 
     @Test fun fingerprintAndZipUseTheSameOriginalEvenAfterReplacement() = withFiles { archive, picture ->

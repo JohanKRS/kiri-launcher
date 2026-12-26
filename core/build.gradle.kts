@@ -26,3 +26,12 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.register<JavaExec>("checkBackupMemory") {
+    group = "verification"
+    description = "Round-trip a 64 MiB wallpaper with a 24 MiB JVM heap"
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    maxHeapSize = "24m"
+    mainClass.set("io.github.johankrs.kiri.core.backup.BackupMemoryCheck")
+}

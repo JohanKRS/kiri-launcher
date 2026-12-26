@@ -32,6 +32,7 @@ import io.github.johankrs.kiri.widgets.market.MarketStore
 import io.github.johankrs.kiri.widgets.system.SystemWidgets
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,8 +59,8 @@ data class FoundBackup(val uri: Uri, val name: String, val size: Long, val at: L
  * it needs that this device does not have.
  */
 @Stable
-class OpenedBackup(
-    val backup: Backup,
+class OpenedBackup internal constructor(
+    internal val input: BackupFile.RestoreInput,
     val summary: BackupSummary,
     /** The parts it can restore, in the order they are shown. */
     val parts: List<BackupPart>,
@@ -73,6 +74,8 @@ class OpenedBackup(
     /** Its size in bytes, when the place it came from tells. */
     val size: Long?,
 ) {
+    val backup: Backup get() = input.backup
+
     fun missingApps(preview: RestorePreview, shortcuts: Boolean): List<String> = missing.filterKeys {
         it in preview.apps && PinnedShortcuts.isShortcut(it) == shortcuts
     }.values.toList()
@@ -130,6 +133,7 @@ class Backups internal constructor(
 
     /** The backup opened to be restored, between choosing the file and restoring it. */
     var opened by mutableStateOf<OpenedBackup?>(null)
+        private set
 
     /** What the last restore did, until the screen has said it. */
     var report by mutableStateOf<RestoreReport?>(null)
@@ -319,28 +323,76 @@ class Backups internal constructor(
             }
         }.getOrNull()
         if (size != null && size > BackupTransfer.MAX_FILE) return@withContext false
-        val backup = runCatching {
-            appContext.contentResolver.openInputStream(uri)?.use { BackupFile.read(it.buffered()) }
-        }.getOrNull() ?: return@withContext false
+        lock.withLock {
+            val input = read { appContext.contentResolver.openInputStream(uri) } ?: return@withLock false
+            var published = false
+            try {
+                val next = preview(input, formFactor, isInstalled, size)
+                currentCoroutineContext().ensureActive()
+                withContext(NonCancellable) {
+                    replacePreview(next)
+                    published = true
+                }
+                true
+            } finally {
+                if (!published) input.close()
+            }
+        }
+    }
+
+    private suspend fun read(source: () -> InputStream?): BackupFile.RestoreInput? = try {
+        val context = currentCoroutineContext()
+        source()?.buffered(64 * 1024)?.use { stream ->
+            BackupFile.readForRestore(stream, appContext.noBackupFilesDir) { context.ensureActive() }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    suspend fun discardPreview(preview: OpenedBackup) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            if (opened === preview) withContext(NonCancellable) { replacePreview(null) }
+        }
+    }
+
+    /** Called under the same lock as apply, so leaving the screen cannot close a picture in use. */
+    private suspend fun replacePreview(next: OpenedBackup?) {
+        val previous = withContext(Dispatchers.Main) { opened.also { opened = next } }
+        try {
+            previous?.input?.close()
+        } catch (_: IOException) {
+            // The descriptor is no longer in use. The preview file was unlinked at creation.
+        }
+    }
+
+    private suspend fun preview(
+        input: BackupFile.RestoreInput,
+        formFactor: FormFactor,
+        isInstalled: (String) -> Boolean,
+        size: Long?,
+    ): OpenedBackup {
+        val backup = input.backup
         val packs = IconPacks(appContext).installed().mapTo(HashSet()) { it.packageName }
         val parts = buildList {
             add(BackupPart.HOME)
             add(BackupPart.ICONS)
             add(BackupPart.HIDDEN)
             add(BackupPart.LOOK)
-            if (backup.wallpaper != null) add(BackupPart.WALLPAPER)
+            if (input.hasPicture) add(BackupPart.WALLPAPER)
             if (backup.market.isNotEmpty()) add(BackupPart.MARKET)
         }
         val current = settings.dumpAll()?.plus(APP_ICON to StoredValue.Text(appIcons.current().name))
         val plain = market.dumpAll()?.first
-        val opened = OpenedBackup(
-            backup = backup,
+        return OpenedBackup(
+            input = input,
             summary = BackupSummary.of(backup.settings, backup.market, formFactor),
             parts = parts,
             missing = BackupSummary.allApps(backup.settings).filterNot(isInstalled)
                 .associateWith { key -> backup.names[key] ?: key.substringBefore('/') },
             widgetsToPlace = unboundWidgets(backup),
-            canRestorePicture = backup.wallpaper != null && current != null && canReplay(current, backup) &&
+            canRestorePicture = input.hasPicture && current != null && canReplay(current, backup) &&
                 hasReadablePicture(),
             compare = { selected ->
                 if (current == null || plain == null) null
@@ -351,8 +403,6 @@ class Backups internal constructor(
                 .map { pack -> backup.names[pack] ?: pack },
             size = size,
         )
-        withContext(Dispatchers.Main) { this@Backups.opened = opened }
-        true
     }
 
     /**
@@ -369,10 +419,11 @@ class Backups internal constructor(
         density: Float,
     ): RestoreReport? = withContext(Dispatchers.IO) {
         lock.withLock {
+            if (this@Backups.opened !== opened) return@withLock null
             if (parts.isEmpty() && secrets == null) return@withLock null
             // How things are now, to go back to. Without it, nothing is changed.
             val undo = make(emptyMap(), opened.backup.info.formFactor, password = null, forUndo = true) ?: return@withLock null
-            val replacePicture = BackupPart.WALLPAPER in parts && opened.backup.wallpaper != null
+            val replacePicture = BackupPart.WALLPAPER in parts && opened.input.hasPicture
             val partial = File(undoFile.path + ".part")
             val context = currentCoroutineContext()
             val replay = replacePicture && canReplay(undo.settings, opened.backup)
@@ -406,7 +457,7 @@ class Backups internal constructor(
                 }
                 withContext(Dispatchers.Main) { undoAt = now }
                 val report = applySafely {
-                    apply(opened.backup, parts, secrets, screen, density)
+                    apply(opened.input, parts, secrets, screen, density)
                 }
                 if (report.sourceReplaced) {
                     notes.edit {
@@ -415,10 +466,8 @@ class Backups internal constructor(
                         putBoolean(KEY_UNDO_REPLAY, replay && report.wallpaperOk)
                     }
                 }
-                withContext(Dispatchers.Main) {
-                    this@Backups.report = report
-                    this@Backups.opened = null
-                }
+                replacePreview(null)
+                withContext(Dispatchers.Main) { this@Backups.report = report }
                 report
             }
         }
@@ -427,49 +476,53 @@ class Backups internal constructor(
     /** Goes back to how things were before the last restore. Null when there is nothing to undo. */
     suspend fun undo(screen: IntSize, density: Float): RestoreReport? = withContext(Dispatchers.IO) {
         lock.withLock {
-            val backup = runCatching { undoFile.inputStream().use { BackupFile.read(it.buffered()) } }.getOrNull()
-                ?: return@withLock null
-            val requested = notes.getBoolean(KEY_UNDO_WALLPAPER, backup.wallpaper != null)
-            // Metadata from a previous transaction can never authorize applying this file's image.
-            val savedIds = notes.getString(KEY_UNDO_APPLIED_IDS, null)
-                ?.takeIf { notes.getLong(KEY_UNDO_AT, 0L) == backup.info.createdAt }
-            val photo = WallpaperUndo.decide(
-                requested = requested,
-                savedIds = savedIds,
-                currentIds = if (requested) studio.sourceAndScreenIds() else null,
-                hasOriginal = backup.wallpaper != null,
-                canReapply = notes.getBoolean(KEY_UNDO_REPLAY, false),
-            )
-            val restoreSource = savedIds != null && photo in setOf(WallpaperUndo.REAPPLY, WallpaperUndo.MANUAL)
-            val parts = BackupPart.entries.filterTo(HashSet()) { it != BackupPart.WALLPAPER || restoreSource }
-            currentCoroutineContext().ensureActive()
-            withContext(NonCancellable) {
-                val report = applySafely {
-                    apply(
-                        backup, parts, backup.secrets.orEmpty(), screen, density,
-                        sameDeviceUndo = true, applyImage = photo == WallpaperUndo.REAPPLY,
-                    ).copy(
-                        undone = true,
-                        wallpaperNeedsChoice = photo == WallpaperUndo.MANUAL,
-                        wallpaperKept = photo == WallpaperUndo.CHANGED_SINCE,
-                    )
-                }
-                if (!report.incomplete) {
-                    undoFile.delete()
-                    notes.edit {
-                        remove(KEY_UNDO_AT)
-                        remove(KEY_UNDO_WIDGETS)
-                        remove(KEY_UNDO_WALLPAPER)
-                        remove(KEY_UNDO_REPLAY)
-                        remove(KEY_UNDO_APPLIED_IDS)
-                    }
-                }
-                withContext(Dispatchers.Main) {
-                    if (!report.incomplete) undoAt = null
-                    this@Backups.report = report
-                }
-                report
+            val input = read { undoFile.inputStream() } ?: return@withLock null
+            input.use { undo(it, screen, density) }
+        }
+    }
+
+    private suspend fun undo(input: BackupFile.RestoreInput, screen: IntSize, density: Float): RestoreReport {
+        val backup = input.backup
+        val requested = notes.getBoolean(KEY_UNDO_WALLPAPER, input.hasPicture)
+        // Metadata from a previous transaction can never authorize applying this file's image.
+        val savedIds = notes.getString(KEY_UNDO_APPLIED_IDS, null)
+            ?.takeIf { notes.getLong(KEY_UNDO_AT, 0L) == backup.info.createdAt }
+        val photo = WallpaperUndo.decide(
+            requested = requested,
+            savedIds = savedIds,
+            currentIds = if (requested) studio.sourceAndScreenIds() else null,
+            hasOriginal = input.hasPicture,
+            canReapply = notes.getBoolean(KEY_UNDO_REPLAY, false),
+        )
+        val restoreSource = savedIds != null && photo in setOf(WallpaperUndo.REAPPLY, WallpaperUndo.MANUAL)
+        val parts = BackupPart.entries.filterTo(HashSet()) { it != BackupPart.WALLPAPER || restoreSource }
+        currentCoroutineContext().ensureActive()
+        return withContext(NonCancellable) {
+            val report = applySafely {
+                apply(
+                    input, parts, backup.secrets.orEmpty(), screen, density,
+                    sameDeviceUndo = true, applyImage = photo == WallpaperUndo.REAPPLY,
+                ).copy(
+                    undone = true,
+                    wallpaperNeedsChoice = photo == WallpaperUndo.MANUAL,
+                    wallpaperKept = photo == WallpaperUndo.CHANGED_SINCE,
+                )
             }
+            if (!report.incomplete) {
+                undoFile.delete()
+                notes.edit {
+                    remove(KEY_UNDO_AT)
+                    remove(KEY_UNDO_WIDGETS)
+                    remove(KEY_UNDO_WALLPAPER)
+                    remove(KEY_UNDO_REPLAY)
+                    remove(KEY_UNDO_APPLIED_IDS)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                if (!report.incomplete) undoAt = null
+                this@Backups.report = report
+            }
+            report
         }
     }
 
@@ -505,7 +558,7 @@ class Backups internal constructor(
     }
 
     private suspend fun apply(
-        backup: Backup,
+        input: BackupFile.RestoreInput,
         parts: Set<BackupPart>,
         secrets: Map<String, StoredValue>?,
         screen: IntSize,
@@ -513,6 +566,8 @@ class Backups internal constructor(
         sameDeviceUndo: Boolean = false,
         applyImage: Boolean = true,
     ): RestoreReport {
+        val backup = input.backup
+        val picture = if (BackupPart.WALLPAPER in parts) input.rewindPicture() else null
         // Kiri's own icon is kept by Android, not with the settings: it is put back apart.
         val icon = (backup.settings[APP_ICON] as? StoredValue.Text)?.value
         settings.restore(backup.settings - APP_ICON, parts - BackupPart.MARKET, sameDeviceUndo)
@@ -522,8 +577,7 @@ class Backups internal constructor(
         }
         var wallpaperOk = true
         var sourceReplaced = false
-        val picture = backup.wallpaper
-        if (BackupPart.WALLPAPER in parts && picture != null) {
+        if (picture != null) {
             val setup = WallpaperSetup.fromStored((backup.settings[WallpaperSetup.KEY] as? StoredValue.Text)?.value)
             sourceReplaced = studio.restoreOriginal(picture)
             wallpaperOk = sourceReplaced && (!applyImage || studio.apply(setup, screen, density))

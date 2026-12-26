@@ -670,8 +670,13 @@ fun KiriApp(
         if (stack == listOf(root)) push(Screen.TV_HOME_BUTTON)
         settings.setTvHomeButtonOffered()
     }
-    // The backup being restored is not kept when Android ends the app: its screen closes.
-    LaunchedEffect(current) { if (current == Screen.BACKUP_RESTORE && backups.opened == null) pop() }
+    // Keep the preview across rotation. Release its picture on every way out, including Back
+    // on a remote. A restored navigation stack after process death has no open file.
+    LaunchedEffect(current) {
+        val preview = backups.opened
+        if (current == Screen.BACKUP_RESTORE && preview == null) pop()
+        if (Screen.BACKUP_RESTORE !in stack && preview != null) backups.discardPreview(preview)
+    }
 
     // How far the launcher's screen is out of sight because of an app (see [homeAway]): it
     // goes while an app opens over it and comes back when the launcher is in front again.
@@ -2348,10 +2353,7 @@ fun KiriApp(
                                     opened = opened,
                                     screen = backdrop.screenSize,
                                     onRestored = pop,
-                                    onBack = {
-                                        pop()
-                                        backups.opened = null
-                                    },
+                                    onBack = pop,
                                 )
                             }
 

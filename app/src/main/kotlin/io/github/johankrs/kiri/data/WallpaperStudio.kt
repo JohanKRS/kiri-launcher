@@ -25,11 +25,17 @@ import io.github.johankrs.kiri.core.look.BoxBlur
 import io.github.johankrs.kiri.core.look.WallpaperFraming
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -85,36 +91,41 @@ class WallpaperStudio internal constructor(private val appContext: Context) {
     }
 
     /** Takes the picture at [uri] as the one to make wallpapers from. False when it is not a picture. */
-    suspend fun choose(uri: Uri): Boolean {
-        val taken = withContext(Dispatchers.IO) {
-            lock.withLock {
-                runCatching {
-                    folder.mkdirs()
-                    val incoming = File(folder, "incoming")
-                    val copied = appContext.contentResolver.openInputStream(uri)?.use { input ->
-                        incoming.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    // Only a file that really is a picture replaces the one in use.
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(incoming.path, bounds)
-                    if (copied == null || bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                        incoming.delete()
-                        false
-                    } else {
-                        incoming.renameTo(original).also {
-                            if (it) {
-                                sourceChanged()
-                                decoded?.recycle()
-                                decoded = null
-                                decodedKey = ""
-                            }
-                        }
-                    }
-                }.getOrDefault(false)
+    suspend fun choose(uri: Uri): Boolean = replaceOriginal { out ->
+        appContext.contentResolver.openInputStream(uri)?.use { it.copyTo(out, 64 * 1024) } != null
+    }
+
+    /** The caller owns [picture]. Do not close a preview that may be retried. */
+    suspend fun restoreOriginal(picture: InputStream): Boolean = replaceOriginal { out ->
+        picture.copyTo(out, 64 * 1024)
+        true
+    }
+
+    private suspend fun replaceOriginal(copy: (OutputStream) -> Boolean): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val incoming = File(folder, "incoming")
+            try {
+                folder.mkdirs()
+                if (!incoming.outputStream().use(copy)) return@withLock false
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(incoming.path, bounds)
+                currentCoroutineContext().ensureActive()
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || !incoming.renameTo(original)) return@withLock false
+                sourceChanged()
+                decoded?.recycle()
+                decoded = null
+                decodedKey = ""
+                shapeOf = null
+                withContext(NonCancellable + Dispatchers.Main) { version++ }
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            } finally {
+                incoming.delete()
             }
         }
-        if (taken) version++
-        return taken
     }
 
     /** Return an independent descriptor. Edits always rename a finished file over the old one. */
@@ -145,39 +156,6 @@ class WallpaperStudio internal constructor(private val appContext: Context) {
         (!setup.target.onHome || matches(WallpaperManager.FLAG_SYSTEM, KEY_APPLIED_ID)) &&
             (!setup.target.onLock || matches(WallpaperManager.FLAG_LOCK, KEY_LOCK_ID))
     }.getOrDefault(false)
-
-    /**
-     * Takes the picture of a backup as the one to make wallpapers from, as [choose] does with a
-     * picture from the gallery. False when it is not a picture.
-     */
-    suspend fun restoreOriginal(bytes: ByteArray): Boolean {
-        val taken = withContext(Dispatchers.IO) {
-            lock.withLock {
-                runCatching {
-                    folder.mkdirs()
-                    val incoming = File(folder, "incoming")
-                    incoming.writeBytes(bytes)
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(incoming.path, bounds)
-                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                        incoming.delete()
-                        false
-                    } else {
-                        incoming.renameTo(original).also {
-                            if (it) {
-                                sourceChanged()
-                                decoded?.recycle()
-                                decoded = null
-                                decodedKey = ""
-                            }
-                        }
-                    }
-                }.getOrDefault(false)
-            }
-        }
-        if (taken) withContext(Dispatchers.Main) { version++ }
-        return taken
-    }
 
     /** The wallpaper [setup] makes on a screen of [screen] pixels, drawn [heightPx] tall. */
     suspend fun preview(setup: WallpaperSetup, screen: IntSize, heightPx: Int, density: Float): WallpaperPreview? {

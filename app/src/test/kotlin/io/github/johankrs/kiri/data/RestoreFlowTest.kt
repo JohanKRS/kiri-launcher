@@ -21,8 +21,11 @@ import io.github.johankrs.kiri.core.layout.HomeLayoutCodec
 import io.github.johankrs.kiri.core.layout.ItemContent
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -84,7 +87,7 @@ class RestoreFlowTest {
     @Test fun layoutOnlyRoundTripPreservesPhotoAndRemovesFirstLayout() = exercise {
         val before = assertNotNull(settings.dumpAll())
         val green = picture(Color.GREEN)
-        assertTrue(studio.restoreOriginal(green))
+        assertTrue(studio.restoreOriginal(green.inputStream()))
         val original = assertNotNull(studio.sourceAndScreenIds())
         val file = open()
         assertEquals(before, settings.dumpAll())
@@ -102,12 +105,42 @@ class RestoreFlowTest {
         assertContentEquals(green, studio.openOriginal(4096)?.use { it.readBytes() })
     }
 
+    @Test fun replacingAndClosingPreviewsReleasesPicturesWithoutApplyingAnything() = exercise {
+        val before = settings.dumpAll()
+        val first = open()
+        assertTrue(first.input.hasPicture)
+        assertNull(first.backup.wallpaper)
+        val second = open()
+        assertFailsWith<IOException> { first.input.rewindPicture() }
+        backups.discardPreview(first)
+        assertNotNull(second.input.rewindPicture())
+        backups.discardPreview(second)
+        assertNull(backups.opened)
+        assertFailsWith<IOException> { second.input.rewindPicture() }
+        assertNull(backups.restore(second, setOf(BackupPart.HOME), null, screen, 1f))
+        assertNull(backups.undoAt)
+        assertEquals(before, settings.dumpAll())
+    }
+
+    @Test fun interruptedSourceCopyKeepsTheOriginalAndRemovesItsPartial() = exercise {
+        val green = picture(Color.GREEN)
+        assertTrue(studio.restoreOriginal(green.inputStream()))
+        val stamp = studio.sourceAndScreenIds()
+        val broken = object : InputStream() {
+            override fun read(): Int = throw IOException("interrupted")
+        }
+        assertFalse(studio.restoreOriginal(broken))
+        assertFalse(File(context.filesDir, "wallpaper/incoming").exists())
+        assertEquals(stamp, studio.sourceAndScreenIds())
+        assertContentEquals(green, studio.openOriginal(4096)?.use { it.readBytes() })
+    }
+
     @Test fun newPhotoChosenAfterImportWinsEvenBeforeItReachesAndroid() = exercise {
-        assertTrue(studio.restoreOriginal(picture(Color.GREEN)))
+        assertTrue(studio.restoreOriginal(picture(Color.GREEN).inputStream()))
         val report = backups.restore(open(), setOf(BackupPart.WALLPAPER), null, screen, 1f)
         assertTrue(assertNotNull(report).sourceReplaced)
         val red = picture(Color.RED)
-        assertTrue(studio.restoreOriginal(red))
+        assertTrue(studio.restoreOriginal(red.inputStream()))
         val result = assertNotNull(backups.undo(screen, 1f))
         assertTrue(result.wallpaperKept)
         assertContentEquals(red, studio.openOriginal(4096)?.use { it.readBytes() })
@@ -115,7 +148,7 @@ class RestoreFlowTest {
 
     @Test fun rejectedRenderingDoesNotLoseThePreviousLocalOriginal() = exercise {
         val green = picture(Color.GREEN)
-        assertTrue(studio.restoreOriginal(green))
+        assertTrue(studio.restoreOriginal(green.inputStream()))
         val report = backups.restore(open(), setOf(BackupPart.WALLPAPER), null, IntSize.Zero, 1f)
         assertFalse(assertNotNull(report).wallpaperOk)
         assertNotNull(backups.undoAt)
