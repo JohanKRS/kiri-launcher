@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.draw.drawBehind
@@ -85,11 +87,12 @@ internal fun TvWidgetsBand(
     moving: String?,
     marketRows: @Composable () -> List<MarketRow>?,
     shadow: Float = 1f,
+    onWidget: ((TvWidget) -> Unit)? = null,
 ) {
     widgets.forEachIndexed { index, widget ->
         val box = boxes.getOrNull(index) ?: return@forEachIndexed
         androidx.compose.runtime.key(widget.kind) {
-            WidgetSlot(widget, box, focused == widget.key, moving == widget.key, marketRows, shadow)
+            WidgetSlot(widget, box, focused == widget.key, moving == widget.key, marketRows, shadow, onWidget)
         }
     }
 }
@@ -130,8 +133,10 @@ private fun WidgetSlot(
     moving: Boolean,
     marketRows: @Composable () -> List<MarketRow>?,
     shadow: Float,
+    onWidget: ((TvWidget) -> Unit)? = null,
 ) {
     val units = LocalTvUnits.current
+    val open = onWidget?.let { use -> { use(widget) } }
     val glide = spring<Float>(dampingRatio = 0.82f, stiffness = 240f)
     val x = animateFloatAsState(box.left, glide, label = "widgetX")
     val width by animateFloatAsState(box.width, spring(dampingRatio = 0.9f, stiffness = 260f), label = "widgetWidth")
@@ -152,6 +157,7 @@ private fun WidgetSlot(
             .offset { IntOffset(units.px(x.value).roundToInt(), units.px(box.top).roundToInt()) }
             .size(units.dp(width), units.dp(box.height))
             .zIndex(if (focused || moving) 3f else 1f)
+            .tvAction(widgetName(widget.kind) + ", " + stringResource(R.string.tv_kind_widget), focused, open, open)
             .graphicsLayer {
                 scaleX = lift.value
                 scaleY = lift.value
@@ -277,7 +283,7 @@ private fun ClockFace(width: Float) {
     val time = remember(now, context) { DateFormat.getTimeFormat(context).format(now) }
     val day = remember(now, dayFormat) { dayFormat.format(now) }
     val big = (50f + (width - 210f) / 120f * 12f).coerceIn(50f, 62f)
-    Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
+    Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize().semantics { stateDescription = "$time, $day" }) {
         BasicText(
             text = time,
             maxLines = 1,
@@ -329,7 +335,10 @@ private fun MarketFace(rows: List<MarketRow>?) {
         note.isNotBlank() && shown.size > 1 && shown.all { it.trend == Trend.UNKNOWN && it.changeText == note }
     }
     val noteStyle = line.copy(fontSize = units.sp(13f), color = Color.White.copy(alpha = 0.86f))
-    Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
+    val spoken = shown.joinToString(". ") { row ->
+        listOfNotNull(row.symbol, row.priceNumber, row.staleNote ?: row.changeText.takeIf { commonNote == null }).joinToString(" ")
+    } + commonNote?.let { ". $it" }.orEmpty()
+    Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize().semantics { stateDescription = spoken }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText(stringResource(R.string.market_title).uppercase(), maxLines = 1, style = title)
             if (commonNote != null) {

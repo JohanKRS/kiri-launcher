@@ -99,4 +99,26 @@
     <!-- Animations, on a TV: no drawer, and apps open from their banner -->
     <string name="settings_motion_summary_tv">The home screen and speed</string>
     <string name="motion_home_return_note_tv">The home screen leaves when an app opens and comes back when it closes. How the app itself opens is drawn by the TV.</string>
+    <string-array name="tv_glyphs">
+        <item>Television</item>
+        <item>Antenna</item>
+        <item>HDMI</item>
+        <item>Game controller</item>
+        <item>Handheld console</item>
+        <item>Console</item>
+        <item>Computer</item>
+        <item>Laptop</item>
+        <item>Disc</item>
+        <item>Set-top box</item>
+        <item>Sound</item>
+        <item>Camera</item>
+    </string-array>
+    <string-array name="tv_colors">
+        <item>Graphite</item>
+        <item>Blue</item>
+        <item>Red</item>
+        <item>Green</item>
+        <item>Purple</item>
+        <item>Orange</item>
+    </string-array>
 </resources>

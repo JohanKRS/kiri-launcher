@@ -247,4 +247,7 @@
     <string name="launch_app_failed">Não foi possível abrir este app. Atualizando a lista.</string>
     <string name="launch_shortcut_failed">Não foi possível abrir o atalho. Confira se ele ainda está disponível.</string>
     <string name="action_failed">Esta ação não está disponível neste aparelho.</string>
+    <string name="tv_a11y_open">Abrir</string>
+    <string name="tv_a11y_more">Mais opções</string>
+    <string name="tv_a11y_on_home">Na tela inicial</string>
 </resources>

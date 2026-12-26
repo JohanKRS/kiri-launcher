@@ -62,7 +62,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.scrollToIndex
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -479,6 +484,33 @@ fun TvHome(
 
         val allPlaced = remember(allShown) { TvAllPlacement.place(allShown.first.size, allShown.second.size) }
 
+        fun useBanner(index: Int, more: Boolean) {
+            if (!active || layer != TvLayer.HOME || moving != null) return
+            val item = shown.getOrNull(index) ?: return
+            rest.touch()
+            onGear = false
+            widgetFocus = null
+            focusKey = item.key
+            val box = placement.boxes[index]
+            if (more) openMenu(item, TvLayer.HOME, box) else activate(item, box)
+        }
+
+        fun useWidget(widget: TvWidget) {
+            if (!active || layer != TvLayer.HOME || moving != null) return
+            rest.touch()
+            onGear = false
+            widgetFocus = widget.key
+            openWidgetMenu(widget, widgetBoxes)
+        }
+
+        fun useAll(index: Int, more: Boolean) {
+            if (!active || layer != TvLayer.ALL) return
+            val item = allList.getOrNull(index) ?: return
+            val box = allBox(index, allPlaced) ?: return
+            selectAll(index)
+            if (more) openMenu(item, TvLayer.ALL, box) else activate(item, box)
+        }
+
         val movingWidget = widgets.byKey(moving)
         val handler = when {
             movingWidget != null -> TvKeyActions(
@@ -621,7 +653,7 @@ fun TvHome(
             val allOpen = layer == TvLayer.ALL || (layer != TvLayer.HOME && (menu?.from == TvLayer.ALL || editor?.from == TvLayer.ALL))
             val homeAway by animateFloatAsState(if (allOpen) 1f else 0f, tween(220), label = "homeAway")
             if (homeAway < 1f) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - homeAway }) {
+                Box(Modifier.fillMaxSize().tvLayer(active && layer == TvLayer.HOME).graphicsLayer { alpha = 1f - homeAway }) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
                     CompositionLocalProvider(LocalBackdrop provides frost) {
                         // Faded back as a whole while the screen rests; drawn once, only its opacity changes.
@@ -630,6 +662,7 @@ fun TvHome(
                                 shown = shown,
                                 placement = placement,
                                 screenH = screenH,
+                                onItem = ::useBanner,
                                 look = look,
                                 focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
                                 moving = moving,
@@ -643,11 +676,17 @@ fun TvHome(
                             moving = moving,
                             marketRows = marketRows,
                             shadow = look.shadowAmount,
+                            onWidget = ::useWidget,
                         )
                     }
                     TopBar(
                         gearFocused = onGear && layer == TvLayer.HOME,
                         showClock = !widgets.has(TvWidgetKind.CLOCK),
+                        onSettings = {
+                            onGear = true
+                            widgetFocus = null
+                            actions.openSettings()
+                        },
                     )
                 }
             }
@@ -664,11 +703,13 @@ fun TvHome(
                 )
             }
             if (allOpen) {
-                Box(Modifier.fillMaxSize().zIndex(10f)) {
+                Box(Modifier.fillMaxSize().zIndex(10f).tvLayer(active && layer == TvLayer.ALL)) {
                     TvAllApps(
                         all = allList,
                         placed = allPlaced,
                         scrollFocus = allFocus,
+                        onItem = ::useAll,
+                        onFocus = ::selectAll,
                         focus = if (layer == TvLayer.ALL || menu?.from == TvLayer.ALL) allFocus else -1,
                         onHome = remember(home) { home.items.toSet() },
                         screenH = screenH,
@@ -878,6 +919,7 @@ private fun TvBanners(
     moving: String?,
     repository: AppRepository?,
     screenH: Float = TvArrange.HEIGHT,
+    onItem: ((Int, Boolean) -> Unit)? = null,
 ) {
     val carousel = look.arrangement == TvArrangement.CAROUSEL
     // Share the spring across slots. Newly entering cards join the current motion instead of
@@ -905,6 +947,8 @@ private fun TvBanners(
                 origin = origin,
                 animatedOrigin = animatedOrigin,
                 shownFrom = placement.shownFrom,
+                action = onItem?.let { use -> { more -> use(index, more) } },
+                interactive = box.top >= placement.shownFrom && box.top < screenH && box.right > 0f && box.left < TvArrange.WIDTH,
                 repository = repository,
                 shadow = look.shadowAmount,
             )
@@ -925,6 +969,8 @@ private fun BannerSlot(
     origin: Float,
     animatedOrigin: State<Float>,
     shownFrom: Float,
+    action: ((Boolean) -> Unit)?,
+    interactive: Boolean,
     repository: AppRepository?,
     /** How dark the shadow around the banner is, as a share of the usual one (see `TvLook.shadowAmount`). */
     shadow: Float,
@@ -965,6 +1011,8 @@ private fun BannerSlot(
                 IntOffset(units.px(left).roundToInt(), units.px(top).roundToInt())
             }
             .zIndex(if (focused || moving) 3f else 1f)
+            .tvLayer(interactive)
+            .tvTile(item, focused, null, action)
             .graphicsLayer {
                 alpha = seen.value
                 // Fading, each part fades by itself: they do not overlap, and nothing is drawn twice.
@@ -1060,7 +1108,7 @@ private fun BannerSlot(
 }
 
 @Composable
-private fun TopBar(gearFocused: Boolean, showClock: Boolean) {
+private fun TopBar(gearFocused: Boolean, showClock: Boolean, onSettings: (() -> Unit)? = null) {
     val units = LocalTvUnits.current
     val scale by animateFloatAsState(if (gearFocused) 1.18f else 1f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "gear")
     val lit by animateFloatAsState(if (gearFocused) 1f else 0f, tween(200), label = "gearLit")
@@ -1099,6 +1147,7 @@ private fun TopBar(gearFocused: Boolean, showClock: Boolean) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(units.dp(38f))
+                    .tvAction(stringResource(R.string.settings_title), gearFocused, onSettings)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
@@ -1133,6 +1182,7 @@ private fun ToastPill(text: String?) {
             style = TextStyle(fontFamily = TvFont, fontSize = units.sp(15f), color = Color.White),
             modifier = Modifier
                 .padding(bottom = units.dp(26f))
+                .semantics { liveRegion = LiveRegionMode.Polite }
                 .graphicsLayer {
                     alpha = seen
                     translationY = units.px(14f) * (1f - seen)
@@ -1166,6 +1216,7 @@ private fun TvMenu(
     val targets = open.targets
     if (targets.focused == null || (entries + quick).none { it.id == targets.focused }) targets.focused = entries.firstOrNull()?.id
     val all = entries + quick
+    targets.press = { id -> all.firstOrNull { it.id == id }?.run?.invoke() }
     onKeys(
         TvKeyActions(
             ok = { all.firstOrNull { it.id == targets.focused }?.run?.invoke() },
@@ -1199,7 +1250,7 @@ private fun TvMenu(
                 .then(targets.rootModifier)
                 .tvGlass(shape)
                 .padding(units.dp(10f))
-                .clearAndSetSemantics { },
+                .semantics { paneTitle = title },
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1308,6 +1359,8 @@ private fun TvAllApps(
     all: List<TvShown>,
     placed: TvAllPlacement,
     scrollFocus: Int,
+    onItem: (Int, Boolean) -> Unit,
+    onFocus: (Int) -> Unit,
     focus: Int,
     onHome: Set<TvItem>,
     screenH: Float,
@@ -1316,8 +1369,9 @@ private fun TvAllApps(
     val units = LocalTvUnits.current
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(220)) }
+    val target = placed.scrollFor(scrollFocus, screenH - ALL_TOP)
     val moved = animateFloatAsState(
-        placed.scrollFor(scrollFocus, screenH - ALL_TOP),
+        target,
         spring(dampingRatio = 0.9f, stiffness = 300f),
         label = "allScroll",
     )
@@ -1333,7 +1387,15 @@ private fun TvAllApps(
                 scaleX = s
                 scaleY = s
             }
-            .background(Color(0xE6142229)),
+            .background(Color(0xE6142229))
+            .semantics {
+                scrollToIndex { index ->
+                    if (index !in all.indices) false else {
+                        onFocus(index)
+                        true
+                    }
+                }
+            },
     ) {
         androidx.compose.foundation.layout.Column(Modifier.padding(start = units.dp(44f), top = units.dp(34f))) {
             BasicText(stringResource(R.string.tv_all_apps), style = TextStyle(fontFamily = TvFont, fontSize = units.sp(26f), color = Color.White))
@@ -1372,7 +1434,8 @@ private fun TvAllApps(
                     val item = all[index]
                     val tile = placed.tiles[index]
                     androidx.compose.runtime.key(item.key) {
-                        AllTile(item, tile, index == focus, item.item in onHome, repository)
+                        val visible = tile.bottom > target && tile.top < target + screenH - ALL_TOP
+                        AllTile(item, tile, index == focus, item.item in onHome, repository, visible) { more -> onItem(index, more) }
                     }
                 }
             }
@@ -1381,7 +1444,15 @@ private fun TvAllApps(
 }
 
 @Composable
-private fun AllTile(item: TvShown, tile: TvBox, focused: Boolean, onHome: Boolean, repository: AppRepository?) {
+private fun AllTile(
+    item: TvShown,
+    tile: TvBox,
+    focused: Boolean,
+    onHome: Boolean,
+    repository: AppRepository?,
+    visible: Boolean,
+    action: (Boolean) -> Unit,
+) {
     val units = LocalTvUnits.current
     val grow by animateFloatAsState(if (focused) 1.06f else 1f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "tile")
     val check by animateFloatAsState(if (onHome) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "check")
@@ -1391,6 +1462,8 @@ private fun AllTile(item: TvShown, tile: TvBox, focused: Boolean, onHome: Boolea
         Modifier
             .offset(units.dp(tile.left), units.dp(tile.top))
             .size(units.dp(tile.width), units.dp(tile.height))
+            .tvLayer(visible)
+            .tvTile(item, focused, onHome, action)
             .zIndex(if (focused) 2f else 1f)
             .graphicsLayer {
                 scaleX = grow

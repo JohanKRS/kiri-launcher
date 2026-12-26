@@ -12,6 +12,12 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import io.github.johankrs.kiri.core.tv.TvBox
 import io.github.johankrs.kiri.core.tv.TvDirection
 import io.github.johankrs.kiri.core.tv.TvFocus
@@ -44,6 +50,7 @@ internal fun TvKey.direction(): TvDirection? = when (this) {
 @Stable
 internal class TvTargets(first: String? = null) {
     var focused by mutableStateOf(first)
+    var press: (String) -> Unit = {}
 
     private val placed = LinkedHashMap<String, LayoutCoordinates>()
     private var root: LayoutCoordinates? = null
@@ -81,7 +88,16 @@ internal class TvTargets(first: String? = null) {
 
 /** Makes this one of [targets], as [id]. */
 @Composable
-internal fun Modifier.tvTarget(targets: TvTargets, id: String): Modifier {
+internal fun Modifier.tvTarget(targets: TvTargets, id: String, label: String? = null): Modifier {
     DisposableEffect(targets, id) { onDispose { targets.forget(id) } }
-    return onGloballyPositioned { targets.place(id, it) }
+    return onGloballyPositioned { targets.place(id, it) }.semantics(mergeDescendants = true) {
+        role = Role.Button
+        selected = targets.focused == id
+        if (label != null) contentDescription = label
+        onClick {
+            targets.focused = id
+            targets.press(id)
+            true
+        }
+    }
 }

@@ -250,4 +250,7 @@
     <string name="launch_app_failed">Could not open this app. Refreshing the app list.</string>
     <string name="launch_shortcut_failed">Could not open this shortcut. Check whether it is still available.</string>
     <string name="action_failed">This action is unavailable on this device.</string>
+    <string name="tv_a11y_open">Open</string>
+    <string name="tv_a11y_more">More options</string>
+    <string name="tv_a11y_on_home">On home screen</string>
 </resources>

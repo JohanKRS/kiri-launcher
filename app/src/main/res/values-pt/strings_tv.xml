@@ -99,4 +99,26 @@
     <!-- Animações, na TV: sem gaveta, e o app abre do banner -->
     <string name="settings_motion_summary_tv">A tela inicial e a velocidade de tudo</string>
     <string name="motion_home_return_note_tv">A tela inicial sai quando um app abre e volta quando ele fecha. Como o próprio app abre é desenhado pela TV.</string>
+    <string-array name="tv_glyphs">
+        <item>Televisão</item>
+        <item>Antena</item>
+        <item>HDMI</item>
+        <item>Controle de jogo</item>
+        <item>Console portátil</item>
+        <item>Console</item>
+        <item>Computador</item>
+        <item>Notebook</item>
+        <item>Disco</item>
+        <item>Receptor</item>
+        <item>Som</item>
+        <item>Câmera</item>
+    </string-array>
+    <string-array name="tv_colors">
+        <item>Grafite</item>
+        <item>Azul</item>
+        <item>Vermelho</item>
+        <item>Verde</item>
+        <item>Roxo</item>
+        <item>Laranja</item>
+    </string-array>
 </resources>

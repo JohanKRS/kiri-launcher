@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -174,6 +175,8 @@ internal fun TvBannerEditor(
             }
         }
     }
+
+    targets.press = ::press
 
     // Where the focus starts: on what is chosen now.
     if (targets.focused == null) {
@@ -514,6 +517,12 @@ private fun StyleTile(
 }
 
 @Composable
+private fun glyphLabel(glyph: TvGlyph): String = stringArrayResource(R.array.tv_glyphs).getOrElse(glyph.ordinal) { glyph.key }
+
+@Composable
+private fun colorLabel(color: TvColor): String = stringArrayResource(R.array.tv_colors).getOrElse(color.ordinal) { color.key }
+
+@Composable
 private fun GlyphTile(glyph: TvGlyph, chosen: Boolean, width: Float, targets: TvTargets) {
     val units = LocalTvUnits.current
     val id = "glyph:${glyph.key}"
@@ -522,7 +531,7 @@ private fun GlyphTile(glyph: TvGlyph, chosen: Boolean, width: Float, targets: Tv
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(units.dp(width))
-            .tvTarget(targets, id)
+            .tvTarget(targets, id, glyphLabel(glyph))
             .focusLight(targets.focused == id, shape)
             .chosenMark(chosen, units, share = 0.3f),
     ) {
@@ -544,7 +553,7 @@ private fun ColorTile(color: TvColor, chosen: Boolean, targets: TvTargets) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(units.dp(40f))
-            .tvTarget(targets, id)
+            .tvTarget(targets, id, colorLabel(color))
             .focusLight(targets.focused == id, shape)
             .chosenMark(chosen, units, share = 0.3f),
     ) {

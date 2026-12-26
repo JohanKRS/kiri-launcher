@@ -5,6 +5,8 @@ import android.view.KeyEvent.*
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import io.github.johankrs.kiri.data.TvInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.look.GlassLevel
@@ -43,7 +45,7 @@ class GradeTvTest {
         info = {}, store = {}, uninstall = {}, canUninstall = {false}, editWidgets = {}, openWidgetSettings = {}
     )
 
-    private fun carregar(n: Int = 4, nomes: List<String> = emptyList(), casa: Boolean = false) {
+    private fun carregar(n: Int = 4, nomes: List<String> = emptyList(), casa: Boolean = false, entradas: List<TvInput> = emptyList()) {
         lista.value = List(n) { i ->
             AppEntry("app.teste$i","app.teste$i.Tela", nomes.getOrNull(i) ?: "Canal "+(i+1).toString().padStart(3,'0'))
         }
@@ -54,7 +56,7 @@ class GradeTvTest {
         }
         regra.setContent {
             KiriTheme(dark = true) {
-                TvHome(apps = lista.value, inputs = emptyList(), tvAppKeys = emptySet(), tv = tela.value,
+                TvHome(apps = lista.value, inputs = entradas, tvAppKeys = emptySet(), tv = tela.value,
                     repository = null, active = true, homeTick = 0, actions = acoes, marketRows = { null })
             }
         }
@@ -72,6 +74,33 @@ class GradeTvTest {
         regra.waitForIdle()
         File(pasta, "$nome.txt").writeText(regra.onRoot(useUnmergedTree = true).printToString(maxDepth = 20))
         regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
+    }
+
+    @Test fun leitorAbreMenuEVoltaAoMesmoCartaoSemAcessarFundo() {
+        carregar(casa = true)
+        regra.runOnIdle { tela.value = tela.value.copy(look = tela.value.look.copy(names = TvNameShow.NEVER)) }
+        regra.onNodeWithContentDescription("Configurações").assertHasClickAction()
+        regra.onNodeWithContentDescription("Relógio, Widget").assertHasClickAction()
+        regra.onNodeWithContentDescription("Canal 001, App").assertIsSelected()
+        regra.onNodeWithContentDescription("Canal 002, App").performSemanticsAction(SemanticsActions.OnLongClick)
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Canal 001, App").assertDoesNotExist()
+        regra.onNodeWithText("Mover").assertHasClickAction()
+        regra.runOnIdle { regra.activity.onBackPressedDispatcher.onBackPressed() }
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Canal 002, App").assertIsSelected().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("Canal 002"), abertos)
+    }
+
+    @Test fun leitorIdentificaEntradaESelecionaNaGrade() {
+        carregar(entradas = listOf(TvInput("id", "HDMI 1", TvInputKind.HDMI)))
+        regra.onNodeWithContentDescription("Todos os apps").assertHasClickAction().performSemanticsAction(SemanticsActions.OnClick)
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Entrada HDMI 1").assertIsSelected().assertHasClickAction()
+        regra.onNodeWithContentDescription("Canal 003, App").performSemanticsAction(SemanticsActions.OnClick)
+        regra.waitForIdle()
+        assertEquals(listOf("Canal 003"), abertos)
+        regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected()
     }
 
     @Test fun esconderUltimoMantemControle() {
