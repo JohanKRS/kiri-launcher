@@ -32,34 +32,47 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Compare with main before the entire push, even if it contains several commits.
+          fetch-depth: 0
 
-      - name: Find the version and whether it is released
+      - name: Check whether to publish this version
         id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
         run: |
-          version="$(sed -n 's/^kiri\.version=//p' gradle.properties | tr -d '[:space:]')"
+          read_version() { sed -n 's/^kiri\.version=//p' | tr -d '[:space:]'; }
+          version="$(read_version < gradle.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid kiri.version" >&2; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
+              previous="$(git show "$BEFORE:gradle.properties" | read_version)"
+              if [[ "$previous" == "$version" ]]; then
+                echo "kiri.version is unchanged (v$version)."
+                exit 0
+              fi
+            fi
+            if gh release view "v$version" > /dev/null 2>&1; then
+              echo "v$version is already released."
+              exit 0
+            fi
+          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "TAG=v$version" >> "$GITHUB_ENV"
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "released=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "released=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Nothing new to release
-        if: github.event_name == 'push' && steps.version.outputs.released == 'true'
-        run: echo "v$VERSION is already released."
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
-        if: github.event_name != 'push' || steps.version.outputs.released == 'false'
+        if: steps.version.outputs.publish == 'true'
         with:
           distribution: temurin
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
-        if: github.event_name != 'push' || steps.version.outputs.released == 'false'
+        if: steps.version.outputs.publish == 'true'
 
       - name: Put the release key in place
-        if: github.event_name != 'push' || steps.version.outputs.released == 'false'
+        if: steps.version.outputs.publish == 'true'
         env:
           KIRI_RELEASE_KEYSTORE: ${{ secrets.KIRI_RELEASE_KEYSTORE }}
         run: |
@@ -71,18 +84,19 @@ jobs:
           echo "KIRI_RELEASE_STORE=$RUNNER_TEMP/kiri-release.jks" >> "$GITHUB_ENV"
 
       - name: Test, build, check and sign the public APK and bundle
-        if: github.event_name != 'push' || steps.version.outputs.released == 'false'
+        if: steps.version.outputs.publish == 'true'
         env:
           KIRI_RELEASE_PASSWORD: ${{ secrets.KIRI_RELEASE_PASSWORD }}
         run: scripts/release.sh --stacktrace
 
       - name: Publish the release
-        if: github.event_name != 'push' || steps.version.outputs.released == 'false'
+        if: steps.version.outputs.publish == 'true'
         run: |
           apk="build/release/kiri-launcher-$VERSION.apk"
           aab="build/release/kiri-launcher-$VERSION.aab"
           notes="build/release/notas-$VERSION.md"
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          # Only an explicit manual run may replace an existing release.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$apk" "$apk.sha256" "$aab" "$aab.sha256" --clobber
             gh release edit "$TAG" --notes-file "$notes"
           else
@@ -94,5 +108,5 @@ jobs:
           fi
 
       - name: Remove the release key
-        if: always()
+        if: always() && steps.version.outputs.publish == 'true'
         run: rm -f "$RUNNER_TEMP/kiri-release.jks"
