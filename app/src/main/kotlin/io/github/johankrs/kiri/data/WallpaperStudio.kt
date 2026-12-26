@@ -25,6 +25,7 @@ import io.github.johankrs.kiri.core.look.BoxBlur
 import io.github.johankrs.kiri.core.look.WallpaperFraming
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import java.io.File
+import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -54,7 +55,7 @@ class WallpaperPreview(val image: ImageBitmap, val shareX: Float, val shareY: Fl
  * There is one for the whole app.
  */
 @Stable
-class WallpaperStudio private constructor(private val appContext: Context) {
+class WallpaperStudio internal constructor(private val appContext: Context) {
     private val manager = WallpaperManager.getInstance(appContext)
     private val folder = File(appContext.filesDir, "wallpaper")
     private val original = File(folder, "original")
@@ -102,7 +103,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                     } else {
                         incoming.renameTo(original).also {
                             if (it) {
-                                notes.edit { remove(KEY_SOURCE_SETUP) }
+                                sourceChanged()
                                 decoded?.recycle()
                                 decoded = null
                                 decodedKey = ""
@@ -120,6 +121,21 @@ class WallpaperStudio private constructor(private val appContext: Context) {
     suspend fun openOriginal(maxBytes: Long): java.io.FileInputStream? = lock.withLock {
         original.takeIf { it.isFile && it.length() in 1..maxBytes }?.inputStream()
     }
+
+    private fun sourceChanged() {
+        notes.edit {
+            remove(KEY_SOURCE_SETUP)
+            putString(KEY_SOURCE_ID, UUID.randomUUID().toString())
+        }
+    }
+
+    /** A new local file counts even if Android refused the image or the user has yet to apply it. */
+    fun sourceAndScreenIds(): String? = runCatching {
+        val source = notes.getString(KEY_SOURCE_ID, null) ?: return@runCatching null
+        val home = manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+        val lockId = manager.getWallpaperId(WallpaperManager.FLAG_LOCK)
+        "$source/$home/$lockId"
+    }.getOrNull()
 
     /** A gallery change or choosing a new original invalidates the photo used for automatic undo. */
     fun canReapply(setup: WallpaperSetup): Boolean = runCatching {
@@ -149,7 +165,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                     } else {
                         incoming.renameTo(original).also {
                             if (it) {
-                                notes.edit { remove(KEY_SOURCE_SETUP) }
+                                sourceChanged()
                                 decoded?.recycle()
                                 decoded = null
                                 decodedKey = ""
@@ -319,6 +335,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         private const val MAX_APPLY_PIXELS = 4096L * 4096L
         private const val KEY_APPLIED_ID = "appliedId"
         private const val KEY_LOCK_ID = "lockId"
+        private const val KEY_SOURCE_ID = "sourceId"
         private const val KEY_SOURCE_SETUP = "sourceSetup"
         private const val NO_ID = Int.MIN_VALUE
 

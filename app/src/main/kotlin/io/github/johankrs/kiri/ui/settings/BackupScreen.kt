@@ -233,6 +233,7 @@ fun BackupScreen(
                 InfoCard(
                     title = stringResource(
                         when {
+                            report.incomplete -> R.string.backup_partial
                             report.wallpaperNeedsChoice || !report.wallpaperOk -> R.string.backup_check_wallpaper
                             report.undone -> R.string.backup_undone
                             else -> R.string.backup_restored
@@ -803,6 +804,8 @@ private fun reportText(report: RestoreReport): String = buildList {
     if (report.widgetsToPlace > 0) {
         add(pluralStringResource(R.plurals.backup_widgets_to_place, report.widgetsToPlace, report.widgetsToPlace))
     }
+    if (report.incomplete) add(stringResource(R.string.backup_partial_note))
+    if (report.wallpaperKept) add(stringResource(R.string.backup_newer_wallpaper))
     if (!report.wallpaperOk) add(stringResource(R.string.backup_wallpaper_failed))
     if (report.wallpaperNeedsChoice) add(stringResource(R.string.backup_choose_wallpaper))
     if (isEmpty()) add(stringResource(R.string.backup_all_in_place))

@@ -68,13 +68,13 @@
     <string name="backup_restored">Backup restored</string>
     <string name="backup_undone">Back to how it was</string>
     <string name="backup_check_wallpaper">Check the wallpaper</string>
-    <string name="backup_choose_wallpaper">Kiri had no copy of the previous wallpaper. To get it back, choose it again in Android.</string>
+    <string name="backup_choose_wallpaper">Kiri could not restore the previous wallpaper automatically. If necessary, select the picture again in Android.</string>
     <string name="backup_all_in_place">Everything is in its place.</string>
     <plurals name="backup_widgets_to_place">
         <item quantity="one">%d widget from another app needs a tap on the home screen to come back.</item>
         <item quantity="other">%d widgets from other apps need a tap on the home screen to come back.</item>
     </plurals>
-    <string name="backup_wallpaper_failed">The wallpaper could not be given back to Android: choose it again in Wallpaper.</string>
+    <string name="backup_wallpaper_failed">The wallpaper could not be applied. Choose it again in Wallpaper.</string>
 
     <string name="restore_title">Restore</string>
     <string name="restore_from">Backup from %1$s</string>
@@ -150,4 +150,8 @@
     <string name="restore_widgets">Widgets to reconnect</string>
     <string name="restore_local_media">Media on this device</string>
     <string name="restore_local_media_detail">Album photos and TV videos stay on the original device. Add them again here to use the same background.</string>
+
+    <string name="backup_partial">Some settings could not be applied</string>
+    <string name="backup_partial_note">Some settings may have changed. The previous copy is still available. Check free space and use “Go back to how it was” to recover it.</string>
+    <string name="backup_newer_wallpaper">The wallpaper changed after the restore. Kiri kept your more recent choice.</string>
 </resources>

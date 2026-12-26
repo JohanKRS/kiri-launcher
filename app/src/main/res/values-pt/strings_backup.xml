@@ -68,14 +68,14 @@
     <string name="backup_restored">Backup restaurado</string>
     <string name="backup_undone">Voltou ao que estava antes</string>
     <string name="backup_check_wallpaper">Confira o papel de parede</string>
-    <string name="backup_choose_wallpaper">O Kiri não tinha uma cópia do fundo anterior. Para voltar a ele, escolha a imagem de novo no Android.</string>
+    <string name="backup_choose_wallpaper">O Kiri não conseguiu recuperar o fundo anterior automaticamente. Se necessário, escolha a imagem de novo no Android.</string>
     <string name="backup_all_in_place">Tudo no lugar.</string>
     <plurals name="backup_widgets_to_place">
         <item quantity="one">%d widget de outro app pede um toque na tela inicial para voltar.</item>
         <item quantity="many">%d widgets de outros apps pedem um toque na tela inicial para voltar.</item>
         <item quantity="other">%d widgets de outros apps pedem um toque na tela inicial para voltar.</item>
     </plurals>
-    <string name="backup_wallpaper_failed">Não deu para devolver o papel de parede ao Android: escolha de novo em Papel de parede.</string>
+    <string name="backup_wallpaper_failed">O Kiri não conseguiu aplicar o fundo. Escolha a imagem de novo em Papel de parede.</string>
 
     <string name="restore_title">Restaurar</string>
     <string name="restore_from">Backup de %1$s</string>
@@ -161,4 +161,8 @@
     <string name="restore_widgets">Widgets para vincular de novo</string>
     <string name="restore_local_media">Mídia deste aparelho</string>
     <string name="restore_local_media_detail">As fotos do álbum e os vídeos da TV ficam no aparelho de origem. Adicione os arquivos aqui para usar o mesmo fundo.</string>
+
+    <string name="backup_partial">Nem todos os ajustes foram aplicados</string>
+    <string name="backup_partial_note">Alguns ajustes podem ter mudado. A cópia anterior foi mantida. Confira o espaço livre e use “Voltar ao que estava antes” para recuperá-la.</string>
+    <string name="backup_newer_wallpaper">O papel de parede mudou depois da restauração. O Kiri manteve a escolha mais recente.</string>
 </resources>
