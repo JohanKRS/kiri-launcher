@@ -47,37 +47,51 @@ def metricas(gfx, memoria):
         d[f'p{q}_ms'] = inteiro(r'^\s*'+str(q)+r'th percentile:\s*(\d+)ms',gfx)
     return d
 
+MEDIDAS = ('p95_ms', 'p99_ms', 'atrasados_pct', 'pss_mib', 'rss_mib')
+
+
+def variacao(valores):
+    """Dispersão entre rodadas. Cada rodada tem o mesmo peso."""
+    if not valores:
+        return dict(rodadas_com_valor=0, mediana=None, mad=None, minimo=None, maximo=None)
+    centro = statistics.median(valores)
+    desvio = statistics.median(abs(x - centro) for x in valores)
+    return dict(
+        rodadas_com_valor=len(valores), mediana=round(centro, 2),
+        mad=round(desvio, 2) if len(valores) > 1 else None,
+        minimo=min(valores), maximo=max(valores),
+    )
+
+
 def resumo(raiz):
     corridas = [json.loads(arq.read_text(encoding='utf8')) for arq in sorted(raiz.glob('*/resultado.json'))]
     if not corridas:
         raise SystemExit('Nenhuma rodada encontrada na pasta.')
-    def csv_gravar(nome,linhas):
+    def csv_gravar(nome, linhas, colunas):
         with (raiz / nome).open('w',encoding='utf-8-sig',newline='') as f:
-            w = csv.DictWriter(f, fieldnames=linhas[0].keys(), delimiter=';')
+            w = csv.DictWriter(f, fieldnames=colunas, delimiter=';')
             w.writeheader()
             w.writerows(linhas)
-    csv_gravar('rodadas.csv', [{k:r.get(k) for k in CAMPOS} for r in corridas])
+    csv_gravar('rodadas.csv', [{k:r.get(k) for k in CAMPOS} for r in corridas], CAMPOS)
     grupos = {}
     for r in corridas:
         chave = tuple(r.get(c) for c in GRUPO)
         if not r['amostra_curta'] and r['p95_ms'] is not None and r['atrasados_pct'] is not None:
             grupos.setdefault(chave, []).append(r)
     saida = []
+    dispersao = []
     for chave, linhas in grupos.items():
-        row = dict(zip(GRUPO, chave))
-        row['rodadas_validas'] = len(linhas)
-        for k in ('p95_ms','p99_ms','atrasados_pct','pss_mib','rss_mib'):
-            nums = [r[k] for r in linhas if r.get(k) is not None]
-            row['mediana_'+k] = round(statistics.median(nums),2) if nums else None
+        grupo = dict(zip(GRUPO, chave))
+        row = dict(grupo, rodadas_validas=len(linhas))
+        for k in MEDIDAS:
+            valores = [r[k] for r in linhas if r.get(k) is not None]
+            amostra = variacao(valores)
+            row['mediana_' + k] = amostra['mediana']
+            dispersao.append(dict(grupo, metrica=k, **amostra))
         saida.append(row)
         print(row)
-    if saida:
-        csv_gravar('medianas.csv', saida)
-    else:
-        titulo = GRUPO+['rodadas_validas']+['mediana_'+k for k in
-            ('p95_ms','p99_ms','atrasados_pct','pss_mib','rss_mib')]
-        with (raiz/'medianas.csv').open('w',encoding='utf-8-sig',newline='') as f:
-            csv.writer(f, delimiter=';').writerow(titulo)
+    csv_gravar('medianas.csv', saida, GRUPO + ['rodadas_validas'] + ['mediana_' + k for k in MEDIDAS])
+    csv_gravar('variacao.csv', dispersao, GRUPO + ['metrica', *variacao([])])
     print('Rodadas:',len(corridas),'| Com menos de 100 quadros ou sem percentis/taxa suficientes:',
           len(corridas) - sum(map(len,grupos.values())))
 
