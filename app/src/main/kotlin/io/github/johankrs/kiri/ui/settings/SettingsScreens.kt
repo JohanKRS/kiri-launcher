@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +62,7 @@ import io.github.johankrs.kiri.core.look.MotionSettings
 import io.github.johankrs.kiri.core.look.ScreenTurn
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.data.WallpaperReading
+import io.github.johankrs.kiri.ui.DrawerTouchWidth
 import io.github.johankrs.kiri.ui.SearchLink
 import io.github.johankrs.kiri.ui.actionLabel
 import io.github.johankrs.kiri.ui.gestureLabel
@@ -882,7 +885,10 @@ private fun GridControls(
             // On the home screen the vertical room and where the rows sit come right after the
             // side margin, before the margins above and below them.
             val sideways = if (home) fields.takeWhile { it != GridField.MARGIN_TOP } else fields
-            for (field in sideways) step(field)
+            for (field in sideways) {
+                step(field)
+                if (!home && field == GridField.COLUMNS) DrawerColumnsHint(spec.columns)
+            }
             if (home) {
                 ToggleCard(
                     label = stringResource(R.string.grid_even_gaps),
@@ -924,6 +930,25 @@ private fun GridControls(
         }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/** The preview may be in a half-width pane. The actual drawer uses the whole window. */
+@Composable
+private fun DrawerColumnsHint(columns: Int) {
+    val width = LocalWindowInfo.current.containerSize.width
+    if (width <= 0) return
+    val limit = width / with(LocalDensity.current) { DrawerTouchWidth.roundToPx().coerceAtLeast(1) }
+    if (columns <= limit) return
+    val hint = if (limit < GridSpec.COLUMNS.first) {
+        stringResource(R.string.grid_widen_window)
+    } else {
+        stringResource(R.string.grid_fewer_columns, limit)
+    }
+    BasicText(
+        text = hint,
+        style = KiriType.caption.copy(color = KiriTheme.colors.onSurfaceMuted),
+        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+    )
 }
 
 private fun Surface.titleRes(): Int = when (this) {

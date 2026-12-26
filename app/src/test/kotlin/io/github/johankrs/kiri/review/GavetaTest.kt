@@ -14,6 +14,7 @@ import io.github.johankrs.kiri.core.look.DrawerLook
 import io.github.johankrs.kiri.core.look.IconSettings
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.ui.DrawerSurface
+import io.github.johankrs.kiri.ui.settings.GridSettingsScreen
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import java.io.File
 import org.junit.Assert.*
@@ -38,7 +39,7 @@ class GavetaTest {
     private val imagens = listOf(R.mipmap.ic_launcher_lilac, R.mipmap.ic_launcher_blue,
         R.mipmap.ic_launcher_smoke, R.mipmap.ic_launcher_mist, R.mipmap.ic_launcher_night, R.mipmap.ic_launcher_rose)
 
-    private fun abrir(qtd: Int=120) {
+    private fun preparar(qtd: Int): AppRepository {
         val a = regra.activity
         val pm = shadowOf(a.packageManager)
         val repo = AppRepository.of(a)
@@ -54,6 +55,11 @@ class GavetaTest {
             })
             AppEntry(a.packageName,nome,"App "+(i+1).toString().padStart(3,'0'))
         }
+        return repo
+    }
+
+    private fun abrir(qtd: Int = 120) {
+        val repo = preparar(qtd)
         regra.setContent {
             KiriTheme(dark=true) {
                 DrawerSurface(apps=dados.value,spec=grade.value,look=DrawerLook(),
@@ -77,6 +83,41 @@ class GavetaTest {
         println("$nome, ${dados.value.size} apps, ${nos.size} ações, primeira célula ${b?.width} x ${b?.height} px")
         return checkNotNull(b) { "Nenhum app encontrado em $nome" }
     }
+    @Test fun previaSugereAQuantidadeDeColunasSemAlterarAPreferencia() {
+        val original = grade.value.copy(columns = 7, marginHorizontalDp = 160)
+        val changes = mutableListOf<GridSpec>()
+        val profile = GridProfile(Surface.DRAWER, FormFactor.PHONE, landscape = false)
+        val repo = preparar(21)
+        regra.setContent {
+            KiriTheme(dark = true) {
+                GridSettingsScreen(profile, original, { changes.add(it) }, {}, preview = { draft ->
+                    DrawerSurface(
+                        apps = dados.value, spec = draft, look = DrawerLook(), repository = repo,
+                        interactive = false, onLaunch = { _, _ -> },
+                    )
+                })
+            }
+        }
+        regra.waitUntil(timeoutMillis = 12000) {
+            repo.cachedIcon(dados.value.first(), 112, IconSettings()) != null
+        }
+        regra.mainClock.advanceTimeBy(500)
+        val hint = regra.onNodeWithText("até 6 colunas", substring = true)
+        hint.assertIsDisplayed()
+        regra.onNodeWithText("Buscar apps e ajustes", useUnmergedTree = true)
+            .assertExists().assert(!hasClickAction()).assert(!hasAnyAncestor(hasClickAction()))
+        regra.runOnIdle {
+            assertTrue(changes.isEmpty())
+            regra.activity.salvarQuadro(pasta, "gaveta-colunas")
+        }
+        regra.onNodeWithContentDescription("Diminuir Colunas", useUnmergedTree = true).performClick()
+        hint.assertDoesNotExist()
+        regra.runOnIdle { assertEquals(listOf(original.copy(columns = 6)), changes) }
+        regra.onNodeWithContentDescription("Aumentar Colunas", useUnmergedTree = true).performClick()
+        hint.assertIsDisplayed()
+        regra.runOnIdle { assertEquals(original, changes.last()) }
+    }
+
     @Test fun margemMaximaNaoPodeEsvaziarAGaveta() {
         abrir()
         val normal=quadro("21-gaveta")

@@ -46,12 +46,12 @@ import io.github.johankrs.kiri.ui.theme.KiriType
 
 /** A light, scrollable entry point. No keyboard, text input or search index on cold start. */
 @Composable
-internal fun SearchLink(onSearch: () -> Unit, modifier: Modifier = Modifier, overWallpaper: Boolean = false) {
+internal fun SearchLink(onSearch: (() -> Unit)?, modifier: Modifier = Modifier, overWallpaper: Boolean = false) {
     val colors = KiriTheme.colors
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(if (overWallpaper) colors.surface.copy(alpha = 0.91f) else colors.control)
-            .clickable(role = Role.Button, onClick = onSearch)
+            .then(if (onSearch == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onSearch))
             .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

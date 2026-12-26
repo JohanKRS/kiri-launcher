@@ -81,6 +81,9 @@ import io.github.johankrs.kiri.ui.theme.LocalGlassColors
 import io.github.johankrs.kiri.ui.theme.kiriGlassPlate
 import kotlin.math.roundToInt
 
+/** Use the same pixel rounding in the grid and its settings preview. */
+internal val DrawerTouchWidth = 48.dp
+
 /**
  * A scrolling grid of apps laid out by [spec].
  *
@@ -116,7 +119,7 @@ fun AppGrid(
         // 48 dp per column, give that width back to the apps. Leave the saved value intact.
         val density = LocalDensity.current
         val marginPx = with(density) {
-            val room = (constraints.maxWidth - spec.columns * 48.dp.roundToPx()).coerceAtLeast(0)
+            val room = (constraints.maxWidth - spec.columns * DrawerTouchWidth.roundToPx()).coerceAtLeast(0)
             minOf(spec.marginHorizontalDp.dp.roundToPx(), room / 2)
         }
         val margin = with(density) { marginPx.toDp() }
@@ -144,9 +147,14 @@ fun AppGrid(
             verticalArrangement = Arrangement.spacedBy(spec.gapDp.dp),
             userScrollEnabled = interactive,
         ) {
-            if (onSearch != null) {
+            // Both settings previews keep the same top row without a focusable control.
+            if (onSearch != null || !interactive) {
                 item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                    SearchLink(onSearch, Modifier.padding(horizontal = 8.dp, vertical = 6.dp), overWallpaper = true)
+                    SearchLink(
+                        onSearch = if (interactive) onSearch else null,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        overWallpaper = true,
+                    )
                 }
             }
             items(apps, key = { it.key }) { app ->
