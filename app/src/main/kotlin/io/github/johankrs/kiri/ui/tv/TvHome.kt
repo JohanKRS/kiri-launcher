@@ -326,7 +326,11 @@ fun TvHome(
     // The key of the widget with the focus; null while it is on a banner.
     var widgetFocus by rememberSaveable { mutableStateOf<String?>(null) }
     if (widgetFocus != null && widgets.byKey(widgetFocus) == null) widgetFocus = null
-    val focusIndex = shown.indexOfFirst { it.key == focusKey }.takeIf { it >= 0 } ?: 0
+    // Remote repeats (and even OK) can arrive before the next Compose frame. Read the
+    // live cursor in each handler so a burst never confirms an older tile.
+    val focusIndex by remember(shown) {
+        derivedStateOf { shown.indexOfFirst { it.key == focusKey }.takeIf { it >= 0 } ?: 0 }
+    }
     val jumps = if (allOpen) rememberTvIndex(allShown.first.size, apps) else emptyList()
     var jumping by remember(jumps) { mutableStateOf<Int?>(null) }
     var jumpTick by remember { mutableIntStateOf(0) }
@@ -334,7 +338,7 @@ fun TvHome(
     val allList = remember(allShown) { allShown.first + allShown.second }
     val allKeys = remember(allList) { allList.map { it.key } }
     var selection by remember { mutableStateOf(TvAllSelection()) }
-    val allFocus = selection.resolved(allKeys).index
+    val allFocus by remember(allKeys) { derivedStateOf { selection.resolved(allKeys).index } }
     LaunchedEffect(allKeys) { selection = selection.resolved(allKeys) }
     fun selectAll(index: Int) {
         selection = TvAllSelection(allKeys.getOrNull(index), index)
@@ -433,6 +437,7 @@ fun TvHome(
     }
 
     val keys = remember { TvKeys() }
+    val renderedLayer = layer
     val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis
     // The glass of the home screen shows the wallpaper behind it blurred (see TvBackdrop): the
     // TV's own wallpaper as Kiri read it, or a blurred copy of a still one of the person's.
@@ -445,6 +450,11 @@ fun TvHome(
             .frostOver(frost)
             .onKeyEvent { event ->
                 if (!active) return@onKeyEvent false
+                if (renderedLayer != layer) {
+                    // Do not send a second command to the layer we just left.
+                    ok.cancel()
+                    return@onKeyEvent true
+                }
                 // The banners faded back: a key brings them back, and does only that.
                 if (rest.wake(event)) return@onKeyEvent true
                 if (event.key == Key.Menu) {
@@ -587,7 +597,7 @@ fun TvHome(
         }
 
         fun useAll(index: Int, more: Boolean) {
-            if (!active || layer != TvLayer.ALL) return
+            if (!active || layer != TvLayer.ALL || jumping != null) return
             val item = allList.getOrNull(index) ?: return
             val box = allBox(index, allPlaced) ?: return
             selectAll(index)
@@ -690,27 +700,30 @@ fun TvHome(
                     }
                 },
             )
-            layer == TvLayer.ALL && jumping != null -> TvKeyActions(
-                ok = { jumping?.let(::jump) },
-                move = { direction ->
-                    val index = jumping ?: 0
-                    when (direction) {
-                        TvDirection.LEFT -> jumping = (index + jumps.lastIndex) % jumps.size
-                        TvDirection.RIGHT -> jumping = (index + 1) % jumps.size
-                        TvDirection.DOWN -> jump(index)
-                        TvDirection.UP -> Unit
-                    }
-                },
-            )
             layer == TvLayer.ALL -> TvKeyActions(
-                ok = { allList.getOrNull(allFocus)?.let { activate(it, allBox(allFocus, allPlaced)) } },
-                hold = {
+                ok = {
+                    val index = jumping
+                    if (index != null) jump(index)
+                    else allList.getOrNull(allFocus)?.let { activate(it, allBox(allFocus, allPlaced)) }
+                },
+                hold = hold@{
+                    if (jumping != null) return@hold
                     val item = allList.getOrNull(allFocus)
                     val box = allBox(allFocus, allPlaced)
                     if (item != null && box != null) openMenu(item, TvLayer.ALL, box)
                     else if (canUndo) undoLast()
                 },
                 move = move@{ direction ->
+                    val index = jumping
+                    if (index != null) {
+                        when (direction) {
+                            TvDirection.LEFT -> jumping = (index + jumps.lastIndex) % jumps.size
+                            TvDirection.RIGHT -> jumping = (index + 1) % jumps.size
+                            TvDirection.DOWN -> jump(index)
+                            TvDirection.UP -> Unit
+                        }
+                        return@move
+                    }
                     val from = allPlaced.tiles.getOrNull(allFocus) ?: return@move
                     val to = TvFocus.nearest(from, allPlaced.tiles, direction, sameRow = true)
                     if (to >= 0) selectAll(to)

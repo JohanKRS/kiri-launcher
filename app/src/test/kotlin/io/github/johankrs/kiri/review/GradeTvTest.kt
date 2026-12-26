@@ -298,6 +298,40 @@ class GradeTvTest {
         assertEquals(listOf("Xilofone"), abertos)
     }
 
+    /** Um controle pode entregar várias repetições na mesma passagem pela fila de eventos. */
+    private fun rajada(vararg teclas: Int) {
+        regra.runOnIdle {
+            for (codigo in teclas) {
+                regra.activity.dispatchKeyEvent(KeyEvent(ACTION_DOWN, codigo))
+                regra.activity.dispatchKeyEvent(KeyEvent(ACTION_UP, codigo))
+            }
+        }
+        regra.waitForIdle()
+    }
+
+    @Test fun rajadaNaGradeAbreUltimoDestinoMesmoAntesDoQuadro() {
+        carregar(120)
+        tecla(KEYCODE_DPAD_CENTER)
+        rajada(*IntArray(8) { KEYCODE_DPAD_DOWN }, KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 049"), abertos)
+        regra.onNodeWithContentDescription("Canal 049, App").assertIsSelected()
+    }
+
+    @Test fun rajadaNaTelaInicialAcumulaAsSetasAntesDoOk() {
+        carregar(12, casa = true)
+        rajada(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 003"), abertos)
+        regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected()
+    }
+
+    @Test fun rajadaAoAbrirOIndiceNaoAcionaAppDaGradeCoberta() {
+        carregar(120)
+        tecla(KEYCODE_DPAD_CENTER)
+        rajada(KEYCODE_DPAD_UP, KEYCODE_DPAD_LEFT, KEYCODE_DPAD_CENTER)
+        assertTrue(abertos.isEmpty())
+        regra.onNodeWithContentDescription("Canal 120, App").assertIsSelected()
+    }
+
     @Test fun listaGrande() {
         carregar(n = 120)
         tecla(KEYCODE_DPAD_CENTER)
