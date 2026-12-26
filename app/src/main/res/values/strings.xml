@@ -48,7 +48,10 @@
     <string name="orientation_portrait">portrait</string>
     <string name="orientation_landscape">landscape</string>
 
-    <string name="grid_fewer_columns">Try up to %1$d columns to make apps easier to tap in this window.</string>
+    <plurals name="grid_fewer_columns">
+        <item quantity="one">Try %1$d column to make apps easier to tap in this window.</item>
+        <item quantity="other">Try up to %1$d columns to make apps easier to tap in this window.</item>
+    </plurals>
     <string name="grid_widen_window">Widen this window to give each app more room for taps.</string>
     <string name="grid_columns">Columns</string>
     <string name="grid_rows">Rows</string>

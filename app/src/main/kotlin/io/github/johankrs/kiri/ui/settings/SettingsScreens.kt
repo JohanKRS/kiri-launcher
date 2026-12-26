@@ -942,7 +942,7 @@ private fun DrawerColumnsHint(columns: Int) {
     val hint = if (limit < GridSpec.COLUMNS.first) {
         stringResource(R.string.grid_widen_window)
     } else {
-        stringResource(R.string.grid_fewer_columns, limit)
+        pluralStringResource(R.plurals.grid_fewer_columns, limit, limit)
     }
     BasicText(
         text = hint,

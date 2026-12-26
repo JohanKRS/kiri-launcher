@@ -46,7 +46,10 @@
     <string name="orientation_portrait">retrato</string>
     <string name="orientation_landscape">paisagem</string>
 
-    <string name="grid_fewer_columns">Experimente até %1$d colunas para facilitar o toque nos apps nesta janela.</string>
+    <plurals name="grid_fewer_columns">
+        <item quantity="one">Experimente %1$d coluna para facilitar o toque nos apps nesta janela.</item>
+        <item quantity="other">Experimente até %1$d colunas para facilitar o toque nos apps nesta janela.</item>
+    </plurals>
     <string name="grid_widen_window">Amplie a janela para ter mais espaço para tocar nos apps.</string>
     <string name="grid_columns">Colunas</string>
     <string name="grid_rows">Linhas</string>
