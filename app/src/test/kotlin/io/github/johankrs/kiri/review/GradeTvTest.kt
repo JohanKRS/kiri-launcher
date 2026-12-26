@@ -103,6 +103,37 @@ class GradeTvTest {
         regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected()
     }
 
+    @Test fun indiceAlcancaFimSemTecladoNemPercorrerTodasAsLinhas() {
+        carregar(120)
+        tecla(KEYCODE_DPAD_CENTER)
+        tecla(KEYCODE_DPAD_UP)
+        regra.onNodeWithContentDescription("Início").assertIsSelected()
+        tecla(KEYCODE_DPAD_LEFT)
+        regra.onNodeWithContentDescription("Fim").assertIsSelected()
+        capturar("indice-fim")
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.mainClock.advanceTimeBy(400)
+        regra.onNodeWithContentDescription("Canal 120, App").assertIsSelected()
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 120"), abertos)
+    }
+
+    @Test fun indiceSoContemLetrasVisiveisEVoltarPreservaPosicao() {
+        carregar(8, listOf("Água", "Avião", "Bolo", "Café", "Dia", "Jogo", "Sol", "Vídeo"))
+        tecla(KEYCODE_DPAD_CENTER)
+        tecla(KEYCODE_DPAD_RIGHT)
+        tecla(KEYCODE_DPAD_UP)
+        regra.onNodeWithContentDescription("A").assertHasClickAction()
+        regra.onNodeWithContentDescription("E").assertDoesNotExist()
+        regra.runOnIdle { regra.activity.onBackPressedDispatcher.onBackPressed() }
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Avião, App").assertIsSelected()
+        tecla(KEYCODE_DPAD_UP)
+        regra.onNodeWithContentDescription("S").performSemanticsAction(SemanticsActions.OnClick)
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Sol, App").assertIsSelected()
+    }
+
     @Test fun esconderUltimoMantemControle() {
         carregar(nomes = listOf("Cinema","Esportes","Música","Vídeos"))
         tecla(KEYCODE_DPAD_CENTER)

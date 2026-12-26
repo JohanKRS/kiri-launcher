@@ -289,8 +289,13 @@ fun TvHome(
         home.items.mapNotNull { shownOf(it, appsByKey, inputsById, tv) } +
             TvShown(ALL_APPS, null, allLabel, BannerArt.AllApps(allLabel))
     }
-    // "All apps": the inputs, then every app that is not hidden.
-    val allShown = remember(appsByKey, inputs, tv) {
+    var layer by remember { mutableStateOf(TvLayer.HOME) }
+    var menu by remember { mutableStateOf<MenuOpen?>(null) }
+    var editor by remember { mutableStateOf<EditorOpen?>(null) }
+    val allOpen = layer == TvLayer.ALL || menu?.from == TvLayer.ALL || editor?.from == TvLayer.ALL
+    // Do not build a second catalog while the launcher is showing only favorites.
+    val allShown = remember(allOpen, apps, inputs, tv) {
+        if (!allOpen) return@remember emptyList<TvShown>() to emptyList()
         inputs.orEmpty().map { input ->
             val item = TvItem.Input(input.id)
             val name = tv.inputNames[input.id] ?: input.ownName
@@ -307,9 +312,9 @@ fun TvHome(
     var widgetFocus by rememberSaveable { mutableStateOf<String?>(null) }
     if (widgetFocus != null && widgets.byKey(widgetFocus) == null) widgetFocus = null
     val focusIndex = shown.indexOfFirst { it.key == focusKey }.takeIf { it >= 0 } ?: 0
-    var layer by remember { mutableStateOf(TvLayer.HOME) }
-    var menu by remember { mutableStateOf<MenuOpen?>(null) }
-    var editor by remember { mutableStateOf<EditorOpen?>(null) }
+    val jumps = if (allOpen) rememberTvIndex(allShown.first.size, apps) else emptyList()
+    var jumping by remember(jumps) { mutableStateOf<Int?>(null) }
+    var jumpTick by remember { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf<String?>(null) }
     val allList = remember(allShown) { allShown.first + allShown.second }
     val allKeys = remember(allList) { allList.map { it.key } }
@@ -319,6 +324,14 @@ fun TvHome(
     fun selectAll(index: Int) {
         selection = TvAllSelection(allKeys.getOrNull(index), index)
     }
+    fun jump(index: Int) {
+        val target = jumps.getOrNull(index)?.target ?: return
+        // Large jumps must not load every intervening page of bitmaps.
+        if (kotlin.math.abs(target - allFocus) > TvAllPlacement.COLUMNS * 3) jumpTick++
+        jumping = null
+        selectAll(target)
+    }
+
     var toast by remember { mutableStateOf<Toast?>(null) }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -606,6 +619,18 @@ fun TvHome(
                     }
                 },
             )
+            layer == TvLayer.ALL && jumping != null -> TvKeyActions(
+                ok = { jumping?.let(::jump) },
+                move = { direction ->
+                    val index = jumping ?: 0
+                    when (direction) {
+                        TvDirection.LEFT -> jumping = (index + jumps.lastIndex) % jumps.size
+                        TvDirection.RIGHT -> jumping = (index + 1) % jumps.size
+                        TvDirection.DOWN -> jump(index)
+                        TvDirection.UP -> Unit
+                    }
+                },
+            )
             layer == TvLayer.ALL -> TvKeyActions(
                 ok = { allList.getOrNull(allFocus)?.let { activate(it, allBox(allFocus, allPlaced)) } },
                 hold = {
@@ -617,6 +642,7 @@ fun TvHome(
                     val from = allPlaced.tiles.getOrNull(allFocus) ?: return@move
                     val to = TvFocus.nearest(from, allPlaced.tiles, direction, sameRow = true)
                     if (to >= 0) selectAll(to)
+                    else if (jumps.isNotEmpty() && (direction == TvDirection.UP || direction == TvDirection.LEFT)) jumping = 0
                 },
             )
             else -> null
@@ -631,6 +657,7 @@ fun TvHome(
                 moving != null -> moving = null
                 layer == TvLayer.MENU -> closeMenu()
                 layer == TvLayer.EDITOR -> keys.panel?.back?.invoke() ?: closeEditor()
+                layer == TvLayer.ALL && jumping != null -> jumping = null
                 layer == TvLayer.ALL -> {
                     layer = TvLayer.HOME
                     focusKey = ALL_APPS
@@ -650,7 +677,6 @@ fun TvHome(
             TvWindow(showsSystem = look.wallpaper == TvWallpaper.SYSTEM)
             TvBackdrop(look, running = active, frost = frost, system = system)
             // "All apps" covers the home screen, which fades out under it.
-            val allOpen = layer == TvLayer.ALL || (layer != TvLayer.HOME && (menu?.from == TvLayer.ALL || editor?.from == TvLayer.ALL))
             val homeAway by animateFloatAsState(if (allOpen) 1f else 0f, tween(220), label = "homeAway")
             if (homeAway < 1f) {
                 Box(Modifier.fillMaxSize().tvLayer(active && layer == TvLayer.HOME).graphicsLayer { alpha = 1f - homeAway }) {
@@ -710,7 +736,12 @@ fun TvHome(
                         scrollFocus = allFocus,
                         onItem = ::useAll,
                         onFocus = ::selectAll,
-                        focus = if (layer == TvLayer.ALL || menu?.from == TvLayer.ALL) allFocus else -1,
+                        jumps = jumps,
+                        jumping = jumping,
+                        jumpTick = jumpTick,
+                        openIndex = { jumping = 0 },
+                        onJump = ::jump,
+                        focus = if (jumping == null && (layer == TvLayer.ALL || menu?.from == TvLayer.ALL)) allFocus else -1,
                         onHome = remember(home) { home.items.toSet() },
                         screenH = screenH,
                         repository = repository,
@@ -1361,6 +1392,11 @@ private fun TvAllApps(
     scrollFocus: Int,
     onItem: (Int, Boolean) -> Unit,
     onFocus: (Int) -> Unit,
+    jumps: List<TvJump>,
+    jumping: Int?,
+    jumpTick: Int,
+    openIndex: () -> Unit,
+    onJump: (Int) -> Unit,
     focus: Int,
     onHome: Set<TvItem>,
     screenH: Float,
@@ -1370,11 +1406,9 @@ private fun TvAllApps(
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(220)) }
     val target = placed.scrollFor(scrollFocus, screenH - ALL_TOP)
-    val moved = animateFloatAsState(
-        target,
-        spring(dampingRatio = 0.9f, stiffness = 300f),
-        label = "allScroll",
-    )
+    val moved = androidx.compose.runtime.key(jumpTick) {
+        animateFloatAsState(target, spring(dampingRatio = 0.9f, stiffness = 300f), label = "allScroll")
+    }
     val range by remember(placed, moved, screenH) {
         derivedStateOf { placed.renderRange(moved.value, screenH - ALL_TOP) }
     }
@@ -1390,23 +1424,35 @@ private fun TvAllApps(
             .background(Color(0xE6142229))
             .semantics {
                 scrollToIndex { index ->
-                    if (index !in all.indices) false else {
+                    if (jumping != null || index !in all.indices) false else {
                         onFocus(index)
                         true
                     }
                 }
             },
     ) {
-        androidx.compose.foundation.layout.Column(Modifier.padding(start = units.dp(44f), top = units.dp(34f))) {
-            BasicText(stringResource(R.string.tv_all_apps), style = TextStyle(fontFamily = TvFont, fontSize = units.sp(26f), color = Color.White))
-            BasicText(
-                stringResource(R.string.tv_all_caption),
-                style = TextStyle(fontFamily = TvFont, fontSize = units.sp(13.5f), color = Color.White.copy(alpha = 0.72f)),
-            )
+        if (jumping == null) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.padding(start = units.dp(44f), top = units.dp(34f), end = units.dp(if (jumps.isEmpty()) 44f else 212f)),
+            ) {
+                BasicText(stringResource(R.string.tv_all_apps), style = TextStyle(fontFamily = TvFont, fontSize = units.sp(26f), color = Color.White))
+                BasicText(
+                    stringResource(R.string.tv_all_caption),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = TvFont, fontSize = units.sp(13.5f), color = Color.White.copy(alpha = 0.78f)),
+                )
+            }
+            if (jumps.isNotEmpty()) {
+                TvIndexButton(openIndex, Modifier.align(Alignment.TopEnd).padding(top = units.dp(36f), end = units.dp(44f)))
+            }
+        } else {
+            TvIndex(jumps, jumping, onJump, Modifier.padding(start = units.dp(44f), top = units.dp(24f)))
         }
         Box(
             Modifier
                 .fillMaxSize()
+                .tvLayer(jumping == null)
                 .padding(top = units.dp(ALL_TOP))
                 .graphicsLayer { clip = true },
         ) {

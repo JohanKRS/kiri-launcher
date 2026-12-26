@@ -168,6 +168,9 @@ class BannersTest {
             })
             repositorio.invalidatePackage(app.packageName)
         }
+        // Let the package event reach Compose and restart produceState before polling the IO cache.
+        regra.waitForIdle()
+        assertEquals(1, repositorio.revision(app.packageName))
         regra.waitUntil(timeoutMillis = 25000) { entradas(tamanhos).isNotEmpty() }
         val depois = checkNotNull(entradas(tamanhos).first().picture).asAndroidBitmap()
         assertFalse(antes.sameAs(depois))
