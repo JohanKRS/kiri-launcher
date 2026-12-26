@@ -76,17 +76,29 @@ aab="app/build/outputs/bundle/play/app-play.aab"
 # Nothing of the owner's own folder may be in a release. Besides its package, the folder can list
 # in personal/release-markers.txt (one extended regex per line) strings that only its code holds,
 # which survive the renaming R8 does.
-markers="kiri/personal"
+markers="kiri/(personal|benchmark)"
 if [ -f personal/release-markers.txt ]; then
     while IFS= read -r line; do
         [ -n "$line" ] && markers="$markers|$line"
     done < personal/release-markers.txt
 fi
-if unzip -p "$apk" 'classes*.dex' | grep -a -q -E "$markers" \
-    || unzip -p "$aab" 'base/dex/classes*.dex' | grep -a -q -E "$markers"; then
-    echo "The release holds code from the personal folder." >&2
-    exit 1
-fi
+# Read the whole stream. With pipefail, an early grep exit can cause unzip to exit with
+# SIGPIPE and make a match look like a clean archive.
+check_public_code() {
+    local -a statuses
+    if unzip -p "$1" "$2" | LC_ALL=C grep -a -E "$markers" >/dev/null; then
+        echo "The release holds personal or benchmark code." >&2
+        exit 1
+    else
+        statuses=("${PIPESTATUS[@]}")
+        if [[ "${statuses[0]}" != 0 || "${statuses[1]}" != 1 ]]; then
+            echo "Could not check the code in $1." >&2
+            exit 1
+        fi
+    fi
+}
+check_public_code "$apk" 'classes*.dex'
+check_public_code "$aab" 'base/dex/classes*.dex'
 
 # Google Play's build must leave out what Play asks to be declared. Its manifest is kept as a
 # protocol buffer, in which every name is written out whole, so a search finds any that stayed.
@@ -96,7 +108,7 @@ if [[ "$manifest" != *io.github.johankrs.kiri* ]]; then
     exit 1
 fi
 left=""
-for name in MANAGE_EXTERNAL_STORAGE QUERY_ALL_PACKAGES READ_MEDIA_IMAGES; do
+for name in MANAGE_EXTERNAL_STORAGE QUERY_ALL_PACKAGES READ_MEDIA_IMAGES READ_MEDIA_VISUAL_USER_SELECTED; do
     if [[ "$manifest" == *"$name"* ]]; then
         left="$left $name"
     fi
