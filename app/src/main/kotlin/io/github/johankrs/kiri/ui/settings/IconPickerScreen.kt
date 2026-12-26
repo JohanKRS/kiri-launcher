@@ -521,9 +521,9 @@ private fun PackHeader(label: String, open: Boolean, onClick: () -> Unit, modifi
     }
 }
 
-/** Where the name of an app is typed to find its icons in every pack. */
+/** Single-line, local search shared by the icon picker, home chooser and the launcher. */
 @Composable
-private fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+internal fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     val colors = KiriTheme.colors
     val keyboard = LocalSoftwareKeyboardController.current
     val clear = stringResource(R.string.icon_picker_search_clear)

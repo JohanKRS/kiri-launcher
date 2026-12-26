@@ -198,6 +198,29 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
         }
     }
 
+    /** Place the entire selection in one transaction. Recheck visibility against the latest snapshot. */
+    suspend fun addAppsToHome(profile: GridProfile, keys: List<String>, page: Int, installed: InstalledCheck): CellPosition? {
+        var first: CellPosition? = null
+        store.edit { preferences ->
+            val hidden = preferences.readHiddenApps()
+            val chosen = keys.filter { it !in hidden && installed?.invoke(it) == true }
+            if (chosen.isEmpty()) return@edit
+            val grid = preferences.readGridSize(profile)
+            val current = preferences.readHomeLayout(profile).fitTo(grid)
+            val next = current.addApps(chosen, grid, page)
+            if (next === current) return@edit
+            first = next.items[current.items.size].position
+            preferences[homeLayoutKey(profile)] = HomeLayoutCodec.encode(next)
+            val other = profile.otherOrientation()
+            HomeLayoutCodec.decode(preferences[homeLayoutKey(other)])?.let { saved ->
+                val otherGrid = preferences.readGridSize(other)
+                val otherNext = saved.fitTo(otherGrid).addApps(chosen, otherGrid)
+                if (otherNext != saved) preferences[homeLayoutKey(other)] = HomeLayoutCodec.encode(otherNext)
+            }
+        }
+        return first
+    }
+
     /**
      * Puts [content] on the home screen, looking for room from [fromPage] onwards, and returns
      * where it ended up. The other orientation, when it has its own arrangement, gets it too.

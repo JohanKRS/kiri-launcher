@@ -61,6 +61,7 @@ import io.github.johankrs.kiri.core.look.MotionSettings
 import io.github.johankrs.kiri.core.look.ScreenTurn
 import io.github.johankrs.kiri.core.look.Theme
 import io.github.johankrs.kiri.data.WallpaperReading
+import io.github.johankrs.kiri.ui.SearchLink
 import io.github.johankrs.kiri.ui.actionLabel
 import io.github.johankrs.kiri.ui.gestureLabel
 import io.github.johankrs.kiri.ui.theme.KiriTheme
@@ -119,6 +120,7 @@ fun SettingsIndexScreen(
      */
     screenTurn: ScreenTurn = ScreenTurn.SYSTEM,
     onScreenTurn: ((ScreenTurn) -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onBack, focusFirst = true) {
         Column(
@@ -138,6 +140,9 @@ fun SettingsIndexScreen(
                 }
             }
 
+            if (onSearch != null) {
+                SearchLink(onSearch, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            }
             SectionTitle(stringResource(R.string.settings_section_look))
             SettingsGroup {
                 // A TV has its own screen for how everything on it looks, and banners for icons.

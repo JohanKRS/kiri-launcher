@@ -271,4 +271,15 @@
     <string name="tv_reading_defaults">Ver padrão</string>
     <string name="tv_reading_compare">Confira o contorno nos cartões claro e escuro. Voltar descarta os ajustes.</string>
     <string name="tv_reading_sample">Nome do app</string>
+    <string name="choose_apps">Escolher apps</string>
+    <string name="choose_apps_search">Buscar apps pelo nome</string>
+    <string name="choose_apps_hint">Selecione na ordem que preferir. O Kiri preenche os espaços livres e mantém suas pastas.</string>
+    <string name="choose_apps_done">Adicionar (%1$d)</string>
+    <string name="choose_apps_none">Todos os apps visíveis já estão na sua tela inicial.</string>
+    <string name="search_empty">Nenhum resultado. Tente outro nome.</string>
+    <string name="search_title">Buscar apps e ajustes</string>
+    <string name="search_hint">Nome ou palavra-chave</string>
+    <string name="search_settings">Configurações</string>
+    <string name="search_apps">Apps</string>
+    <string name="search_local">Buscar neste aparelho</string>
 </resources>

@@ -70,6 +70,20 @@ class SettingsEditTest {
         assertEquals(Theme.DARK, after.theme)
     }
 
+    @Test fun selectManyPreservesBothProfilesAndSkipsUnavailableAndHiddenApps() = runBlocking {
+        settings.addToHome(portrait, app, 0, null)
+        settings.addToHome(landscape, ItemContent.App("org.example/Second"), 0, null)
+        val original = listOf(portrait, landscape).associateWith { settings.snapshot(it, drawer).first().homeLayout }
+        val add = listOf(app.appKey, "new/One", "new/Two", "new/Three", "missing/App", "new/One")
+        settings.setAppHidden("new/Two", true)
+        assertNotNull(settings.addAppsToHome(portrait, add, 0) { it != "missing/App" })
+        for ((profile, layout) in original) {
+            val updated = settings.snapshot(profile, drawer).first().homeLayout
+            assertEquals(layout.items, updated.items.take(layout.items.size))
+            assertEquals(layout.appKeys + setOf("new/One", "new/Three"), updated.appKeys)
+        }
+    }
+
     @Test fun laterMoveOrAddCannotBeLost() = runBlocking {
         settings.editTvHome(tv) { it }
         val edit = checkNotNull(settings.editTvHome(tv) { it.without(TvItem.Input("HDMI")) })

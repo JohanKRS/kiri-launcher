@@ -110,6 +110,48 @@ data class HomeLayout(
 
     fun item(id: Long): HomeItem? = items.firstOrNull { it.id == id }
 
+    /** Apps and pinned shortcuts already present, including those inside folders. */
+    val appKeys: Set<String> get() = buildSet {
+        for (item in items) when (val content = item.content) {
+            is ItemContent.App -> add(content.appKey)
+            is ItemContent.Folder -> addAll(content.appKeys)
+            else -> Unit
+        }
+    }
+
+    /**
+     * Fill free cells in selection order. Advance the cursor once, even for a large catalog.
+     * An app already inside a folder stays there. A widget occupies every cell in its span.
+     */
+    fun addApps(keys: List<String>, grid: GridSize, fromPage: Int = 0): HomeLayout {
+        val pending = keys.toCollection(LinkedHashSet())
+        pending.removeAll(appKeys)
+        if (pending.isEmpty()) return this
+        val occupied = HashSet<CellPosition>()
+        for (item in items) {
+            val (page, column, row) = item.position
+            for (x in column until column + item.span.columns) for (y in row until row + item.span.rows) {
+                occupied.add(CellPosition(page, x, y))
+            }
+        }
+        val result = items.toMutableList()
+        var id = nextId()
+        var page = fromPage.coerceIn(0, pageCount)
+        var cell = 0
+        for (key in pending) {
+            var position: CellPosition
+            do {
+                position = CellPosition(page, cell % grid.columns, cell / grid.columns)
+                if (++cell == grid.rows * grid.columns) {
+                    cell = 0
+                    page++
+                }
+            } while (position in occupied)
+            result += HomeItem(id++, position, ItemContent.App(key))
+        }
+        return copy(items = result)
+    }
+
     /** The numbers Android gave the app widgets placed here. */
     val appWidgetIds: Set<Int>
         get() = items.mapNotNullTo(HashSet()) { (it.content as? ItemContent.AppWidget)?.appWidgetId }

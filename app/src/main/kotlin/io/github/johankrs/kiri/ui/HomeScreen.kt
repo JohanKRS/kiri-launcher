@@ -10,6 +10,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import io.github.johankrs.kiri.ui.theme.KiriTheme
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -272,6 +279,7 @@ fun HomeSurface(
     onMergeItem: ((liftedId: Long, targetId: Long) -> HomeLayout?)? = null,
     jumpToPage: () -> Boolean = { false },
     onRoom: ((HomeRoom) -> Unit)? = null,
+    onChooseApps: (() -> Unit)? = null,
 ) {
     val labelStyle = homeLabelStyle()
 
@@ -657,14 +665,29 @@ fun HomeSurface(
         }
 
         if (shownLayout.items.isEmpty()) {
-            BasicText(
-                text = emptyHint(),
-                style = KiriType.caption.copy(color = Color.White, shadow = OnWallpaper, textAlign = TextAlign.Center),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(24.dp),
-            )
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+            ) {
+                if (interactive && onChooseApps != null) {
+                    val colors = KiriTheme.colors
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(colors.accent)
+                            .clickable(role = Role.Button, onClick = onChooseApps)
+                            .heightIn(min = 48.dp).padding(horizontal = 24.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(stringResource(R.string.choose_apps), style = KiriType.value.copy(color = colors.onAccent))
+                    }
+                }
+                BasicText(
+                    text = emptyHint(),
+                    style = KiriType.caption.copy(color = Color.White, shadow = OnWallpaper, textAlign = TextAlign.Center),
+                )
+            }
         }
     }
 }
@@ -844,6 +867,7 @@ private fun HomePage(
     hiddenAppKey: String? = null,
     mergeTargetId: Long? = null,
     onRoom: ((HomeRoom) -> Unit)? = null,
+    onChooseApps: (() -> Unit)? = null,
 ) {
     // Where the rows start below the top margin, kept for the moment the grid is measured.
     val rowsTop = remember { floatArrayOf(0f) }

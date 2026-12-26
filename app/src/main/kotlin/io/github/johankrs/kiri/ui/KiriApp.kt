@@ -247,9 +247,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What is on screen. The last entry of the stack is visible; Back removes it. */
-private enum class Screen {
+internal enum class Screen {
     HOME,
     DRAWER,
+    CHOOSE_APPS,
+    SEARCH,
 
     /** The home screen of a TV, with "All apps" in it: a TV has neither of the two above. */
     TV_HOME,
@@ -633,6 +635,14 @@ fun KiriApp(
     }
 
     val current = stack.last()
+    val searchQuery = rememberSaveable { mutableStateOf("") }
+    val searchPosition = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(Screen.SEARCH in stack) {
+        if (Screen.SEARCH !in stack) {
+            searchQuery.value = ""
+            searchPosition.requestScrollToItem(0)
+        }
+    }
     val push: (Screen) -> Unit = { screen -> stack = stack + screen }
     /** Back to [screen], when it is on the way back; one step back otherwise. */
     val popTo: (Screen) -> Unit = { screen ->
@@ -1404,6 +1414,7 @@ fun KiriApp(
                             onSwipeMove = homeSwipes.onSwipeMove,
                             onSwipeEnd = homeSwipes.onSwipeEnd,
                             emptyHint = { homeHint(gestures, appsByKey) },
+                            onChooseApps = { push(Screen.CHOOSE_APPS) },
                             // The home screen steps back as the drawer comes over it. A folder
                             // opening over it leaves every icon where it is and as large.
                             modifier = Modifier.graphicsLayer {
@@ -1461,6 +1472,7 @@ fun KiriApp(
                                 repository = repository,
                                 interactive = true,
                                 onLaunch = launch,
+                                onSearch = { push(Screen.SEARCH) },
                                 // On a TV the drawer is the first screen: there is nothing to pull it
                                 // down to, and no home screen to carry apps to yet.
                                 pull = if (root == Screen.HOME) drawerPull else null,
@@ -1647,6 +1659,7 @@ fun KiriApp(
                         when (screen) {
                             Screen.SETTINGS -> SettingsIndexScreen(
                                 onBack = pop,
+                                onSearch = { push(Screen.SEARCH) },
                                 onOpenHomeGrid = if (root == Screen.HOME) { { push(Screen.HOME_GRID_SETTINGS) } } else null,
                                 onOpenDrawerGrid = if (root == Screen.TV_HOME) null else { { push(Screen.DRAWER_GRID_SETTINGS) } },
                                 onOpenGestures = if (root == Screen.HOME) { { push(Screen.GESTURE_SETTINGS) } } else null,
@@ -1691,6 +1704,36 @@ fun KiriApp(
                                     }
                                 } else {
                                     null
+                                },
+                            )
+
+                            Screen.SEARCH -> LauncherSearchScreen(
+                                apps = shownApps,
+                                repository = repository,
+                                tv = root == Screen.TV_HOME,
+                                query = searchQuery,
+                                position = searchPosition,
+                                onBack = pop,
+                                onLaunch = { app -> launch(app, null) },
+                                onSetting = { target ->
+                                    if (target == Screen.GLASS_COLOR_SETTINGS) glassColorFor = null
+                                    push(target)
+                                },
+                            )
+
+                            Screen.CHOOSE_APPS -> ChooseAppsScreen(
+                                apps = shownApps,
+                                home = homeLayout,
+                                repository = repository,
+                                onBack = pop,
+                                onAdd = { keys ->
+                                    scope.launch {
+                                        val first = settings.addAppsToHome(homeProfile, keys, homePage, isInstalled)
+                                        if (stack.last() == Screen.CHOOSE_APPS) {
+                                            first?.let { homePage = it.page }
+                                            pop()
+                                        }
+                                    }
                                 },
                             )
 
@@ -2568,6 +2611,10 @@ fun KiriApp(
                     title = stringResource(R.string.settings_home),
                     anchor = target.anchor,
                     actions = listOf(
+                        MenuAction(stringResource(R.string.choose_apps), Glyph.PLUS) {
+                            closeMenu()
+                            push(Screen.CHOOSE_APPS)
+                        },
                         MenuAction(stringResource(R.string.widgets_title), Glyph.WIDGETS) {
                             closeMenu()
                             push(Screen.WIDGETS)
@@ -2835,6 +2882,7 @@ fun DrawerSurface(
     settle: (() -> Float)? = null,
     sheet: (DrawScope.(tint: Color) -> Unit)? = null,
     contentsAway: (GraphicsLayerScope.() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     // The sheet is glass too: it takes the colour and clarity of all glass.
     val finish = LocalGlassColors.current.finish
@@ -2914,6 +2962,7 @@ fun DrawerSurface(
                     onLongPress = onLongPress,
                     topRoom = bars.calculateTopPadding(),
                     bottomRoom = bars.calculateBottomPadding(),
+                    onSearch = onSearch,
                 )
             }
         }

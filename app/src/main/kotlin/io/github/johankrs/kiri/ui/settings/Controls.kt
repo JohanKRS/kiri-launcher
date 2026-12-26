@@ -106,7 +106,7 @@ private const val HOLD_REPEAT_MS = 70L
 
 enum class Glyph {
     MINUS, PLUS, BACK, FORWARD, CLOSE, INFO, SHAPES, TUNE, CHECK, WIDGETS, PICTURE, EDIT, STORE, UNINSTALL, EYE, HIDE,
-    PAGES, SAVE, OPEN, UNDO, FILE, HOME, CLOCK, DOWNLOAD, CAMERA, SCREENSHOT, DRIVE, PHONE, FOLDER, GRID, COLOR,
+    PAGES, SAVE, OPEN, UNDO, FILE, HOME, CLOCK, DOWNLOAD, CAMERA, SCREENSHOT, DRIVE, PHONE, FOLDER, GRID, COLOR, SEARCH,
 }
 
 /** Small line icons drawn by hand, so no icon library is needed. Thin lines: they are quiet. */
@@ -122,6 +122,14 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
             cap = StrokeCap.Round,
         )
         when (glyph) {
+            Glyph.SEARCH -> {
+                drawCircle(
+                    color, radius = size.minDimension * 0.31f,
+                    center = Offset(size.width * 0.43f, size.height * 0.43f),
+                    style = Stroke(stroke),
+                )
+                line(0.66f, 0.66f, 0.89f, 0.89f)
+            }
             Glyph.MINUS -> line(0.2f, 0.5f, 0.8f, 0.5f)
             Glyph.PLUS -> {
                 line(0.2f, 0.5f, 0.8f, 0.5f)

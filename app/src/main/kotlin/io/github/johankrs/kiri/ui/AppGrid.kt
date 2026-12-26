@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -104,6 +105,7 @@ fun AppGrid(
     onLongPress: ((app: AppEntry, iconBounds: Rect) -> Unit)? = null,
     topRoom: Dp = 0.dp,
     bottomRoom: Dp = 0.dp,
+    onSearch: (() -> Unit)? = null,
 ) {
     val gridState = rememberLazyGridState()
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -142,6 +144,11 @@ fun AppGrid(
             verticalArrangement = Arrangement.spacedBy(spec.gapDp.dp),
             userScrollEnabled = interactive,
         ) {
+            if (onSearch != null) {
+                item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                    SearchLink(onSearch, Modifier.padding(horizontal = 8.dp, vertical = 6.dp), overWallpaper = true)
+                }
+            }
             items(apps, key = { it.key }) { app ->
                 val fitted = if (spec.showLabels) {
                     remember(app.label, labelStyle, cellWidthPx, fitter, density) {
