@@ -68,33 +68,42 @@ class GavetaTest {
         regra.mainClock.advanceTimeBy(500)
     }
 
-    private fun quadro(nome:String):Float {
+    private fun quadro(nome: String): androidx.compose.ui.geometry.Rect {
         regra.waitForIdle()
         val nos=regra.onAllNodes(hasClickAction(),useUnmergedTree=true).fetchSemanticsNodes()
         File(pasta,"$nome.txt").writeText(regra.onRoot(useUnmergedTree=true).printToString(maxDepth=30))
         regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
         val b=nos.firstOrNull()?.boundsInRoot
         println("$nome, ${dados.value.size} apps, ${nos.size} ações, primeira célula ${b?.width} x ${b?.height} px")
-        return b?.width ?: 0f
+        return checkNotNull(b) { "Nenhum app encontrado em $nome" }
     }
     @Test fun margemMaximaNaoPodeEsvaziarAGaveta() {
         abrir()
         val normal=quadro("21-gaveta")
         regra.runOnIdle { grade.value=GridField.MARGIN_HORIZONTAL.set(grade.value,GridSpec.MARGIN_DP.last) }
         val extrema=quadro("22-margem-maxima")
-        assertTrue("A primeira célula deve continuar visível, tinha $normal px e ficou com $extrema px",extrema>0f)
+        val minimo = 48f * regra.activity.resources.displayMetrics.density
+        assertTrue(normal.width >= minimo)
+        assertTrue(extrema.width >= minimo)
+        val primeiraLinha = regra.onAllNodes(hasClickAction(), useUnmergedTree = true)
+            .fetchSemanticsNodes().take(5).map { it.boundsInRoot }
+        assertEquals(5, primeiraLinha.size)
+        assertTrue(primeiraLinha.all { it.top == extrema.top && it.width >= minimo })
+        assertTrue(primeiraLinha.zipWithNext().all { (a, b) -> a.right <= b.left })
         regra.onNodeWithText("App 001").performClick()
         regra.runOnIdle { assertEquals(listOf("App 001"),log) }
     }
 
     @Test fun nomeNoFimEPrimeiraTela() {
         abrir()
-        quadro("23-curtos")
+        val antes = quadro("23-curtos")
         regra.runOnIdle {
             val lista=dados.value
             dados.value=lista.dropLast(1)+lista.last().copy(label="Um aplicativo com nome realmente extenso")
         }
-        quadro("24-longo-no-fim")
+        val depois = quadro("24-longo-no-fim")
+        assertEquals(177f, antes.height, 0.5f)
+        assertEquals(antes, depois)
         regra.onNode(hasScrollToIndexAction()).performScrollToIndex(119)
         quadro("25-ultimo")
         regra.onNodeWithText("Um aplicativo com nome realmente extenso").performClick()

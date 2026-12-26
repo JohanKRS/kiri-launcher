@@ -305,8 +305,10 @@ class GradeTvTest {
         val meio = quantos()
         capturar("06-grade-meio")
         tecla(KEYCODE_DPAD_CENTER)
-        println("120 apps, nós de texto Canal no início $inicio e depois de oito descidas $meio, abriu $abertos")
-        assertEquals(listOf("Canal 049"),abertos)
+        // The 960 × 540 test viewport has six columns. Keep the visible rows and their neighbours.
+        assertEquals(30, inicio)
+        assertEquals(42, meio)
+        assertEquals(listOf("Canal 049"), abertos)
     }
 
     @Test fun estadosVisuais() {

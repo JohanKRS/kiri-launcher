@@ -181,16 +181,20 @@ class BannersTest {
         carregar(4,true)
         regra.waitUntil(timeoutMillis=25000) { entradas(170..173).size >= 4 }
         regra.mainClock.advanceTimeBy(600)
+        assertTrue(lista.value.all { repositorio.cachedBanner(it, 171)?.picture != null })
         mostrar(170..173,"zoom 0",4)
         capturar("14-zoom-0")
         regra.runOnIdle { tela.value = tela.value.copy(look = tela.value.look.copy(focusZoom=7)) }
         regra.waitForIdle()
         val largura = TvArrange.place(5,tela.value.look,540f,0,0f,withWidgets=false).let { it.focusScale*it.bannerWidth }
         val minimo = kotlin.math.ceil(largura).toInt()
-        runCatching { regra.waitUntil(timeoutMillis=4000) { entradas(minimo..minimo+2).size >= 4 } }
+        regra.waitUntil(timeoutMillis = 25_000) { entradas(minimo..minimo+2).size >= 4 }
         regra.mainClock.advanceTimeBy(1000)
         mostrar(170..203,"zoom 7, mínimo $minimo",4)
         capturar("15-zoom-7")
-        assertTrue("Faltou um banner de pelo menos $minimo px no zoom 7", repositorio.cachedBanner(lista.value.first(),minimo)?.picture != null)
+        assertEquals(198, minimo)
+        assertTrue("Faltou um banner de $minimo px no zoom 7", lista.value.all {
+            repositorio.cachedBanner(it, minimo)?.picture != null
+        })
     }
 }
