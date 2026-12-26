@@ -759,6 +759,7 @@ fun TvHome(
         CompositionLocalProvider(
             LocalTvUnits provides units,
             LocalTvInk provides tvInk(look),
+            LocalReadLongNames provides (active && moving == null && (layer == TvLayer.HOME || layer == TvLayer.ALL)),
             LocalBannerRound provides look.corners.round,
             LocalFocusRing provides look.ringWidth,
             LocalTvFocusReady provides rememberTvFocusReady(active, menu ?: layer, jumping != null, loadingHome, homeVisible),
@@ -1252,11 +1253,9 @@ private fun BannerSlot(
             // but must stay inside the screen when the carousel stops near an edge.
             val toEdge = minOf(box.centerX, TvArrange.WIDTH - box.centerX)
             val nameWidth = if (names == TvNameShow.ALWAYS) width else maxOf(width, 2f * (toEdge - 16f))
-            BasicText(
+            TvLabel(
                 text = item.name,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
+                focused = focused && interactive,
                 style = TextStyle(
                     fontFamily = TvFont,
                     fontWeight = FontWeight(500),
@@ -1721,10 +1720,9 @@ private fun AllTile(
             modifier = Modifier.offset(units.dp(pad), units.dp(pad)),
             keep = !focused,
         )
-        BasicText(
-            item.name,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        TvLabel(
+            text = item.name,
+            focused = focused && visible,
             style = TextStyle(fontFamily = TvFont, fontSize = units.label(13f), color = Color.White, textAlign = TextAlign.Center),
             modifier = Modifier
                 .offset(units.dp(pad), units.dp(pad + TvArrange.heightOf(bannerW) + 6f))

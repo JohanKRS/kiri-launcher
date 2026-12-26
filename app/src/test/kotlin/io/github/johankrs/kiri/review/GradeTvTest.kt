@@ -487,6 +487,52 @@ class GradeTvTest {
         assertEquals(listOf("Canal 006"), abertos)
     }
 
+    @Test fun soONomeEmFocoDeslizaAposUmaPausaETerminaParado() {
+        tela.value = tela.value.copy(look = tela.value.look.copy(names = TvNameShow.ALWAYS))
+        val nome = "Programação de esportes internacionais"
+        val vizinho = "Atividades culturais de toda a região"
+        val root = regra.activity.findViewById<View>(android.R.id.content)
+        fun faixa(x: Int): IntArray = regra.runOnIdle {
+            val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(bitmap))
+            IntArray(148 * 50).also {
+                bitmap.getPixels(it, 0, 148, x, 350, 148, 50)
+                bitmap.recycle()
+            }
+        }
+        regra.mainClock.autoAdvance = false
+        try {
+            carregar(4, nomes = listOf(nome, vizinho), casa = true)
+            regra.mainClock.advanceTimeBy(400)
+            capturar("tv-nome-inicio")
+            regra.onNodeWithContentDescription("$nome, App").assertIsSelected()
+            val inicio = faixa(56)
+            val aoLado = faixa(230)
+            regra.mainClock.advanceTimeBy(600)
+            assertArrayEquals(inicio, faixa(56))
+            regra.mainClock.advanceTimeBy(2500)
+            capturar("tv-nome-meio")
+            assertFalse(inicio.contentEquals(faixa(56)))
+            assertArrayEquals(aoLado, faixa(230))
+            regra.mainClock.advanceTimeBy(16000)
+            assertArrayEquals(inicio, faixa(56))
+            regra.mainClock.advanceTimeBy(900)
+            assertArrayEquals(inicio, faixa(56))
+            tecla(KEYCODE_DPAD_RIGHT)
+            regra.mainClock.advanceTimeBy(1200)
+            val segundo = faixa(230)
+            regra.mainClock.advanceTimeBy(2200)
+            assertFalse(segundo.contentEquals(faixa(230)))
+            tecla(KEYCODE_DPAD_LEFT)
+            regra.mainClock.advanceTimeBy(1200)
+            assertArrayEquals(aoLado, faixa(230))
+        } finally {
+            regra.mainClock.autoAdvance = true
+        }
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(nome), abertos)
+    }
+
     @Test fun estadosVisuais() {
         carregar(nomes=listOf("Cinema em casa", "Rádio", "Meus vídeos", "Jogos"), casa=true)
         capturar("07-inicial")
