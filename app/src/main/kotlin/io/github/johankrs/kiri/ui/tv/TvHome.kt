@@ -788,12 +788,19 @@ fun TvHome(
                         .background(Color(0x6B03090C)),
                 )
             }
+            val message = if (canUndo && toast == null) {
+                val result = stringResource(if (undo.hidden) R.string.recent_hidden else R.string.recent_removed)
+                stringResource(R.string.tv_recent_undo, result)
+            } else toast?.text
+            val revert: (() -> Unit)? = if (canUndo && toast == null) ::undoLast else null
             if (allOpen) {
                 Box(Modifier.fillMaxSize().zIndex(10f).tvLayer(active && layer == TvLayer.ALL)) {
                     TvAllApps(
                         all = allList,
                         placed = allPlaced,
-                        safeArea = safeArea,
+                        modifier = safeArea,
+                        notice = message,
+                        undo = revert,
                         scrollFocus = allFocus,
                         onItem = ::useAll,
                         onFocus = ::selectAll,
@@ -985,10 +992,9 @@ fun TvHome(
                         )
                     }
                 }
-                if (canUndo && toast == null) {
-                    val result = stringResource(if (undo.hidden) R.string.recent_hidden else R.string.recent_removed)
-                    ToastPill(stringResource(R.string.tv_recent_undo, result), ::undoLast)
-                } else ToastPill(toast?.text)
+                if (!allOpen && layer == TvLayer.HOME) {
+                    ToastPill(message, revert)
+                }
             }
         }
     }
@@ -1288,12 +1294,13 @@ private fun ToastPill(text: String?, undo: (() -> Unit)? = null) {
     val seen by animateFloatAsState(if (text != null) 1f else 0f, tween(250), label = "toast")
     val words = shown.value ?: return
     if (seen <= 0f) return
-    Box(Modifier.fillMaxSize().zIndex(40f), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().zIndex(40f), contentAlignment = Alignment.TopCenter) {
         BasicText(
             text = words,
             style = TextStyle(fontFamily = TvFont, fontSize = units.sp(15f), color = Color.White),
             modifier = Modifier
-                .padding(bottom = units.dp(26f))
+                .padding(top = units.dp(19f))
+                .widthIn(max = units.dp(610f))
                 .semantics {
                     liveRegion = LiveRegionMode.Polite
                     if (undo != null) onClick(label) { undo(); true }
@@ -1480,7 +1487,9 @@ internal fun Modifier.focusLight(on: Boolean, shape: RoundedCornerShape): Modifi
 private fun TvAllApps(
     all: List<TvShown>,
     placed: TvAllPlacement,
-    safeArea: Modifier,
+    modifier: Modifier,
+    notice: String?,
+    undo: (() -> Unit)?,
     scrollFocus: Int,
     onItem: (Int, Boolean) -> Unit,
     onFocus: (Int) -> Unit,
@@ -1514,7 +1523,7 @@ private fun TvAllApps(
                 scaleY = s
             }
             .background(Color(0xE6142229))
-            .then(safeArea)
+            .then(modifier)
             .semantics {
                 scrollToIndex { index ->
                     if (jumping != null || index !in all.indices) false else {
@@ -1529,11 +1538,21 @@ private fun TvAllApps(
                 Modifier.padding(start = units.dp(44f), top = units.dp(34f), end = units.dp(if (jumps.isEmpty()) 44f else 212f)),
             ) {
                 BasicText(stringResource(R.string.tv_all_apps), style = TextStyle(fontFamily = TvFont, fontSize = units.sp(26f), color = Color.White))
+                // Keep feedback in the header, clear of the final row, including on short displays.
+                val action = stringResource(R.string.action_undo)
                 BasicText(
-                    stringResource(R.string.tv_all_caption),
+                    notice ?: stringResource(R.string.tv_all_caption),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = TvFont, fontSize = units.sp(13.5f), color = Color.White.copy(alpha = 0.78f)),
+                    style = TextStyle(
+                        fontFamily = TvFont,
+                        fontSize = units.sp(if (notice == null) 13.5f else 15f),
+                        color = if (notice == null) Color.White.copy(alpha = 0.78f) else Color(0xFFA6EEE8),
+                    ),
+                    modifier = if (notice == null) Modifier else Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (undo != null) onClick(action) { undo(); true }
+                    },
                 )
             }
             if (jumps.isNotEmpty()) {

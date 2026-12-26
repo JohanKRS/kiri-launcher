@@ -1118,8 +1118,8 @@ fun KiriApp(
     }
     val placeAgain: (Int, AppWidgetProviderInfo) -> Unit = { old, info -> widgetSetup.placeAgain(old, info) }
     val recent = rememberRecentEdits()
-    val undoTimeout = editTimeout()
-    fun offer(edit: RecentEdit?) = recent.offer(edit, undoTimeout)
+    val undoTimeout = rememberEditTimeout()
+    fun offer(edit: RecentEdit?) = recent.offer(edit, undoTimeout())
     fun undo(edit: RecentEdit, after: () -> Unit = {}) {
         if (!recent.take(edit)) return
         scope.launch {

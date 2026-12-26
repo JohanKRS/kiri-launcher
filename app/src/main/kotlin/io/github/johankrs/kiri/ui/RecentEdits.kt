@@ -72,9 +72,17 @@ internal fun rememberRecentEdits(): RecentEdits {
 }
 
 @Composable
-internal fun editTimeout(): Long = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
-    originalTimeoutMillis = 8_000L, containsText = true, containsControls = true,
-) ?: 8_000L
+internal fun rememberEditTimeout(): () -> Long {
+    val manager = LocalAccessibilityManager.current
+    // A user may change Android's time to take action while the launcher stays in memory.
+    return remember(manager) {
+        {
+            manager?.calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis = 8_000L, containsText = true, containsControls = true,
+            ) ?: 8_000L
+        }
+    }
+}
 
 @Composable
 internal fun UndoPill(hidden: Boolean, undo: () -> Unit, modifier: Modifier = Modifier) {

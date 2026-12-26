@@ -216,7 +216,9 @@ class GradeTvTest {
         }
         regra.waitForIdle()
         regra.onNodeWithContentDescription("Canal 007, App").assertIsSelected()
-        regra.onNodeWithText("segure OK", substring = true).assertHasClickAction()
+        val notice = regra.onNodeWithText("segure OK", substring = true).assertHasClickAction().fetchSemanticsNode()
+        val firstTile = regra.onNodeWithContentDescription("Canal 001, App").fetchSemanticsNode()
+        assertTrue(notice.boundsInRoot.bottom < firstTile.boundsInRoot.top)
         capturar("tv-desfazer")
         tecla(KEYCODE_MENU)
         regra.onNodeWithContentDescription("Canal 008, App").assertIsSelected()
