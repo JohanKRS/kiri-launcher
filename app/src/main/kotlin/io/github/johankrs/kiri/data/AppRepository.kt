@@ -74,7 +74,7 @@ class AppRepository private constructor(context: Context) {
     private val renderScope = CoroutineScope(SupervisorJob() + iconDispatcher)
     private val inFlight = ConcurrentHashMap<String, Deferred<IconPicture?>>()
 
-    /** The banners of apps on a TV, by `AppEntry.key` and width. */
+    /** One full-quality banner per TV entry and package revision, charged once to the LRU. */
     private val banners = object : LruCache<String, AppBanner>(BANNER_CACHE_KB) {
         override fun sizeOf(key: String, value: AppBanner): Int =
             (value.picture?.let { it.width * it.height * 4 / 1024 } ?: 0) + 1
@@ -195,26 +195,38 @@ class AppRepository private constructor(context: Context) {
         Catalog(entries.distinctBy { it.key }.sortedByLabel(), tv?.mapTo(LinkedHashSet()) { it.key })
     }
 
-    /** The banner of [app] if it was already read at this width. Instant, so it can be asked while drawing. */
-    fun cachedBanner(app: AppEntry, widthPx: Int): AppBanner? = banners.get(bannerKey(app, widthPx))
+    /** A larger home banner also fits the catalog. Never stretch a smaller one for a higher zoom. */
+    fun cachedBanner(app: AppEntry, widthPx: Int): AppBanner? = readyBanner(bannerKey(app), widthPx)
 
-    private fun bannerKey(app: AppEntry, width: Int) = "${app.key}@$width@${revision(app.packageName)}"
+    private fun bannerKey(app: AppEntry) = "${app.key}@${revision(app.packageName)}"
+
+    private fun readyBanner(key: String, widthPx: Int): AppBanner? =
+        banners.get(key)?.takeIf { it.picture == null || it.picture.width >= widthPx }
 
     /**
      * The banner [app] came with for a TV's home screen, [widthPx] wide and 16:9: the one of its
      * TV entry, or else the one of the whole app. Many apps made for phones have none.
      */
     suspend fun loadBanner(app: AppEntry, widthPx: Int): AppBanner {
-        val key = bannerKey(app, widthPx)
-        banners.get(key)?.let { return it }
+        val key = bannerKey(app)
+        readyBanner(key, widthPx)?.let { return it }
         return withContext(iconDispatcher) {
-            banners.get(key)?.let { return@withContext it }
+            readyBanner(key, widthPx)?.let { return@withContext it }
             val drawable = runCatching { packageManager.getActivityBanner(app.componentName()) }.getOrNull()
                 ?: runCatching { packageManager.getApplicationBanner(app.packageName) }.getOrNull()
             val picture = drawable?.let { art ->
                 runCatching { art.toBitmap(widthPx, (widthPx * 9 + 8) / 16).asImageBitmap() }.getOrNull()
             }
-            AppBanner(picture).also { banners.put(key, it) }
+            // The catalog and the fading home can finish in either order. A smaller
+            // request finishing last must not replace the sharper image or evict it.
+            synchronized(banners) {
+                val current = banners.get(key)
+                if (current?.picture != null && (picture == null || current.picture.width >= picture.width)) {
+                    current
+                } else {
+                    AppBanner(picture).also { banners.put(key, it) }
+                }
+            }
         }
     }
 

@@ -32,9 +32,9 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk=[35],qualifiers="pt-rBR-w960dp-h540dp-land-television-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
-@org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class BannersTest {
     @get:Rule val regra = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val caso = org.junit.rules.TestName()
     private val pasta = File(checkNotNull(System.getProperty("kiri.capturas"))).apply { mkdirs() }
     private val lista = mutableStateOf(emptyList<AppEntry>())
     private val tela = mutableStateOf(TvSettings(home = TvHomeItems.EMPTY, widgets = TvWidgets.NONE,
@@ -71,7 +71,9 @@ class BannersTest {
         val a = regra.activity
         val pm = shadowOf(a.packageManager)
         lista.value = List(n) { i ->
-            val nome = a.packageName + (if (casa) ".Inicio" else ".Grade") + i
+            // The repository is process-scoped. Separate test activities so the large
+            // version cached by one test cannot satisfy the smaller requests in another.
+            val nome = "${a.packageName}.${caso.methodName}.Canal$i"
             pm.addOrUpdateActivity(ActivityInfo().apply {
                 applicationInfo = a.applicationInfo
                 packageName = a.packageName
@@ -95,8 +97,8 @@ class BannersTest {
         regra.waitForIdle()
     }
 
-    private fun entradas(tamanhos:IntRange) = lista.value.flatMap { app ->
-        tamanhos.mapNotNull { repositorio.cachedBanner(app,it) }
+    private fun entradas(tamanhos: IntRange) = lista.value.mapNotNull { app ->
+        repositorio.cachedBanner(app, tamanhos.first)?.takeIf { (it.picture?.width ?: 0) in tamanhos }
     }
 
     private fun mostrar(tamanhos:IntRange, etapa:String, quantos:Int) {
@@ -132,6 +134,28 @@ class BannersTest {
         tecla(KEYCODE_DPAD_CENTER)
         println("Seleção $abertos")
         assertEquals(listOf("Canal 049"),abertos)
+    }
+
+    @Test fun arteMaiorDaTelaInicialServeParaAGradeSemNovoBitmap() {
+        carregar(4, true)
+        regra.waitUntil(timeoutMillis = 25_000) { lista.value.all { repositorio.cachedBanner(it, 171)?.picture != null } }
+        val app = lista.value.first()
+        val artes = lista.value.map { checkNotNull(repositorio.cachedBanner(it, 171)) }
+        val inicial = artes.first()
+        repeat(4) { tecla(KEYCODE_DPAD_RIGHT) }
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.onNodeWithContentDescription("Canal 001, App").assertIsSelected()
+        lista.value.forEachIndexed { i, canal -> assertSame(artes[i], repositorio.cachedBanner(canal, 137)) }
+        capturar("grade-arte-reutilizada")
+        // The smaller grid entry is ready immediately. It must never be enlarged for more zoom.
+        assertSame(inicial, repositorio.cachedBanner(app, 137))
+        assertSame(inicial, kotlinx.coroutines.runBlocking { repositorio.loadBanner(app, 137) })
+        assertNull(repositorio.cachedBanner(app, 198))
+        val maior = kotlinx.coroutines.runBlocking { repositorio.loadBanner(app, 198) }
+        assertEquals(198, checkNotNull(maior.picture).width)
+        assertSame(maior, repositorio.cachedBanner(app, 137))
+        assertSame(maior, repositorio.cachedBanner(app, 171))
+        assertNotSame(maior, repositorio.cachedBanner(lista.value[1], 137))
     }
 
     @Test fun mudarOFocoNaMesmaLinhaNaoPrecisaConsultarOCache() {
@@ -186,7 +210,7 @@ class BannersTest {
             })
             repositorio.invalidatePackage(app.packageName)
         }
-        // Let the package event reach Compose and restart produceState before polling the IO cache.
+        // Let the package event reach Compose and restart the artwork request before polling the IO cache.
         regra.waitForIdle()
         assertEquals(1, repositorio.revision(app.packageName))
         regra.waitUntil(timeoutMillis = 25000) { entradas(tamanhos).isNotEmpty() }

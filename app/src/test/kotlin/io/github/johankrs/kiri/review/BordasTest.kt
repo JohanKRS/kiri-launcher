@@ -32,9 +32,9 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk=[35],qualifiers="pt-rBR-w960dp-h540dp-land-television-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
-@org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class BordasTest {
     @get:Rule val regra = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val caso = org.junit.rules.TestName()
     private val pasta = File(checkNotNull(System.getProperty("kiri.capturas"))).apply { mkdirs() }
     private val lista = mutableStateOf(emptyList<AppEntry>())
     private val tela = mutableStateOf(TvSettings(home = TvHomeItems.EMPTY, widgets = TvWidgets.NONE,
@@ -71,7 +71,9 @@ class BordasTest {
         val a = regra.activity
         val pm = shadowOf(a.packageManager)
         lista.value = List(n) { i ->
-            val nome = a.packageName + (if (casa) ".Inicio" else ".Grade") + i
+            // The repository is process-scoped. Separate test activities so the large
+            // version cached by one test cannot satisfy the smaller requests in another.
+            val nome = "${a.packageName}.${caso.methodName}.Canal$i"
             pm.addOrUpdateActivity(ActivityInfo().apply {
                 applicationInfo = a.applicationInfo
                 packageName = a.packageName
@@ -95,8 +97,8 @@ class BordasTest {
         regra.waitForIdle()
     }
 
-    private fun entradas(tamanhos:IntRange) = lista.value.flatMap { app ->
-        tamanhos.mapNotNull { repositorio.cachedBanner(app,it) }
+    private fun entradas(tamanhos: IntRange) = lista.value.mapNotNull { app ->
+        repositorio.cachedBanner(app, tamanhos.first)?.takeIf { (it.picture?.width ?: 0) in tamanhos }
     }
 
     private fun mostrar(tamanhos:IntRange, etapa:String, quantos:Int) {
