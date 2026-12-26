@@ -1,5 +1,20 @@
 package io.github.johankrs.kiri.core
 
+import java.util.regex.Pattern
+
+// Both Android's ICU and the JDK implement \X for extended grapheme clusters. Avoid splitting
+// emoji sequences, flags and combining accents while retaining the original UTF-16 storage limit.
+private val grapheme by lazy { Pattern.compile("\\X") }
+
+fun String.limitName(maxUnits: Int): String {
+    if (maxUnits <= 0) return ""
+    if (length <= maxUnits) return trimEnd { it.isHighSurrogate() }
+    val matcher = grapheme.matcher(this)
+    var end = 0
+    while (matcher.find() && matcher.end() <= maxUnits) end = matcher.end()
+    return substring(0, end).trimEnd { it.isHighSurrogate() }
+}
+
 /**
  * The names a person gives to apps. A name belongs to the app (`AppEntry.key`), not to one place
  * it is shown in, so the home screen, the drawer and the menus all show the same one.
@@ -7,14 +22,10 @@ package io.github.johankrs.kiri.core
 object AppNames {
     private const val KEY_PREFIX = "name."
 
-    /** The longest name kept. Under an icon it already takes two lines, letters made smaller. */
+    /** Maximum stored length. The drawer can wrap longer names over several lines. */
     const val MAX_LENGTH = 40
 
-    /** Preserve UTF-16 pairs at the length limit, including text pasted into the editor. */
-    fun limit(text: String): String {
-        val cut = text.take(MAX_LENGTH)
-        return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
-    }
+    fun limit(text: String): String = text.limitName(MAX_LENGTH)
 
     fun storageKey(appKey: String): String = KEY_PREFIX + appKey
 

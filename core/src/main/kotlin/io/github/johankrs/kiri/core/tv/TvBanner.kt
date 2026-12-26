@@ -1,5 +1,7 @@
 package io.github.johankrs.kiri.core.tv
 
+import io.github.johankrs.kiri.core.limitName
+
 /** A line drawing Kiri can put on the banner of an input. */
 enum class TvGlyph(val key: String) {
     TV("tv"),
@@ -121,7 +123,7 @@ object TvInputNames {
 
     /** What to save for [typed]; null when nothing is left or it is the input's own name again. */
     fun clean(typed: String, own: String): String? {
-        val name = typed.replace(Regex("\\s+"), " ").trim().take(MAX_LENGTH).trim()
+        val name = typed.replace(Regex("\\s+"), " ").trim().limitName(MAX_LENGTH).trimEnd()
         return name.takeIf { it.isNotEmpty() && it != own }
     }
 }

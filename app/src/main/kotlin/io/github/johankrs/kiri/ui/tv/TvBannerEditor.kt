@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.AppNames
+import io.github.johankrs.kiri.core.limitName
 import io.github.johankrs.kiri.core.tv.Console
 import io.github.johankrs.kiri.core.tv.ConsoleFamily
 import io.github.johankrs.kiri.core.tv.ConsoleStyle
@@ -303,7 +304,10 @@ internal fun TvBannerEditor(
                         val limit = if (input != null) TvInputNames.MAX_LENGTH else AppNames.MAX_LENGTH
                         BasicTextField(
                             value = name,
-                            onValueChange = { typed -> if (typed.text.length <= limit) name = typed },
+                            onValueChange = { typed ->
+                                name = if (typed.text.length <= limit) typed
+                                else typed.copy(text = typed.text.limitName(limit), composition = null)
+                            },
                             singleLine = true,
                             textStyle = TextStyle(fontFamily = TvFont, fontSize = units.sp(18f), color = Color.White),
                             cursorBrush = SolidColor(if (editingName) Color.White else Color.Transparent),

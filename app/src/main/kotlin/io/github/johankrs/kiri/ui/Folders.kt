@@ -115,6 +115,7 @@ import io.github.johankrs.kiri.core.layout.HomeLayout
 import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.layout.folders
 import io.github.johankrs.kiri.core.gesture.Gesture
+import io.github.johankrs.kiri.core.limitName
 import io.github.johankrs.kiri.core.look.FolderGrid
 import io.github.johankrs.kiri.core.look.FolderLook
 import io.github.johankrs.kiri.core.look.FolderPanelCells
@@ -1130,7 +1131,10 @@ internal fun FolderOverlay(
                     if (renaming) {
                         BasicTextField(
                             value = draftName,
-                            onValueChange = { if (it.text.length <= FOLDER_NAME_MAX) draftName = it },
+                            onValueChange = { typed ->
+                                draftName = if (typed.text.length <= FOLDER_NAME_MAX) typed
+                                else typed.copy(text = typed.text.limitName(FOLDER_NAME_MAX), composition = null)
+                            },
                             singleLine = true,
                             textStyle = titleStyle.copy(textAlign = TextAlign.Center),
                             cursorBrush = SolidColor(onGlass.content),

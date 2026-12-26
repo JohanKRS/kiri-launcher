@@ -1,5 +1,8 @@
 package io.github.johankrs.kiri.core
 
+import io.github.johankrs.kiri.core.layout.FOLDER_NAME_MAX
+import io.github.johankrs.kiri.core.layout.cleanName
+import io.github.johankrs.kiri.core.tv.TvInputNames
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,5 +59,24 @@ class AppNamesTest {
         assertEquals("pkg/Main", AppNames.appKeyOf(key))
         assertNull(AppNames.appKeyOf("icon.pkg/Main"))
         assertNull(AppNames.appKeyOf("name."))
+    }
+
+    @Test
+    fun `limits keep an entire character or none of it in all name editors`() {
+        for (cluster in listOf("🎮", "👩🏾‍🚀", "👨‍👩‍👧‍👦", "🇧🇷", "e\u0301", "✈️")) {
+            for (limit in listOf(AppNames.MAX_LENGTH, FOLDER_NAME_MAX, TvInputNames.MAX_LENGTH)) {
+                val fits = "a".repeat(limit - cluster.length) + cluster
+                assertEquals(fits, (fits + "x").limitName(limit))
+                assertEquals(fits, fits.limitName(limit))
+            }
+            val app = "a".repeat(AppNames.MAX_LENGTH - cluster.length + 1)
+            val folder = "f".repeat(FOLDER_NAME_MAX - cluster.length + 1)
+            val tv = "t".repeat(TvInputNames.MAX_LENGTH - cluster.length + 1)
+            assertEquals(app, AppNames.clean(app + cluster, "own"))
+            assertEquals(folder, cleanName(folder + cluster))
+            assertEquals(tv, TvInputNames.clean(tv + cluster, "HDMI"))
+        }
+        assertEquals("", "x".limitName(0))
+        assertEquals("ok", AppNames.limit("ok\uD800"))
     }
 }

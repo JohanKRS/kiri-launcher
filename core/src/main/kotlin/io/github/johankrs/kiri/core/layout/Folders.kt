@@ -1,5 +1,6 @@
 package io.github.johankrs.kiri.core.layout
 
+import io.github.johankrs.kiri.core.limitName
 import io.github.johankrs.kiri.core.look.FolderGround
 
 /*
@@ -298,4 +299,5 @@ fun cleanName(name: String): String =
         .joinToString("")
         .replace(Regex("\\s+"), " ")
         .trim()
-        .take(FOLDER_NAME_MAX)
+        .limitName(FOLDER_NAME_MAX)
+        .trimEnd()
