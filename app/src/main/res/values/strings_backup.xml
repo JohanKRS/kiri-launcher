@@ -6,7 +6,7 @@
     <string name="settings_backup_last">Last backup: %1$s</string>
 
     <string name="backup_title">Backup</string>
-    <string name="backup_caption">A file with your whole Kiri setup, to come back to after resetting the device or trying things out.</string>
+    <string name="backup_caption">Keep your layout and preferences in one file. Local albums, TV videos and Android widget permissions stay on the device.</string>
     <string name="backup_section_last">Last backup</string>
     <string name="backup_none_yet">No backup yet</string>
     <string name="backup_none_yet_hint">Save one to have something to come back to</string>
@@ -84,7 +84,7 @@
     <string name="restore_keys_summary">Leave it blank to keep the current keys</string>
     <string name="restore_keys_right">Correct</string>
     <string name="restore_keys_wrong">Wrong password</string>
-    <string name="restore_section_missing">Missing on this device</string>
+    <string name="restore_section_missing">What needs attention</string>
     <plurals name="restore_missing_apps">
         <item quantity="one">%d app from the backup</item>
         <item quantity="other">%d apps from the backup</item>
@@ -105,7 +105,7 @@
     </plurals>
     <string name="restore_nothing">Turn on at least one part</string>
     <string name="restore_working">Saving how things are and restoring…</string>
-    <string name="restore_failed">Nothing was restored: Kiri could not save how things are now.</string>
+    <string name="restore_failed">Kiri could not read all current settings or save the undo copy. Nothing was restored. Check available storage and try again.</string>
 
     <plurals name="backup_pages">
         <item quantity="one">%d page</item>

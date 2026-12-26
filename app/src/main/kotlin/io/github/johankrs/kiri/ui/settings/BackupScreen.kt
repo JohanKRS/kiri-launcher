@@ -64,6 +64,8 @@ import io.github.johankrs.kiri.core.FormFactor
 import io.github.johankrs.kiri.core.backup.BackupFile
 import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.backup.BackupSummary
+import io.github.johankrs.kiri.core.backup.HomeCount
+import io.github.johankrs.kiri.core.backup.RestorePreview
 import io.github.johankrs.kiri.core.backup.SecretLock
 import io.github.johankrs.kiri.core.backup.StoredValue
 import io.github.johankrs.kiri.data.AutoBackups
@@ -396,6 +398,13 @@ fun RestoreScreen(
     var working by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val hasKeys = opened.backup.lockedSecrets != null
+    var preview by remember(opened, parts) { mutableStateOf<RestorePreview?>(null) }
+    var compared by remember(opened, parts) { mutableStateOf(false) }
+    LaunchedEffect(opened, parts) {
+        val selected = parts
+        preview = withContext(Dispatchers.Default) { opened.compare(selected) }
+        compared = true
+    }
 
     // The password is tried once typing pauses: opening the lock takes a moment on purpose.
     LaunchedEffect(opened, password) {
@@ -409,11 +418,13 @@ fun RestoreScreen(
 
     val count = parts.size + if (secrets != null) 1 else 0
     val restore: () -> Unit = restore@{
-        if (working || count == 0) return@restore
+        if (working || count == 0 || preview == null) return@restore
+        val selected = parts
+        val openedKeys = secrets
         working = true
         failed = false
         scope.launch {
-            val report = backups.restore(opened, parts, secrets, screen, density.density)
+            val report = backups.restore(opened, selected, openedKeys, screen, density.density)
             working = false
             if (report == null) failed = true else onRestored()
         }
@@ -439,7 +450,7 @@ fun RestoreScreen(
                     onClick = null,
                 )
             }
-            if (failed) {
+            if (failed || (compared && preview == null)) {
                 Spacer(Modifier.height(8.dp))
                 InfoCard(stringResource(R.string.restore_title), stringResource(R.string.restore_failed))
             }
@@ -451,7 +462,7 @@ fun RestoreScreen(
                         label = stringResource(part.titleRes()),
                         summary = partText(part, opened.summary),
                         checked = part in parts,
-                        onCheckedChange = { on -> parts = if (on) parts + part else parts - part },
+                        onCheckedChange = { on -> if (!working) parts = if (on) parts + part else parts - part },
                     )
                 }
                 if (hasKeys) {
@@ -459,7 +470,13 @@ fun RestoreScreen(
                         label = stringResource(R.string.backup_keys),
                         hint = stringResource(R.string.restore_keys_hint),
                         value = password,
-                        onValueChange = { password = it },
+                        onValueChange = {
+                            if (!working) {
+                                password = it
+                                secrets = null
+                                checked = false
+                            }
+                        },
                         note = when {
                             secrets != null -> stringResource(R.string.restore_keys_right)
                             checked -> stringResource(R.string.restore_keys_wrong)
@@ -470,28 +487,12 @@ fun RestoreScreen(
                 }
             }
 
-            if (opened.missingApps.isNotEmpty() || opened.missingPacks.isNotEmpty()) {
-                SectionTitle(stringResource(R.string.restore_section_missing))
-                SettingsGroup {
-                    if (opened.missingApps.isNotEmpty()) {
-                        InfoCard(
-                            title = pluralStringResource(R.plurals.restore_missing_apps, opened.missingApps.size, opened.missingApps.size),
-                            text = stringResource(R.string.restore_missing_apps_summary, namesText(opened.missingApps)),
-                        )
-                    }
-                    if (opened.missingPacks.isNotEmpty()) {
-                        InfoCard(
-                            title = pluralStringResource(R.plurals.restore_missing_packs, opened.missingPacks.size, namesText(opened.missingPacks)),
-                            text = stringResource(R.string.restore_missing_packs_summary),
-                        )
-                    }
-                }
-            }
+            preview?.let { RestoreDifferences(it, opened, parts) }
 
             Spacer(Modifier.height(14.dp))
             BasicText(
                 text = if (BackupPart.WALLPAPER in parts) {
-                    stringResource(R.string.restore_wallpaper_note)
+                    stringResource(if (opened.canRestorePicture) R.string.restore_wallpaper_note else R.string.restore_manual_wallpaper)
                 } else {
                     stringResource(R.string.restore_note)
                 },
@@ -509,12 +510,86 @@ fun RestoreScreen(
                         else -> pluralStringResource(R.plurals.restore_parts, count, count)
                     },
                     primary = true,
-                    enabled = !working && count > 0,
+                    enabled = !working && count > 0 && preview != null,
                     onClick = restore,
                 )
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/** Reports the effective result, including indirect changes made by hiding an app. */
+@Composable
+private fun RestoreDifferences(preview: RestorePreview, opened: OpenedBackup, parts: Set<BackupPart>) {
+    val changes = parts.filter { it != BackupPart.HOME || preview.homes.isEmpty() }
+    if (changes.isNotEmpty() || preview.homes.isNotEmpty()) {
+        SectionTitle(stringResource(R.string.restore_compare))
+        SettingsGroup {
+            for (home in preview.homes) {
+                val device = stringResource(
+                    when (home.device) {
+                        FormFactor.PHONE -> R.string.device_phone
+                        FormFactor.TABLET -> R.string.device_tablet
+                        FormFactor.TV -> R.string.device_tv
+                    },
+                )
+                val label = when (home.landscape) {
+                    null -> device
+                    true -> "$device · " + stringResource(R.string.orientation_landscape)
+                    false -> "$device · " + stringResource(R.string.orientation_portrait)
+                }
+                InfoCard(
+                    title = label.replaceFirstChar { it.uppercase() },
+                    text = if (home.before == home.after) stringResource(R.string.restore_rearranged)
+                    else stringResource(R.string.restore_difference, homeCountText(home.before), homeCountText(home.after)),
+                )
+            }
+            for (part in changes) {
+                val count = preview.changes[part] ?: 0
+                val before = partText(part, preview.before)
+                val after = partText(part, preview.after)
+                InfoCard(
+                    title = stringResource(part.titleRes()),
+                    text = when {
+                        part == BackupPart.WALLPAPER -> stringResource(R.string.restore_new_photo)
+                        count == 0 -> stringResource(R.string.restore_same)
+                        before != after -> stringResource(R.string.restore_difference, before, after)
+                        else -> stringResource(R.string.restore_changed_count, count)
+                    },
+                )
+            }
+        }
+    }
+    val apps = opened.missingApps(preview, shortcuts = false)
+    val shortcuts = opened.missingApps(preview, shortcuts = true)
+    val packs = if (BackupPart.ICONS in parts) opened.missingPacks else emptyList()
+    val widgets = if (BackupPart.HOME in parts) opened.widgetsToPlace else 0
+    if (apps.isEmpty() && shortcuts.isEmpty() && packs.isEmpty() && widgets == 0 &&
+        !preview.externalAlbum && !preview.externalVideo
+    ) return
+    SectionTitle(stringResource(R.string.restore_section_missing))
+    SettingsGroup {
+        if (apps.isNotEmpty()) InfoCard(
+            title = pluralStringResource(R.plurals.restore_missing_apps, apps.size, apps.size),
+            text = stringResource(R.string.restore_missing_apps_summary, namesText(apps)),
+        )
+        if (shortcuts.isNotEmpty()) InfoCard(
+            title = stringResource(R.string.restore_shortcuts),
+            text = stringResource(R.string.restore_shortcuts_detail, namesText(shortcuts)),
+        )
+        if (widgets > 0) InfoCard(
+            title = stringResource(R.string.restore_widgets),
+            text = pluralStringResource(R.plurals.backup_widgets_to_place, widgets, widgets),
+        )
+        if (packs.isNotEmpty()) InfoCard(
+            title = pluralStringResource(R.plurals.restore_missing_packs, packs.size, namesText(packs)),
+            text = stringResource(R.string.restore_missing_packs_summary),
+        )
+        if (preview.externalAlbum || preview.externalVideo) InfoCard(
+            title = stringResource(R.string.restore_local_media),
+            text = stringResource(R.string.restore_local_media_detail),
+        )
     }
 }
 
@@ -755,7 +830,12 @@ private fun partText(part: BackupPart, summary: BackupSummary): String = when (p
 /** "3 pages, 18 apps, 2 folders and 3 widgets", leaving out what there is none of. */
 @Composable
 private fun homeText(summary: BackupSummary?): String {
-    val home = summary?.home ?: return stringResource(R.string.backup_part_home_grids)
+    return homeCountText(summary?.home ?: return stringResource(R.string.backup_part_home_grids))
+}
+
+@Composable
+private fun homeCountText(home: HomeCount?): String {
+    if (home == null) return stringResource(R.string.restore_no_layout)
     return listing(
         listOfNotNull(
             pluralStringResource(R.plurals.backup_pages, home.pages, home.pages),

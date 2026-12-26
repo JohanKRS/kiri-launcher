@@ -230,4 +230,17 @@
     <string name="widget_unavailable">Widget unavailable</string>
     <string name="action_open_widgets">Open widgets</string>
     <string name="action_open_home_menu">Open the home screen menu</string>
+    <string name="restore_compare">Now and after restoring</string>
+    <string name="restore_difference">%1$s → %2$s</string>
+    <string name="restore_changed_count">Settings that will change · %1$d</string>
+    <string name="restore_same">No changes</string>
+    <string name="restore_no_layout">No saved layout</string>
+    <string name="restore_rearranged">Items or positions will change. The counts stay the same.</string>
+    <string name="restore_new_photo">The photo in this file will replace the current wallpaper.</string>
+    <string name="restore_manual_wallpaper">Kiri cannot recover your current wallpaper automatically. To undo this change, choose it again in Android. Turn off Wallpaper to keep it.</string>
+    <string name="restore_shortcuts">Shortcuts to recreate</string>
+    <string name="restore_shortcuts_detail">Add these shortcuts again in the original apps. %1$s</string>
+    <string name="restore_widgets">Widgets to reconnect</string>
+    <string name="restore_local_media">Media on this device</string>
+    <string name="restore_local_media_detail">Album photos and TV videos stay on the original device. Add them again here to use the same background.</string>
 </resources>

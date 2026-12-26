@@ -115,6 +115,14 @@ data class BackupSummary(
             return apps.toList()
         }
 
+        /** Imported profiles may belong to other displays, including a TV on a phone backup. */
+        fun allApps(settings: Map<String, StoredValue>): Set<String> = buildSet {
+            for (device in FormFactor.entries) {
+                val layouts = settings.filterKeys { BackupPart.formFactorOf(it) == device || (device == FormFactor.TV && it == TvHomeItems.KEY) }
+                if (layouts.isNotEmpty()) addAll(appsOnHome(layouts, device))
+            }
+        }
+
         /** The packages of the icon packs whose icons were chosen for some app. */
         fun iconPacks(settings: Map<String, StoredValue>): Set<String> = settings.entries.mapNotNullTo(LinkedHashSet()) { (key, value) ->
             if (IconChoice.appKeyOf(key) == null) null else IconChoice.fromStored((value as? StoredValue.Text)?.value)?.pack

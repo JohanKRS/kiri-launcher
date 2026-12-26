@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntSize
 import io.github.johankrs.kiri.core.FormFactor
+import io.github.johankrs.kiri.core.PinnedShortcuts
 import io.github.johankrs.kiri.core.backup.Backup
 import io.github.johankrs.kiri.core.backup.BackupFile
 import io.github.johankrs.kiri.core.backup.BackupInfo
@@ -22,6 +23,7 @@ import io.github.johankrs.kiri.core.backup.BackupPart
 import io.github.johankrs.kiri.core.backup.BackupSummary
 import io.github.johankrs.kiri.core.backup.BackupTransfer
 import io.github.johankrs.kiri.core.backup.PreparedKey
+import io.github.johankrs.kiri.core.backup.RestorePreview
 import io.github.johankrs.kiri.core.backup.StoredValue
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.widgets.market.MarketStore
@@ -59,12 +61,19 @@ class OpenedBackup(
     /** The parts it can restore, in the order they are shown. */
     val parts: List<BackupPart>,
     /** Apps on its home screens that are not installed here, by name. */
-    val missingApps: List<String>,
+    private val missing: Map<String, String>,
+    val widgetsToPlace: Int,
+    val canRestorePicture: Boolean,
+    val compare: (Set<BackupPart>) -> RestorePreview?,
     /** Icon packs its icons come from that are not installed here, by name. */
     val missingPacks: List<String>,
     /** Its size in bytes, when the place it came from tells. */
     val size: Long?,
-)
+) {
+    fun missingApps(preview: RestorePreview, shortcuts: Boolean): List<String> = missing.filterKeys {
+        it in preview.apps && PinnedShortcuts.isShortcut(it) == shortcuts
+    }.values.toList()
+}
 
 /** What a restore did, for the screen to say once. */
 @Immutable
@@ -305,13 +314,21 @@ class Backups private constructor(private val appContext: Context) {
             if (backup.wallpaper != null) add(BackupPart.WALLPAPER)
             if (backup.market.isNotEmpty()) add(BackupPart.MARKET)
         }
+        val current = settings.dumpAll()?.plus(APP_ICON to StoredValue.Text(appIcons.current().name))
+        val plain = market.dumpAll()?.first
         val opened = OpenedBackup(
             backup = backup,
             summary = BackupSummary.of(backup.settings, backup.market, formFactor),
             parts = parts,
-            missingApps = BackupSummary.appsOnHome(backup.settings, formFactor)
-                .filterNot(isInstalled)
-                .map { key -> backup.names[key] ?: key.substringBefore('/') },
+            missing = BackupSummary.allApps(backup.settings).filterNot(isInstalled)
+                .associateWith { key -> backup.names[key] ?: key.substringBefore('/') },
+            widgetsToPlace = unboundWidgets(backup),
+            canRestorePicture = current != null && canReplay(current, backup) &&
+                studio.openOriginal(BackupFile.MAX_WALLPAPER)?.use { true } == true,
+            compare = { selected ->
+                if (current == null || plain == null) null
+                else RestorePreview.compare(current, plain, backup, selected, formFactor)
+            },
             missingPacks = BackupSummary.iconPacks(backup.settings)
                 .filterNot { it in packs }
                 .map { pack -> backup.names[pack] ?: pack },
@@ -408,6 +425,13 @@ class Backups private constructor(private val appContext: Context) {
             notes.getString(KEY_UNDO_WIDGETS, null).orEmpty().split(',').mapNotNullTo(HashSet()) { it.toIntOrNull() }
         }
 
+    private fun unboundWidgets(backup: Backup): Int {
+        val system = SystemWidgets.of(appContext)
+        return BackupSummary.appWidgets(backup.settings).count { widget ->
+            system.info(widget.appWidgetId)?.provider?.flattenToString() != widget.provider
+        }
+    }
+
     private fun canReplay(current: Map<String, StoredValue>, incoming: Backup): Boolean {
         val setup = WallpaperSetup.fromStored((current[WallpaperSetup.KEY] as? StoredValue.Text)?.value)
         val target = WallpaperSetup.fromStored((incoming.settings[WallpaperSetup.KEY] as? StoredValue.Text)?.value).target
@@ -437,14 +461,7 @@ class Backups private constructor(private val appContext: Context) {
             wallpaperOk = studio.restoreOriginal(picture) && (!applyImage || studio.apply(setup, screen, density))
             if (wallpaperOk && applyImage) WallpaperSource.of(appContext).changed()
         }
-        val system = SystemWidgets.of(appContext)
-        val widgetsToPlace = if (BackupPart.HOME in parts) {
-            BackupSummary.appWidgets(backup.settings).count { widget ->
-                system.info(widget.appWidgetId)?.provider?.flattenToString() != widget.provider
-            }
-        } else {
-            0
-        }
+        val widgetsToPlace = if (BackupPart.HOME in parts) unboundWidgets(backup) else 0
         return RestoreReport(undone = false, widgetsToPlace = widgetsToPlace, wallpaperOk = wallpaperOk)
     }
 
@@ -464,7 +481,7 @@ class Backups private constructor(private val appContext: Context) {
         val names = HashMap<String, String>()
         if (!forUndo) {
             // Only the apps and packs the settings speak of: the file says nothing else about the device.
-            val wanted = (BackupSummary.appsOnHome(saved, formFactor) + saved.keys.mapNotNull { it.substringAfter('.', "").takeIf { key -> '/' in key } }).toSet()
+            val wanted = (BackupSummary.allApps(saved) + saved.keys.mapNotNull { it.substringAfter('.', "").takeIf { key -> '/' in key } }).toSet()
             appNames.filterKeys { it in wanted }.let(names::putAll)
             val packs = BackupSummary.iconPacks(saved)
             if (packs.isNotEmpty()) IconPacks(appContext).installed().filter { it.packageName in packs }.forEach { names[it.packageName] = it.label }
