@@ -91,7 +91,8 @@ class GradeTvTest {
         regra.runOnIdle { tela.value = tela.value.copy(look = tela.value.look.copy(names = TvNameShow.NEVER)) }
         regra.onNodeWithContentDescription("Configurações").assertHasClickAction()
         regra.onNodeWithContentDescription("Relógio, Widget").assertHasClickAction()
-        regra.onNodeWithContentDescription("Canal 001, App").assertIsSelected()
+        regra.onNodeWithContentDescription("Canal 001, App")
+            .assertIsSelected().assertHasClickAction().assert(hasStateDescription("Selecionado"))
         regra.onNodeWithContentDescription("Canal 002, App").performSemanticsAction(SemanticsActions.OnLongClick)
         regra.waitForIdle()
         regra.onNodeWithContentDescription("Canal 001, App").assertDoesNotExist()
@@ -263,7 +264,7 @@ class GradeTvTest {
     @Test fun esconderUltimoMantemControle() {
         carregar(nomes = listOf("Cinema","Esportes","Música","Vídeos"))
         tecla(KEYCODE_DPAD_CENTER)
-        regra.onNodeWithText("Vídeos",useUnmergedTree = true).assertExists()
+        regra.onNodeWithContentDescription("Vídeos, App").assertHasClickAction()
         repeat(3) { tecla(KEYCODE_DPAD_RIGHT) }
         capturar("01-ultimo")
         tecla(KEYCODE_DPAD_CENTER, true)
@@ -299,10 +300,15 @@ class GradeTvTest {
         tecla(KEYCODE_DPAD_CENTER)
         fun quantos() = regra.onAllNodes(hasText("Canal ", substring = true), useUnmergedTree = true)
             .fetchSemanticsNodes().size
+        fun acessiveis() = regra.onAllNodes(hasContentDescription("Canal ", substring = true) and hasClickAction())
+            .fetchSemanticsNodes().size
         val inicio = quantos()
+        // Prefetched rows have images and labels but must not expose out-of-viewport actions.
+        assertEquals(24, acessiveis())
         capturar("05-grade-inicio")
         repeat(8) { tecla(KEYCODE_DPAD_DOWN) }
         val meio = quantos()
+        assertEquals(30, acessiveis())
         capturar("06-grade-meio")
         tecla(KEYCODE_DPAD_CENTER)
         // The 960 × 540 test viewport has six columns. Keep the visible rows and their neighbours.

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -22,18 +23,29 @@ internal fun Modifier.tvAction(
     open: (() -> Unit)?,
     more: (() -> Unit)? = null,
     state: String? = null,
+    includeChildren: Boolean = false,
 ): Modifier {
     if (open == null) return this
     val openLabel = stringResource(R.string.tv_a11y_open)
     val moreLabel = stringResource(R.string.tv_a11y_more)
-    return semantics(mergeDescendants = true) {
+    val description = when {
+        focused && state != null -> stringResource(R.string.tv_a11y_selected_state, state)
+        focused -> stringResource(R.string.tv_a11y_selected)
+        else -> state
+    }
+    val describe: SemanticsPropertyReceiver.() -> Unit = {
         contentDescription = name
         role = Role.Button
         selected = focused
-        if (state != null) stateDescription = state
+        if (description != null) stateDescription = description
         onClick(label = openLabel) { open(); true }
         if (more != null) onLongClick(label = moreLabel) { more(); true }
     }
+    // The Android accessibility bridge creates extra nodes for a role and a description when
+    // a tile has children. Expose a single named button, even with its visible label enabled.
+    // Widgets keep their children because prices and times are useful information in their own right.
+    return if (includeChildren) semantics(mergeDescendants = true, properties = describe)
+    else clearAndSetSemantics(describe)
 }
 
 @Composable

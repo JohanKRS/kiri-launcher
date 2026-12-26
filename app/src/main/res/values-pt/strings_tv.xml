@@ -126,6 +126,8 @@
 
     <string name="tv_a11y_open">Abrir</string>
     <string name="tv_a11y_more">Mais opções</string>
+    <string name="tv_a11y_selected">Selecionado</string>
+    <string name="tv_a11y_selected_state">Selecionado. %1$s</string>
     <string name="tv_a11y_on_home">Na tela inicial</string>
     <string name="tv_index_title">Índice A–Z</string>
     <string name="tv_index_first">Início</string>

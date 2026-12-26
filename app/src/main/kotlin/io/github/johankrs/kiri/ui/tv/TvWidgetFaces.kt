@@ -157,7 +157,7 @@ private fun WidgetSlot(
             .offset { IntOffset(units.px(x.value).roundToInt(), units.px(box.top).roundToInt()) }
             .size(units.dp(width), units.dp(box.height))
             .zIndex(if (focused || moving) 3f else 1f)
-            .tvAction(widgetName(widget.kind) + ", " + stringResource(R.string.tv_kind_widget), focused, open, open)
+            .tvAction(widgetName(widget.kind) + ", " + stringResource(R.string.tv_kind_widget), focused, open, open, includeChildren = true)
             .graphicsLayer {
                 scaleX = lift.value
                 scaleY = lift.value
