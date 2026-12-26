@@ -113,5 +113,80 @@ Window: io.github.johankrs.kiri/.MainActivity
         d=metricas(gfx,'')
         self.assertEqual((d['origem'],d['quadros'],d['p95_ms']),('processo',400,12))
 
+class Comparacao(unittest.TestCase):
+    def grupos(self, **outros):
+        grupos = []
+        for nome, valores in (('A', [15, 16, 17, 16, 18]), ('B', [13, 11, 10, 12, 14])):
+            for medida in ('p95_ms', 'p99_ms', 'atrasados_pct', 'pss_mib', 'rss_mib'):
+                dados = dict(cenario=nome, versao='0.8.0', metrica=medida, api='33', resolucao='1280x720',
+                             pacote='debug', segundos=30, origem='atividade', **variacao(valores))
+                if nome == 'B':
+                    dados.update(outros)
+                grupos.append(dados)
+        return grupos
+
+    def test_compara_mediana_e_faixas_sem_misturar_as_unidades(self):
+        from comparar_tv import relatorio
+        html = relatorio(self.grupos(versao='0.8.1'), 'A', 'B')
+        for valor in ('−4 ms', '−4 p.p.', '−4 MiB', 'B ficou abaixo de A', '0.8.0', '0.8.1'):
+            self.assertIn(valor, html)
+        self.assertNotIn('https://', html)
+
+    def test_nao_confunde_faixas_sobrepostas_com_reducao_consistente(self):
+        from comparar_tv import relatorio
+        html = relatorio(self.grupos(maximo=16), 'A', 'B')
+        self.assertIn('As faixas se sobrepõem', html)
+        self.assertNotIn('B ficou abaixo de A', html)
+        html = relatorio(self.grupos(**variacao([20, 21, 20, 22, 20])), 'A', 'B')
+        self.assertIn('B ficou acima de A', html)
+
+    def test_exige_cinco_amostras_por_metrica(self):
+        from comparar_tv import relatorio
+        grupos = self.grupos()
+        grupos[-1].update(variacao([10]))
+        grupos[-2].update(variacao([]))
+        html = relatorio(grupos, 'A', 'B')
+        self.assertEqual(html.count('Faltam rodadas'), 2)
+        self.assertNotIn('−4 MiB', html)
+        self.assertIn('−4 ms', html)
+
+    def test_recusa_condicoes_diferentes_e_grupos_ambiguos(self):
+        from comparar_tv import relatorio
+        for k in ('origem', 'resolucao', 'api', 'segundos', 'pacote'):
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                relatorio(self.grupos(**{k: 'outra'}), 'A', 'B')
+        for a, b in (('A', 'A'), ('X', 'B'), ('A', 'C')):
+            with self.assertRaises(ValueError):
+                relatorio(self.grupos(), a, b)
+        with self.assertRaises(ValueError):
+            relatorio(self.grupos() + self.grupos(versao='0.8.1'), 'A', 'B')
+
+    def test_relatorio_usa_apenas_rodadas_aceitas_pelo_resumo(self):
+        from comparar_tv import relatorio
+        with tempfile.TemporaryDirectory() as t:
+            raiz = Path(t)
+            for cenario, p95 in [('antiga', 20), ('nova', 13)]:
+                for i in range(6):
+                    pasta = raiz / f'{cenario}-{i}'
+                    pasta.mkdir()
+                    tempos = f'Total frames rendered: {87 if i == 0 else 120}\nJanky frames: 2\n'
+                    dados = metricas(tempos + f'95th percentile: {900 if i == 0 else p95}ms', '')
+                    dados.update(cenario=cenario, versao='0.8.0', api='33', resolucao='1280x720',
+                                 pacote='debug', segundos=30)
+                    (pasta / 'resultado.json').write_text(json.dumps(dados))
+            with contextlib.redirect_stdout(io.StringIO()):
+                linhas = resumo(raiz)
+            html = relatorio(linhas, 'antiga', 'nova')
+            self.assertIn('−7 ms', html)
+            self.assertIn('n = 5', html)
+            self.assertNotIn('900 ms', html)
+            self.assertEqual(html.count('Faltam rodadas'), 3)
+
+    def test_comparacao_escapa_os_dados_do_aparelho(self):
+        from comparar_tv import relatorio
+        html = relatorio(self.grupos(versao='<b>local</b>'), 'A', 'B')
+        self.assertNotIn('<b>local</b>', html)
+        self.assertIn('&lt;b&gt;local&lt;/b&gt;', html)
+
 if __name__ == '__main__':
     unittest.main()

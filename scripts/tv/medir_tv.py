@@ -94,6 +94,7 @@ def resumo(raiz):
     csv_gravar('variacao.csv', dispersao, GRUPO + ['metrica', *variacao([])])
     print('Rodadas:',len(corridas),'| Com menos de 100 quadros ou sem percentis/taxa suficientes:',
           len(corridas) - sum(map(len,grupos.values())))
+    return dispersao
 
 def coleta(args):
     prefixo = ['adb'] + (['-s', args.serial] if args.serial else [])

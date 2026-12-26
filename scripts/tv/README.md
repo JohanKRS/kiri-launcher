@@ -18,6 +18,7 @@ Execute os comandos na pasta `scripts/tv`.
 python3 -B medir_tv.py --serial SERIAL --cenario original-grade-120 --segundos 30 --saida tv-sala-60
 python3 -B medir_tv.py --serial SERIAL --cenario proposta-grade-120 --segundos 30 --saida tv-sala-60
 python3 -B medir_tv.py --resumir --saida tv-sala-60
+python3 -B comparar_tv.py original-grade-120 proposta-grade-120 --saida tv-sala-60
 python3 -B testar_leitura.py -v
 ```
 
@@ -35,6 +36,14 @@ O primeiro e o segundo comando são executados com a versão indicada aberta. Re
 | Memória | Dez ciclos de entrar e voltar. Repetir após outro conjunto de dez | PSS estabiliza ou cresce a cada ciclo, recargas e encerramentos do processo |
 
 Para comparar com o teste controlado, use seis colunas, nenhuma entrada antes dos apps e a mesma ordem. Com 120 apps e foco no primeiro, oito descidas levam ao 49º. Em um catálogo real, verifique o rótulo e volte sem disparar um aplicativo externo. O teste de toque longo, a lista com HDMI e a remoção de apps devem usar dados descartáveis.
+
+## Comparação no navegador
+
+O comando `comparar_tv.py` atualiza os CSVs e gera `comparacao.html` na pasta de medições. Abra esse arquivo localmente. Use o nome do cenário de referência primeiro e o da revisão em seguida. Cada relatório substitui o anterior nessa pasta. O programa não precisa de conexão com a TV para ler as rodadas já salvas.
+
+Confira a diferença entre as medianas, o número de rodadas por métrica e os intervalos do menor ao maior valor. Uma diferença negativa significa que a mediana da revisão é menor. Para quadros atrasados o resultado é em pontos percentuais. A comparação exige cinco leituras válidas por versão para cada métrica. Se uma TV não informar RSS, as outras métricas continuam disponíveis. Faixas separadas ou sobrepostas descrevem as leituras, sem indicar por si só significância estatística.
+
+O comparador recusa grupos misturados ou sem a mesma API, resolução, duração, origem e pacote. Use uma pasta para cada aparelho e frequência. Confirme manualmente que a ordem dos apps, a temperatura, o modo de imagem, a cadência e a tela são comparáveis. Não há coleta de identificadores do aparelho.
 
 ## Como ler os resultados
 
