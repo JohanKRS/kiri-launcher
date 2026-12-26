@@ -121,4 +121,24 @@
         <item>Roxo</item>
         <item>Laranja</item>
     </string-array>
+
+    <string name="tv_a11y_open">Abrir</string>
+    <string name="tv_a11y_more">Mais opções</string>
+    <string name="tv_a11y_on_home">Na tela inicial</string>
+    <string name="tv_index_title">Índice A–Z</string>
+    <string name="tv_index_first">Início</string>
+    <string name="tv_index_last">Fim</string>
+    <string name="tv_index_hint">← → Escolher uma letra  ·  OK para ir  ·  Voltar para cancelar</string>
+    <string name="tv_recent_undo">%1$s  ·  Menu ou segure OK para desfazer</string>
+    <string name="tv_reading">Leitura na sala</string>
+    <string name="tv_reading_summary">Tamanho dos nomes, contraste do foco e margens da tela</string>
+    <string name="tv_reading_type">Nomes dos apps</string>
+    <string name="tv_reading_margin">Margem em cada borda</string>
+    <string name="tv_reading_contrast">Alto contraste</string>
+    <string name="tv_reading_contrast_note">Adiciona fundo escuro aos nomes e contorno duplo ao cartão selecionado.</string>
+    <string name="tv_reading_apply">Aplicar nesta TV</string>
+    <string name="tv_reading_cancel">Cancelar</string>
+    <string name="tv_reading_defaults">Ver padrão</string>
+    <string name="tv_reading_compare">Confira o contorno nos cartões claro e escuro. Voltar descarta os ajustes.</string>
+    <string name="tv_reading_sample">Nome do app</string>
 </resources>

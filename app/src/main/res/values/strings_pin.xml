@@ -5,4 +5,6 @@
     <string name="pin_from">Shortcut from %1$s</string>
     <string name="pin_from_unknown">Shortcut</string>
     <string name="pin_cancel">Cancel</string>
+
+    <string name="pin_failed">Could not add the shortcut. Try again from the original app.</string>
 </resources>

@@ -147,4 +147,18 @@
     </plurals>
 
     <string name="widget_place_again">Toque para colocar de novo</string>
+
+    <string name="restore_compare">Agora e depois de restaurar</string>
+    <string name="restore_difference">%1$s → %2$s</string>
+    <string name="restore_changed_count">Ajustes que mudam · %1$d</string>
+    <string name="restore_same">Sem mudanças</string>
+    <string name="restore_no_layout">Sem tela salva</string>
+    <string name="restore_rearranged">Há mudanças nos itens ou nas posições. As quantidades continuam iguais.</string>
+    <string name="restore_new_photo">A foto do arquivo vai substituir o papel de parede atual.</string>
+    <string name="restore_manual_wallpaper">O Kiri não consegue recuperar o fundo atual automaticamente. Para desfazer essa troca, escolha a foto novamente no Android. Desative Papel de parede para manter o fundo.</string>
+    <string name="restore_shortcuts">Atalhos a refazer</string>
+    <string name="restore_shortcuts_detail">Adicione os atalhos novamente pelos apps de origem. %1$s</string>
+    <string name="restore_widgets">Widgets para vincular de novo</string>
+    <string name="restore_local_media">Mídia deste aparelho</string>
+    <string name="restore_local_media_detail">As fotos do álbum e os vídeos da TV ficam no aparelho de origem. Adicione os arquivos aqui para usar o mesmo fundo.</string>
 </resources>

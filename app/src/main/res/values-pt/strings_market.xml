@@ -135,4 +135,8 @@
     <string name="market_keys_awesome_intro">As moedas em reais funcionam sem chave nenhuma: preço do momento e gráficos dos últimos dias, pela AwesomeAPI e pela Frankfurter. Com a chave da AwesomeAPI o gráfico mostra também as últimas horas e as últimas 24 horas.</string>
     <string name="market_keys_awesome_create">Grátis, até 100 mil consultas por mês.</string>
     <string name="market_keys_awesome_copy">Na sua conta, abra API Keys e copie a chave.</string>
+
+    <string name="market_last_success">Último valor recebido às %1$s · %2$s</string>
+    <string name="market_ambiguous">Confira o separador. Para mil duzentos e trinta e quatro, use 1234 sem ponto nem vírgula.</string>
+    <string name="market_invalid_amount">Use um valor de 0 a 999999999 com até duas casas decimais.</string>
 </resources>

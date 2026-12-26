@@ -150,4 +150,8 @@
     <string name="market_keys_awesome_intro">Currencies in reais work without any key: the current price and charts of the last few days, from AwesomeAPI and Frankfurter. With the AwesomeAPI key the chart also shows the last few hours and the last 24 hours.</string>
     <string name="market_keys_awesome_create">Free, up to 100,000 requests a month.</string>
     <string name="market_keys_awesome_copy">In your account, open API Keys and copy the key.</string>
+
+    <string name="market_last_success">Last price received at %1$s · %2$s</string>
+    <string name="market_ambiguous">Check the separator. For one thousand two hundred thirty-four, enter 1234 without grouping.</string>
+    <string name="market_invalid_amount">Enter a value from 0 to 999999999 with up to two decimal places.</string>
 </resources>
