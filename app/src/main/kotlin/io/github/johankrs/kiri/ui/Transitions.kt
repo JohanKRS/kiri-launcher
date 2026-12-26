@@ -46,6 +46,7 @@ import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidatePlacement
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -531,6 +532,11 @@ internal val LocalItemMove = staticCompositionLocalOf<ItemMove?> { null }
 internal fun Modifier.itemMove(move: ItemMove?): Modifier = if (move == null) this else this then ItemMoveElement(move)
 
 private class ItemMoveElement(private val move: ItemMove) : ModifierNodeElement<ItemMoveNode>() {
+    override fun InspectorInfo.inspectableProperties() {
+        name = "itemMove"
+        properties["move"] = move
+    }
+
     override fun create() = ItemMoveNode(move)
 
     override fun update(node: ItemMoveNode) = node.update(move)
