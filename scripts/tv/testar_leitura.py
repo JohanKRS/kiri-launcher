@@ -3,6 +3,100 @@ import contextlib, csv, io, json, tempfile, unittest
 from pathlib import Path
 from medir_tv import metricas, resumo, variacao
 
+class Arquivos(unittest.TestCase):
+    pacote = 'io.github.johankrs.kiri.debug'
+    instalado = f'/data/app/~~tEsTe-1==/{pacote}-cC0h_1==/base.apk'
+
+    def test_confere_so_o_apk_da_versao_em_teste(self):
+        from medir_tv import conferir_apk
+        from hashlib import sha256
+        from unittest.mock import Mock, call
+        with tempfile.TemporaryDirectory() as t:
+            apk = Path(t) / 'A com espaço.apk'
+            apk.write_bytes(b'Kiri' * 180000)
+            esperado = sha256(apk.read_bytes()).hexdigest()
+            shell = Mock(side_effect=[f'package:{self.instalado}\n', f'{esperado}  {self.instalado}\n'])
+            self.assertEqual(conferir_apk(shell, self.pacote, apk), (esperado, self.instalado))
+            self.assertEqual(shell.call_args_list, [
+                call('pm', 'path', self.pacote), call('sha256sum', self.instalado),
+            ])
+
+    def test_nao_inicia_com_o_outro_apk_ou_sem_conseguir_ler(self):
+        from medir_tv import conferir_apk
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as t:
+            apk = Path(t) / 'B.apk'
+            apk.write_bytes(b'B')
+            for resultado in ('a' * 64 + '  base.apk', 'Permission denied', ''):
+                shell = Mock(side_effect=['package:' + self.instalado, resultado])
+                with self.subTest(resultado=resultado), self.assertRaises(SystemExit):
+                    conferir_apk(shell, self.pacote, apk)
+            with self.assertRaises(SystemExit):
+                conferir_apk(Mock(), self.pacote, Path(t) / 'ausente.apk')
+
+    def test_recusa_pacotes_divididos_e_nao_repassa_texto_livre_ao_shell(self):
+        from medir_tv import caminho_instalado
+        from unittest.mock import Mock
+        for saida in ('', 'package:/data/app/abc;echo/foo/base.apk',
+                      'package:' + self.instalado + '\npackage:/data/app/abc/split.apk'):
+            shell = Mock(return_value=saida)
+            with self.subTest(saida=saida), self.assertRaises(SystemExit):
+                caminho_instalado(shell, self.pacote)
+            shell.assert_called_once_with('pm', 'path', self.pacote)
+
+
+    def test_registra_so_o_resumo_e_descarta_troca_durante_a_medicao(self):
+        from argparse import Namespace
+        from hashlib import sha256
+        from subprocess import CompletedProcess
+        from unittest.mock import patch
+        from medir_tv import coleta
+        conteudo = b'Kiri B'
+        digest = sha256(conteudo).hexdigest()
+        caminho_novo = self.instalado.replace('tEsTe-1', 'tEsTe-2')
+
+        def resposta(cmd, **kwargs):
+            partes = cmd[cmd.index('shell') + 1:]
+            if partes[:2] == ['pm', 'path']:
+                texto = 'package:' + next(caminhos)
+            elif partes == ['sha256sum', self.instalado]:
+                texto = digest + '  ' + self.instalado
+            elif partes == ['dumpsys', 'activity', 'activities']:
+                texto = f'topResumedActivity=ActivityRecord{{a u0 {self.pacote}/.MainActivity}}'
+            elif partes[0] == 'getprop':
+                texto = '33'
+            elif partes == ['wm', 'size']:
+                texto = 'Physical size: 1280x720'
+            elif partes[:2] == ['dumpsys', 'package']:
+                texto = 'versionName=0.8.0'
+            elif 'gfxinfo' in partes:
+                texto = 'Total frames rendered: 320\nJanky frames: 16\n95th percentile: 20ms'
+            elif 'meminfo' in partes:
+                texto = 'TOTAL PSS: 65536'
+            else:
+                self.fail(cmd)
+            return CompletedProcess(cmd, 0, texto, '')
+
+        with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()), \
+                patch('medir_tv.subprocess.run', side_effect=resposta), patch('medir_tv.time.sleep'):
+            raiz = Path(t)
+            apk = raiz / 'B.apk'
+            apk.write_bytes(conteudo)
+            args = Namespace(serial='meu_serial', pacote=self.pacote, apk=apk, direto=True,
+                             segundos=30, saida=raiz, cenario='B-grade')
+            caminhos = iter([self.instalado, caminho_novo])
+            with self.assertRaisesRegex(SystemExit, 'reinstalado'):
+                coleta(args)
+            self.assertFalse(list(raiz.glob('*/resultado.json')))
+            caminhos = iter([self.instalado, self.instalado])
+            coleta(args)
+            resultado, = raiz.glob('*/resultado.json')
+            texto = resultado.read_text(encoding='utf-8')
+            self.assertEqual(json.loads(texto)['apk_sha256'], digest)
+            for valor in (self.instalado, str(raiz), 'meu_serial'):
+                self.assertNotIn(valor, texto)
+
+
 class Formatos(unittest.TestCase):
     def test_do_android_11(self):
         saida = """Total frames rendered: 320
@@ -181,6 +275,33 @@ class Comparacao(unittest.TestCase):
             self.assertIn('n = 5', html)
             self.assertNotIn('900 ms', html)
             self.assertEqual(html.count('Faltam rodadas'), 3)
+
+    def test_separa_apks_do_mesmo_numero_e_indica_conferencia(self):
+        from comparar_tv import relatorio
+        dados = self.grupos()
+        for linha in dados:
+            linha['apk_sha256'] = linha['cenario'].lower() * 64
+        html = relatorio(dados, 'A', 'B')
+        for chave in ('a' * 12, 'b' * 12, 'SHA-256'):
+            self.assertIn(chave, html)
+        for invalido in ('a' * 64, None, 'incompleto'):
+            grupo = [dict(r, apk_sha256=invalido) if r['cenario'] == 'B' else r for r in dados]
+            with self.subTest(valor=invalido), self.assertRaises(ValueError):
+                relatorio(grupo, 'A', 'B')
+
+    def test_nao_agrupa_builds_diferentes_mesmo_com_a_mesma_versao_e_cenario(self):
+        with tempfile.TemporaryDirectory() as t:
+            raiz = Path(t)
+            for digest in ['a' * 64, 'b' * 64, None]:
+                pasta = raiz / str(digest)
+                pasta.mkdir()
+                d = metricas('Total frames rendered: 150\nJanky frames: 8\n95th percentile: 20ms', '')
+                d.update(cenario='original', versao='0.8.0', apk_sha256=digest)
+                (pasta / 'resultado.json').write_text(json.dumps(d))
+            with contextlib.redirect_stdout(io.StringIO()):
+                linhas = resumo(raiz)
+            self.assertEqual(len(linhas), 15)
+            self.assertEqual({r['apk_sha256'] for r in linhas}, {'a' * 64, 'b' * 64, None})
 
     def test_comparacao_escapa_os_dados_do_aparelho(self):
         from comparar_tv import relatorio

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Mede uma TV com adb. Usa só o pacote do Kiri e não grava identificadores ou o logcat."""
-import argparse, csv, datetime, json, re, statistics, subprocess, time
+import argparse, csv, datetime, hashlib, json, re, statistics, subprocess, time
 from pathlib import Path
 
 PACOTES = ('io.github.johankrs.kiri.debug', 'io.github.johankrs.kiri')
-GRUPO = ['cenario','versao','api','resolucao','segundos','origem','pacote']
+GRUPO = ['cenario','versao','api','resolucao','segundos','origem','pacote','apk_sha256']
 CAMPOS = GRUPO + ['quadros','atrasados','atrasados_pct',
           'p50_ms','p90_ms','p95_ms','p99_ms','pss_mib','rss_mib','amostra_curta','quadros_processo','p95_processo_ms']
 
@@ -96,6 +96,33 @@ def resumo(raiz):
           len(corridas) - sum(map(len,grupos.values())))
     return dispersao
 
+def caminho_instalado(shell, pacote):
+    """O kit usa APK único. Não aceite splits nem repasse texto livre do dispositivo ao shell."""
+    saida = shell('pm', 'path', pacote).strip()
+    caminho = re.fullmatch(r'package:(/data/app/(?:[A-Za-z0-9_~+=.-]+/)+base\.apk)', saida)
+    if not caminho or '..' in caminho[1].split('/'):
+        raise SystemExit('Para conferir --apk, instale um APK único do kit no dispositivo de teste.')
+    return caminho[1]
+
+
+def conferir_apk(shell, pacote, arquivo):
+    """Verifique A ou B antes de zerar os contadores. Os dois podem ter o mesmo versionName."""
+    resumo_local = hashlib.sha256()
+    try:
+        with arquivo.open('rb') as f:
+            for bloco in iter(lambda: f.read(256 * 1024), b''):
+                resumo_local.update(bloco)
+    except OSError:
+        raise SystemExit('Não foi possível abrir o arquivo local informado em --apk.')
+    caminho = caminho_instalado(shell, pacote)
+    instalado = shell('sha256sum', caminho).split()
+    if not instalado or not re.fullmatch('[a-f0-9]{64}', instalado[0]):
+        raise SystemExit('Não foi possível conferir o APK instalado pelo ADB. Nada foi medido.')
+    if resumo_local.hexdigest() != instalado[0]:
+        raise SystemExit('O APK da TV difere de --apk. Confira a instalação e o cenário. Nada foi medido.')
+    return instalado[0], caminho
+
+
 def coleta(args):
     prefixo = ['adb'] + (['-s', args.serial] if args.serial else [])
     def shell(*partes):
@@ -116,6 +143,10 @@ def coleta(args):
     api = shell('getprop','ro.build.version.sdk').strip()
     resolucao = (shell('wm','size').strip().splitlines() or ['indisponível'])[-1]
     ver = campo(r'\bversionName=([^\s]+)',shell('dumpsys','package',args.pacote)) or 'indisponível'
+    digest, instalado = None, None
+    if args.apk:
+        digest, instalado = conferir_apk(shell, args.pacote, args.apk)
+        print('APK conferido · SHA-256', digest)
     if not args.direto:
         input('Prepare a tela indicada no cenário. Pressione Enter para começar. ')
     if not em_foco():
@@ -132,7 +163,10 @@ def coleta(args):
         memoria = shell('dumpsys','-t','45','meminfo',args.pacote)
     if not em_foco():
         raise SystemExit('O Kiri saiu de primeiro plano. Repita a rodada.')
+    if instalado and caminho_instalado(shell, args.pacote) != instalado:
+        raise SystemExit('O pacote foi reinstalado durante a rodada. Repita a medição.')
     r = dict(cenario=args.cenario,pacote=args.pacote,versao=ver,api=api,resolucao=resolucao,segundos=args.segundos,
+             apk_sha256=digest,
              **metricas(gfx,memoria))
     pasta = args.saida / (datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'-'+args.cenario)
     pasta.mkdir(parents=True,exist_ok=False)
@@ -156,6 +190,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('-s','--serial',help='aparelho de teste mostrado em adb devices')
     p.add_argument('--pacote',choices=PACOTES,default=PACOTES[0])
+    p.add_argument('--apk',type=Path,help='confirmar que o arquivo local coincide com o APK único instalado')
     p.add_argument('--cenario',default='base-todos',help='use rótulos diferentes para base e proposta')
     p.add_argument('--segundos',type=int,default=30)
     p.add_argument('--saida',type=Path,default=Path('medicoes-kiri'))

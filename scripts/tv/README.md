@@ -15,12 +15,16 @@ O coletor usa Python 3.9 ou mais recente e Android SDK Platform Tools no PATH. E
 Execute os comandos na pasta `scripts/tv`.
 
 ```bash
-python3 -B medir_tv.py --serial SERIAL --cenario original-grade-120 --segundos 30 --saida tv-sala-60
-python3 -B medir_tv.py --serial SERIAL --cenario proposta-grade-120 --segundos 30 --saida tv-sala-60
+python3 -B medir_tv.py --serial SERIAL --cenario original-grade-120 --apk /caminho/A.apk --segundos 30 --saida tv-sala-60
+python3 -B medir_tv.py --serial SERIAL --cenario proposta-grade-120 --apk /caminho/B.apk --segundos 30 --saida tv-sala-60
 python3 -B medir_tv.py --resumir --saida tv-sala-60
 python3 -B comparar_tv.py original-grade-120 proposta-grade-120 --saida tv-sala-60
 python3 -B testar_leitura.py -v
 ```
+
+Quando você tem os dois APKs, `--apk` confere se o arquivo local é o mesmo que está instalado na TV. O coletor calcula o SHA-256 antes de zerar os contadores. Se os arquivos diferirem ou a TV impedir a conferência, a rodada para. Se o caminho de instalação mudar durante a coleta, a rodada é descartada. Só o resumo SHA-256 aparece nos resultados. O coletor não salva os caminhos nem o número de série da TV.
+
+Para usar essa conferência, instale o APK único do build de teste. Com apps distribuídos em pacotes divididos, ou em TVs que não permitem ler o APK instalado pelo ADB, omita `--apk` nos dois comandos. Separe essas medições das rodadas conferidas. O relatório distingue APKs com o mesmo número de versão e recusa uma comparação entre o mesmo arquivo conferido nos dois lados. Nos comandos, troque `/caminho/A.apk` e `/caminho/B.apk` pelos arquivos correspondentes.
 
 O primeiro e o segundo comando são executados com a versão indicada aberta. Remova `--serial SERIAL` se houver só um dispositivo conectado. Pressione Enter no terminal e espere a mensagem para começar a usar o controle. O programa zera apenas a estatística de renderização do processo selecionado. O programa não instala o APK nem aperta teclas. Com `--direto` a coleta começa sem pedir Enter. O pacote deve estar à frente nas verificações iniciais e na final. Se trocar de app durante a coleta, descarte a rodada.
 

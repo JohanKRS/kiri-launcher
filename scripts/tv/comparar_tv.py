@@ -2,6 +2,7 @@
 from html import escape
 from pathlib import Path
 import argparse
+import re
 
 from medir_tv import resumo
 
@@ -72,6 +73,14 @@ def relatorio(linhas, original, revisao):
     for campo in CAMPOS:
         if not primeira.get(campo) or primeira[campo] != segunda.get(campo):
             raise ValueError(f'Rodadas incompatíveis ou sem informação de {campo}.')
+    hashes = [r.get('apk_sha256') for r in (primeira, segunda)]
+    verificacao = 'Os arquivos instalados não foram conferidos. Para verificar os dois, use --apk em cada coleta.'
+    if any(hashes):
+        if not all(isinstance(h, str) and re.fullmatch('[0-9a-f]{64}', h) for h in hashes):
+            raise ValueError('Confira os dois APKs com --apk ou separe as medições sem conferência.')
+        if hashes[0] == hashes[1]:
+            raise ValueError('A e B usaram o mesmo arquivo. Confira a instalação de cada APK.')
+        verificacao = f'APKs conferidos · início do SHA-256 · A {hashes[0][:12]} · B {hashes[1][:12]}'
     condicao = ' · '.join(escape(str(primeira[k])) for k in CAMPOS[1:])
     cards = ''.join(cartao(titulo, unidade, a[k], b[k]) for k, (titulo, unidade) in METRICAS.items())
     return f'''<!doctype html><html lang="pt-BR"><meta charset="utf-8">
@@ -91,6 +100,7 @@ b{{width:4px;height:16px;top:-5px;margin-left:-2px;background:currentColor;box-s
 </style><body><header><p>KIRI LAUNCHER · ANDROID TV</p><h1>Comparação de duas versões</h1>
 <p>A · {escape(original)} · {escape(str(primeira['versao']))}<br>
 B · {escape(revisao)} · {escape(str(segunda['versao']))}</p>
+<p>{verificacao}</p>
 <p>API · Resolução · Segundos · Origem<br>{condicao}</p></header>
 <p>O destaque mostra a mediana de B menos a de A. Uma queda indica um valor menor em B.
 Nos atrasos, a diferença é em pontos percentuais. Cada gráfico parte de zero e usa a mesma escala para A e B.</p>
