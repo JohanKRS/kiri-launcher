@@ -1568,6 +1568,24 @@ private fun TvAllApps(
     val range by remember(placed, moved, screenH) {
         derivedStateOf { placed.renderRange(moved.value, screenH - ALL_TOP) }
     }
+    // Compose starts the artwork requests in insertion order. On entry and long index jumps
+    // start with the destination, then fill the screen before the extra rows. Keep this order
+    // stable while moving the focus. Coordinates, item keys and remote navigation stay the same.
+    val (arrival, requests) = remember(placed, screenH, jumpTick) {
+        val window = placed.renderRange(target, screenH - ALL_TOP)
+        val order = IntArray(window.count())
+        var next = 0
+        if (scrollFocus in window) order[next++] = scrollFocus
+        for (visible in listOf(true, false)) {
+            for (i in window) {
+                if (i == scrollFocus) continue
+                val tile = placed.tiles[i]
+                val onScreen = tile.bottom > target && tile.top < target + screenH - ALL_TOP
+                if (onScreen == visible) order[next++] = i
+            }
+        }
+        window to order
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -1644,7 +1662,9 @@ private fun TvAllApps(
                     modifier = Modifier.offset(units.dp(TvAllPlacement.SIDE), units.dp(placed.appsTitleTop + 8f)),
                 )
                 val latestItem = rememberUpdatedState(onItem)
-                for (index in range) {
+                val arriving = range == arrival
+                for (slot in range) {
+                    val index = if (arriving) requests[slot - range.first] else slot
                     val item = all[index]
                     val tile = placed.tiles[index]
                     androidx.compose.runtime.key(item.key) {

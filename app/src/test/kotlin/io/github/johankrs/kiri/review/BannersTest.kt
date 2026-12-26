@@ -136,6 +136,35 @@ class BannersTest {
         assertEquals(listOf("Canal 049"),abertos)
     }
 
+    @Test fun saltoPedePrimeiroOCartaoDeDestinoEDepoisOsVisiveis() {
+        carregar(120, false)
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.waitUntil(timeoutMillis = 25_000) { entradas(135..139).size >= 30 }
+        tecla(KEYCODE_DPAD_UP)
+        tecla(KEYCODE_DPAD_LEFT)
+        regra.onNodeWithContentDescription("Fim").assertIsFocused()
+
+        val mapa = TvAllPlacement.place(0, 120)
+        val topo = mapa.scrollFor(119, 436f)
+        val janela = mapa.renderRange(topo, 436f)
+        val visiveis = janela.filter { mapa.tiles[it].bottom > topo && mapa.tiles[it].top < topo + 436f }
+        // Warm the destination page so LRU access order reflects requests, not thread completion.
+        val imagens = kotlinx.coroutines.runBlocking {
+            janela.associateWith { repositorio.loadBanner(lista.value[it], 137) }
+        }
+        val field = AppRepository::class.java.getDeclaredField("banners").apply { isAccessible = true }
+        val cache = field.get(repositorio) as android.util.LruCache<*, *>
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.onNodeWithContentDescription("Canal 120, App").assertIsFocused()
+        val ordem = cache.snapshot().values.mapNotNull { arte -> imagens.entries.firstOrNull { it.value === arte }?.key }
+        println("Pedidos no salto para o fim = $ordem")
+        assertEquals(janela.toSet(), ordem.toSet())
+        assertEquals(119, ordem.first())
+        assertEquals(visiveis.toSet(), ordem.take(visiveis.size).toSet())
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 120"), abertos)
+    }
+
     @Test fun arteMaiorDaTelaInicialServeParaAGradeSemNovoBitmap() {
         carregar(4, true)
         regra.waitUntil(timeoutMillis = 25_000) { lista.value.all { repositorio.cachedBanner(it, 171)?.picture != null } }
