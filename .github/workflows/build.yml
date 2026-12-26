@@ -29,8 +29,19 @@ jobs:
       - name: Check TV metrics with Android samples
         run: python3 -B scripts/tv/testar_leitura.py -v
 
+      - name: Check the merged Android profile
+        run: |
+          python3 -B benchmark/test_merge.py -v
+          python3 -B benchmark/merge.py --check app/src/main/baseline-prof.txt
+
       - name: Run unit, Compose and lint checks
         run: ./gradlew :core:test :core:checkBackupMemory :app:testDebugUnitTest :app:lintDebug --stacktrace
+
+      - name: Show lint findings
+        if: always()
+        run: |
+          report=app/build/reports/lint-results-debug.txt
+          if [[ -f "$report" ]]; then cat "$report"; fi
 
       - name: Keep UI captures and diagnostics if checks fail
         if: failure()
@@ -42,28 +53,18 @@ jobs:
             app/build/reports
           if-no-files-found: ignore
 
-      - name: Build the debug and optimized APKs
-        run: ./gradlew :app:assembleDebug :app:assembleOptimized --stacktrace
+      - name: Build the debug, optimized and benchmark APKs
+        run: ./gradlew :app:assembleDebug :app:assembleOptimized :benchmark:assembleOptimized --stacktrace
 
       # Google Play's build (unsigned here): it must still build, and leave out what Play asks to
       # be declared (see app/src/play/AndroidManifest.xml).
-      - name: Build Google Play's bundle and check its permissions
-        run: |
-          ./gradlew :app:bundlePlay --stacktrace
-          manifest="$(unzip -p app/build/outputs/bundle/play/app-play.aab base/manifest/AndroidManifest.xml | tr -d '\000')"
-          for name in MANAGE_EXTERNAL_STORAGE QUERY_ALL_PACKAGES READ_MEDIA_IMAGES READ_MEDIA_VISUAL_USER_SELECTED; do
-            if [[ "$manifest" == *"$name"* ]]; then
-              echo "Google Play's bundle still has $name." >&2
-              exit 1
-            fi
-          done
+      - name: Build the Google Play bundle
+        run: ./gradlew :app:bundlePlay --stacktrace
 
-      - name: Check that nothing from the personal folder is in the app
+      - name: Check Play permissions, app isolation and packaged ART profiles
         run: |
-          if unzip -p app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' | grep -a -q 'kiri/personal'; then
-            echo "The app holds code from the personal folder." >&2
-            exit 1
-          fi
+          python3 -B scripts/test_packages.py -v
+          python3 -B scripts/check_packages.py
 
       - name: Upload the debug APK
         uses: actions/upload-artifact@v4

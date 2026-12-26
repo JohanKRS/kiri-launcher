@@ -6,6 +6,8 @@ Launcher Android leve e muito personalizável, em um único app para celular, ta
 
 - `core`: regras e dados em Kotlin puro, sem Android. Testável na JVM.
 - `app`: o aplicativo Android (Jetpack Compose). Detecta o tipo de aparelho e mostra a interface certa.
+- [`benchmark`](benchmark/README.md) mede a abertura e a navegação no aparelho e gera as regras de
+  pré-compilação do Kiri para celular e TV. É um APK separado para dispositivos de teste.
 - `personal` (opcional): um app pequeno do dono, à parte do Kiri, que não faz parte deste
   repositório. Ele mora num repositório privado, clonado nesta pasta (que o git ignora), e só
   compartilha o `core`. O Kiri nunca leva nada dele: os dois são apps separados no aparelho, que
@@ -17,7 +19,7 @@ Launcher Android leve e muito personalizável, em um único app para celular, ta
 Requer JDK 17 e o Android SDK (plataforma 36).
 
 ```
-./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:test :core:checkBackupMemory :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 python3 -B scripts/tv/testar_leitura.py -v
 ```
 
@@ -25,6 +27,9 @@ O APK de teste sai em `app/build/outputs/apk/debug/`. Cada push também gera ess
 no artefato `kiri-debug-apk` da execução. Os testes de interface rodam com Robolectric e gravam
 capturas em `app/build/reports/screens/`. O [roteiro para TV](scripts/tv/README.md) explica como
 comparar tempo de quadro e memória no aparelho, mantendo o mesmo catálogo e papel de parede.
+O teste `:core:checkBackupMemory` grava e confere uma foto de 64 MiB, em blocos, numa JVM com
+24 MiB de heap. Essa medida cobre a transferência do arquivo. O desenho da foto pelo Android
+e o consumo total do processo exigem medição no aparelho.
 
 A versão de teste é instalada como `io.github.johankrs.kiri.debug` e assinada com a chave de debug do
 repositório, então uma versão nova instala por cima da anterior.

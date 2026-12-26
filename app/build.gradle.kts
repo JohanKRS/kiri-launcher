@@ -98,6 +98,12 @@ android {
         // not, but signed and named like the debug one so it installs over it and keeps its data.
         create("optimized") {
             initWith(getByName("release"))
+            // Collect rules against original names. The real optimized, release and Play builds
+            // let R8 rewrite the profile together with the code.
+            if (providers.gradleProperty("kiri.collectProfile").orNull == "true") {
+                isShrinkResources = false
+                isMinifyEnabled = false
+            }
             applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"

@@ -9,6 +9,60 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+### TV
+- Em Todos os apps, suba a partir da primeira linha para ir ao índice A–Z. Use as setas para
+  escolher uma inicial, o início ou o fim da lista e confirme com OK. O índice só usa apps visíveis.
+- Em **Leitura na sala**, experimente nomes maiores, foco com mais contraste e margens para os
+  cantos que a TV corta. Confira a prévia antes de aplicar.
+- Ao renomear um app, a seleção o acompanha. Ao ocultar, o controle continua funcionando.
+  Para desfazer uma remoção ou ocultação recente, use Menu ou segure OK enquanto aparece o aviso.
+- Em TVs compatíveis com Android 14 ou mais recente, a galeria respeita a seleção de fotos
+  autorizadas. Ao voltar, a lista e as marcações acompanham mudanças de permissão.
+- As pontas do carrossel ganham espaço para o zoom e o contorno. Cartões, entradas e widgets
+  informam nome, estado e ações ao leitor de tela. O destaque do TalkBack acompanha as setas
+  do controle, inclusive nos menus. Com as animações ligadas, um nome que não cabe no cartão
+  desliza uma vez depois de uma pausa no foco e volta à posição inicial.
+- O Kiri descarta teclas interrompidas ao sair e voltar e consome a tecla usada para despertar
+  a tela. Setas rápidas seguidas de OK confirmam o último destino mesmo entre dois quadros.
+  A lista de apps e a tela inicial mantêm apenas os cartões próximos da parte visível.
+  A grade rola sem passar por trás dos widgets e mantém a arte em cache ao mover o foco.
+  A imagem acompanha o zoom, mantendo a anterior enquanto a nova é carregada. A lista reutiliza
+  as artes dos favoritos e prioriza o destino de um salto no índice.
+
+### Celular e tablet
+- Escolha vários apps de uma vez para a tela inicial. O Kiri usa os espaços livres na ordem
+  escolhida e preserva a posição dos outros itens. É possível desfazer edições recentes.
+- A busca local encontra apps pelo nome original ou editado e ajustes por palavras relacionadas.
+  Nas telas largas, as categorias e os ajustes ficam lado a lado e acompanham o tamanho da janela.
+- A gaveta calcula o espaço por linha para acomodar nomes longos. A prévia inclui a busca e
+  sugere menos colunas se os alvos de toque ficarem apertados. As margens se adaptam à janela
+  sem alterar o valor salvo. Barras do sistema, textos e seleções acompanham o tema e o fundo.
+- Melhorias na abertura e fixação de atalhos, inclusive ao girar a tela. Se um app não puder
+  abrir, o Kiri avisa. A edição de nomes preserva caracteres acentuados e emojis compostos.
+
+### Backup, fotos e cotações
+- Antes de restaurar, confira perfis, itens ausentes, widgets e mídias que ficam no aparelho de
+  origem. Trocar o papel de parede exige uma escolha explícita. O Kiri explica quando a foto
+  anterior precisa ser escolhida de novo e preserva uma foto trocada depois da importação.
+  Se a foto local não couber na cópia de retorno, ela fica protegida e ainda dá para restaurar
+  os outros itens. Desfazer a primeira importação retira também a cópia interna da foto.
+- A restauração parcial respeita a ordem da TV, as entradas e os apps ocultos. Desfazer remove
+  também perfis criados pela restauração. A gravação do arquivo ocorre em blocos, com verificação
+  antes de substituir a cópia anterior. Uma falha de leitura impede uma restauração insegura.
+- Fotos respeitam a orientação da câmera, inclusive em imagens espelhadas. Fundos em movimento
+  deixam de pedir quadros quando estão completamente cobertos.
+- O conversor reconhece valores colados com vírgula ou ponto e pede confirmação quando há duas
+  leituras possíveis. O Kiri identifica preços antigos pela hora e fonte e descarta pares que
+  saíram da lista ou pertencem a outra fonte.
+
+### Verificação
+- Testes de interface, Lint, medições de quadros na TV e cenários de inicialização e navegação
+  com AndroidX Macrobenchmark. O perfil de execução para celular e TV orienta a pré-compilação
+  das partes mais usadas do Kiri. O kit de TV pode conferir o APK instalado
+  antes de cada rodada e compara as medições no navegador, sem enviar os dados.
+- Documentação do botão Home opcional na TV e do envio de vídeos. A publicação automática
+  só é considerada quando o número da versão muda.
+
 ## [0.8.0] - 2026-12-14
 
 ### Gaveta
