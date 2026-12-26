@@ -354,6 +354,31 @@ class GradeTvTest {
         assertEquals(listOf("Canal 049"), abertos)
     }
 
+    @Test fun primeiroQuadroAoVoltarJaMostraOCartaoSelecionado() {
+        carregar(120)
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.mainClock.advanceTimeBy(750)
+        regra.mainClock.autoAdvance = false
+        try {
+            regra.runOnIdle { regra.activity.onBackPressedDispatcher.onBackPressed() }
+            // The back dispatcher may finish on a later frame. Inspect the first frame
+            // without the catalog, regardless of how long that callback takes.
+            val grade = regra.onAllNodesWithContentDescription("Canal 001, App")
+            var quadros = 0
+            do {
+                regra.mainClock.advanceTimeByFrame()
+                quadros++
+            } while (quadros < 10 && grade.fetchSemanticsNodes().isNotEmpty())
+            grade.assertCountEquals(0)
+            capturar("tv-primeiro-retorno")
+            regra.onNodeWithContentDescription("Todos os apps").assertIsSelected().assertHasClickAction()
+        } finally {
+            regra.mainClock.autoAdvance = true
+        }
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.onNodeWithContentDescription("Canal 001, App").assertIsSelected()
+    }
+
     @Test fun gradeNaoApareceAtrasDosWidgetsDuranteARolagem() {
         carregar(n = 12, casa = true)
         tecla(KEYCODE_DPAD_DOWN)

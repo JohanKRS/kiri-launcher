@@ -761,10 +761,16 @@ fun TvHome(
         ) {
             TvWindow(showsSystem = look.wallpaper == TvWallpaper.SYSTEM)
             TvBackdrop(look, running = active, frost = frost, system = system)
-            // "All apps" covers the home screen, which fades out under it.
-            val homeAway by animateFloatAsState(if (allOpen) 1f else 0f, tween(220), label = "homeAway")
-            if (homeAway < 1f) {
-                Box(Modifier.fillMaxSize().then(safeArea).tvLayer(active && layer == TvLayer.HOME).graphicsLayer { alpha = 1f - homeAway }) {
+            // Fade the home out under the catalog and then dispose it. On Back there is
+            // no sheet covering it, so put the tiles back in the very first frame. Only the
+            // layer reads the changing opacity, not the entire screen.
+            val homeAway = animateFloatAsState(if (allOpen) 1f else 0f, tween(220), label = "homeAway")
+            val covered by remember(homeAway) { derivedStateOf { homeAway.value >= 1f } }
+            if (!allOpen || !covered) {
+                Box(
+                    Modifier.fillMaxSize().then(safeArea).tvLayer(active && layer == TvLayer.HOME)
+                        .graphicsLayer { alpha = 1f - homeAway.value * (if (allOpen) 1f else 0.2f) },
+                ) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
                     CompositionLocalProvider(LocalBackdrop provides frost) {
                         // Faded back as a whole while the screen rests; drawn once, only its opacity changes.
