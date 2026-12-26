@@ -1,6 +1,9 @@
 package io.github.johankrs.kiri.review
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.KeyEvent
+import android.view.View
 import android.view.KeyEvent.*
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
@@ -315,6 +318,39 @@ class GradeTvTest {
         assertEquals(30, inicio)
         assertEquals(42, meio)
         assertEquals(listOf("Canal 049"), abertos)
+    }
+
+    @Test fun gradeNaoApareceAtrasDosWidgetsDuranteARolagem() {
+        carregar(n = 12, casa = true)
+        tecla(KEYCODE_DPAD_DOWN)
+        regra.mainClock.advanceTimeBy(800)
+        val activity = regra.activity
+        fun faixaSuperior(): IntArray = regra.runOnIdle {
+            val root = activity.findViewById<View>(android.R.id.content)
+            val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(bitmap))
+            // Capture a stable strip through the translucent market widget, clear of clock digits.
+            IntArray(360 * 95).also {
+                bitmap.getPixels(it, 0, 360, 290, 125, 360, 95)
+                bitmap.recycle()
+            }
+        }
+        val antes = faixaSuperior()
+        regra.mainClock.autoAdvance = false
+        try {
+            for (codigo in listOf(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_UP)) {
+                tecla(codigo)
+                repeat(10) { passo ->
+                    regra.mainClock.advanceTimeBy(48)
+                    if (passo == 3) capturar("rolagem-widgets-$codigo")
+                    assertArrayEquals("Tecla $codigo, passo $passo", antes, faixaSuperior())
+                }
+            }
+        } finally {
+            regra.mainClock.autoAdvance = true
+        }
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 006"), abertos)
     }
 
     @Test fun estadosVisuais() {

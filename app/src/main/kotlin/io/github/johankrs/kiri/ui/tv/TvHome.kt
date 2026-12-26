@@ -25,10 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -54,10 +55,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -92,13 +94,13 @@ import io.github.johankrs.kiri.core.tv.TvFocus
 import io.github.johankrs.kiri.core.tv.TvHomeItems
 import io.github.johankrs.kiri.core.tv.TvItem
 import io.github.johankrs.kiri.core.tv.TvLook
-import io.github.johankrs.kiri.core.tv.TvReading
 import io.github.johankrs.kiri.core.tv.TvNameShow
 import io.github.johankrs.kiri.core.tv.TvPlacement
+import io.github.johankrs.kiri.core.tv.TvReading
 import io.github.johankrs.kiri.core.tv.TvSettings
+import io.github.johankrs.kiri.core.tv.TvWallpaper
 import io.github.johankrs.kiri.core.tv.TvWidget
 import io.github.johankrs.kiri.core.tv.TvWidgetKind
-import io.github.johankrs.kiri.core.tv.TvWallpaper
 import io.github.johankrs.kiri.core.tv.TvWidgets
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.data.TvInput
@@ -752,7 +754,18 @@ fun TvHome(
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
                     CompositionLocalProvider(LocalBackdrop provides frost) {
                         // Faded back as a whole while the screen rests; drawn once, only its opacity changes.
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = rest.opacity.value }) {
+                        // During a spring the departing row can pass behind the translucent
+                        // widgets before its fade finishes. Clip only the moving grid, never the
+                        // background or the widgets. A canvas clip needs no extra texture.
+                        val gridTop = if (look.arrangement == TvArrangement.GRID) widgetBoxes.firstOrNull()?.bottom else null
+                        Box(
+                            Modifier.fillMaxSize()
+                                .graphicsLayer { alpha = rest.opacity.value }
+                                .drawWithContent {
+                                    if (gridTop == null) drawContent()
+                                    else clipRect(top = units.px(gridTop)) { this@drawWithContent.drawContent() }
+                                },
+                        ) {
                             TvBanners(
                                 shown = shown,
                                 placement = placement,
