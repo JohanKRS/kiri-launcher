@@ -23,6 +23,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -31,10 +33,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -157,6 +161,34 @@ class RestoreFlowTest {
     }
 
     // Android state is published on Main. Drain it while the real file and DataStore work runs.
+    @Test fun twoExportsToTheSameDocumentCannotInterleave() = exercise {
+        val document = File(context.cacheDir, "shared.kiri").apply { writeText("original") }
+        val uri = Uri.fromFile(document)
+        val manual = File(context.cacheDir, "manual").apply { writeText("manual") }
+        val auto = File(context.cacheDir, "auto").apply { writeText("auto") }
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        coroutineScope {
+            val first = async(Dispatchers.IO) {
+                backups.writeOver(uri, manual) {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                }
+            }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val second = async(start = CoroutineStart.UNDISPATCHED) { backups.writeOver(uri, auto) {} }
+            try {
+                assertFalse(second.isCompleted)
+            } finally {
+                release.countDown()
+            }
+            first.await()
+            second.await()
+        }
+        assertEquals("auto", document.readText())
+        assertTrue(context.noBackupFilesDir.listFiles().orEmpty().none { it.name.startsWith("previous-") })
+    }
+
     private fun exercise(test: suspend () -> Unit) = runBlocking {
         val job = async(Dispatchers.IO) { test() }
         withTimeout(20_000) {

@@ -122,6 +122,9 @@ class Backups internal constructor(
         if (!file.exists()) File(appContext.filesDir, "backup/before-restore.kiri").renameTo(file)
     }
     private val lock = Mutex()
+    // An automatic snapshot releases lock before contacting the document provider. The same
+    // destination may also be chosen for a manual export. Only one writer can own its rollback.
+    private val replacement = Mutex()
 
     /** The last backup saved, or null before the first. */
     var last by mutableStateOf(readLast())
@@ -241,7 +244,7 @@ class Backups internal constructor(
         }
     }
 
-    internal fun writeOver(uri: Uri, file: File, checkActive: () -> Unit): Uri {
+    internal suspend fun writeOver(uri: Uri, file: File, checkActive: () -> Unit): Uri = replacement.withLock {
         val resolver = appContext.contentResolver
         val id = UUID.nameUUIDFromBytes(uri.toString().toByteArray())
         val previous = File(appContext.noBackupFilesDir, "previous-$id.kiri")
@@ -251,7 +254,7 @@ class Backups internal constructor(
             overwrite = { resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot replace document") },
             checkActive = checkActive,
         )
-        return uri
+        uri
     }
 
     /** Produce no ZIP on an unchanged run. The caller owns [file] and cleans it up in finally. */

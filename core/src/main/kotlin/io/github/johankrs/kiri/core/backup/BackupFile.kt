@@ -184,6 +184,20 @@ object BackupFile {
         }
     }
 
+    /** A previous publish may have succeeded just before the process was killed. Only retire
+     * its private recovery copy if the destination itself is now a complete Kiri archive. */
+    internal fun completeArchive(file: File, checkActive: () -> Unit): Boolean = try {
+        ZipFile(file).use { zip ->
+            if (zip.size() !in 1..MAX_ENTRIES || zip.getEntry(JSON_ENTRY) == null) return false
+        }
+        decode(file.inputStream().buffered(BUFFER), checkActive) { zip ->
+            zip.chunks(MAX_WALLPAPER, checkActive) { _, _ -> }
+            null
+        } != null
+    } catch (_: IOException) {
+        false
+    }
+
     /** Convenience for small in-memory archives. The Android flows use [readForRestore]. */
     fun read(input: InputStream): Backup? = decode(input, {}) { it.readAtMost(MAX_WALLPAPER) }
 

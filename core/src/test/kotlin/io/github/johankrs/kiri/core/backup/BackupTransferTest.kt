@@ -135,6 +135,40 @@ class BackupTransferTest {
         assertFalse(previous.exists())
     }
 
+    @Test fun cancellationJustBeforePublishingLeavesNoStaleRecoveryFile() = withFiles { archive, previous ->
+        archive.writeText("new")
+        var checks = 0
+        assertFailsWith<CancellationException> {
+            BackupTransfer.replace(archive, previous, { "previous".byteInputStream() }, { error("overwritten") }) {
+                if (++checks == 3) throw CancellationException()
+            }
+        }
+        assertFalse(previous.exists())
+        assertFalse(File(previous.path + ".part").exists())
+    }
+
+    @Test fun recoveryRollsBackToTheLatestCompleteDocumentAfterAnInterruption() = withFiles { archive, previous ->
+        archive.writeText("new")
+        val old = ByteArrayOutputStream().also { BackupFile.write(metadata, it) }.toByteArray()
+        val newer = ByteArrayOutputStream().also {
+            BackupFile.write(Backup(metadata.info, emptyMap(), emptyMap(), wallpaper = Random(17).nextBytes(130_000)), it)
+        }.toByteArray()
+        for (candidate in listOf(newer, newer.copyOf(newer.size - 32), newer.copyOf(89), ByteArray(0))) {
+            previous.writeBytes(old)
+            val destination = ByteArrayOutputStream().apply { write(candidate) }
+            var writes = 0
+            assertFailsWith<IOException> {
+                BackupTransfer.replace(archive, previous, { destination.toByteArray().inputStream() }, {
+                    destination.reset()
+                    if (++writes == 1) throw IOException("ENOSPC")
+                    destination
+                }) {}
+            }
+            assertContentEquals(if (candidate === newer) newer else old, destination.toByteArray())
+            assertFalse(previous.exists())
+        }
+    }
+
     @Test fun failureBeforeTruncationNeverOpensTheDestination() = withFiles { archive, previous ->
         archive.writeText("new")
         assertFailsWith<IOException> {

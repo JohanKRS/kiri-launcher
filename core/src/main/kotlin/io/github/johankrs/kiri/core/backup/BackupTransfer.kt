@@ -67,22 +67,24 @@ object BackupTransfer {
         overwrite: () -> OutputStream,
         checkActive: () -> Unit,
     ) {
-        if (!previous.exists()) {
-            previous.parentFile?.mkdirs()
-            val partial = File(previous.path + ".part")
-            try {
-                read().use { input ->
-                    partial.outputStream().use { output ->
-                        input.transfer(output, checkActive)
-                        output.fd.sync()
-                    }
+        val recovering = previous.exists()
+        previous.parentFile?.mkdirs()
+        val partial = File(previous.path + ".part")
+        try {
+            read().use { input ->
+                partial.outputStream().use { output ->
+                    input.transfer(output, checkActive)
+                    output.fd.sync()
                 }
-                if (partial.length() > 0 && !partial.renameTo(previous)) throw IOException("Could not keep previous file")
-            } finally {
-                partial.delete()
             }
+            // Retry after a crash or provider loss. Keep the private copy if the destination is
+            // incomplete, but never roll back over a newer, valid backup at the same location.
+            val keep = partial.length() > 0 && (!recovering || BackupFile.completeArchive(partial, checkActive))
+            checkActive()
+            if (keep && !partial.renameTo(previous)) throw IOException("Could not keep previous file")
+        } finally {
+            partial.delete()
         }
-        checkActive()
         fun publish(file: File, check: () -> Unit) {
             overwrite().use { copy(file, it, check) }
             read().use { verify(file, it, check) }
