@@ -38,8 +38,8 @@ class DropPage(
     /** With %1$d for how many arrived. */
     val done: String,
     val failed: String,
-    /** When nothing went; without it, [done] says none arrived. */
-    val none: String? = null,
+    /** Shown when every item in a batch fails. */
+    val none: String,
 )
 
 /**
@@ -215,7 +215,7 @@ li{display:flex;align-items:center;gap:12px}img,video{width:64px;height:40px;obj
 <label>${esc(page.choose)}<input id="f" type="file" accept="${kind.accept}"${if (kind.multiple) " multiple" else ""}></label>
 <ul id="l"></ul><div id="s"></div>
 </main><script>
-const T={sending:${js(page.sending)},done:${js(page.done)},failed:${js(page.failed)},none:${js(page.none ?: page.done)}};
+const T={sending:${js(page.sending)},done:${js(page.done)},failed:${js(page.failed)},none:${js(page.none)}};
 const up=location.pathname.replace(/\/$/,'')+'/up';
 document.getElementById('f').addEventListener('change',async e=>{
  const files=[...e.target.files];e.target.value='';let ok=0;const s=document.getElementById('s');s.textContent=T.sending;s.className='';

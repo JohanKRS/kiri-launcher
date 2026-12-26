@@ -10,8 +10,12 @@
     <string name="folder_maps">Mapas</string>
     <string name="folder_productivity">Produtividade</string>
 
-    <string name="folder_apps">%1$s, pasta com %2$d apps</string>
-    <string name="folder_more">mais %1$d</string>
+    <string name="folder_empty">%1$s, pasta vazia</string>
+    <plurals name="folder_apps">
+        <item quantity="one">%1$s, pasta com %2$d app</item>
+        <item quantity="many">%1$s, pasta com %2$d apps</item>
+        <item quantity="other">%1$s, pasta com %2$d apps</item>
+    </plurals>
     <string name="folder_rename_hint">Nome da pasta</string>
 
     <string name="action_rename_folder">Renomear</string>

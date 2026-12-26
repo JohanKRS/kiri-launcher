@@ -11,8 +11,11 @@
     <string name="folder_maps">Maps</string>
     <string name="folder_productivity">Productivity</string>
 
-    <string name="folder_apps">%1$s, folder of %2$d apps</string>
-    <string name="folder_more">%1$d more</string>
+    <string name="folder_empty">%1$s, empty folder</string>
+    <plurals name="folder_apps">
+        <item quantity="one">%1$s, folder of %2$d app</item>
+        <item quantity="other">%1$s, folder of %2$d apps</item>
+    </plurals>
     <string name="folder_rename_hint">Folder name</string>
 
     <string name="action_rename_folder">Rename</string>

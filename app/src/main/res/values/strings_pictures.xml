@@ -68,7 +68,8 @@
     <string name="send_page_intro">Pick pictures on this phone. They go straight to the TV, and nothing is installed.</string>
     <string name="send_page_choose">Choose pictures</string>
     <string name="send_page_sending">Sending…</string>
-    <string name="send_page_done">%1$d sent. You can send more.</string>
+    <string name="send_page_done">Photos sent · %1$d. You can send more.</string>
+    <string name="send_page_none">No photos reached the TV. Try again.</string>
     <string name="send_page_failed">did not go</string>
 
     <!-- How the pictures take turns. -->
@@ -94,7 +95,6 @@
     <string name="rotation_row_off">Your pictures take turns as the wallpaper</string>
     <!-- %1$s is how many pictures ("3 pictures"), %2$s how often ("1 h"). -->
     <string name="rotation_row_on">On. %1$s, every %2$s</string>
-    <string name="rotation_add_photos">Add from your photos</string>
     <string name="rotation_lock">Lock screen</string>
     <string name="rotation_lock_follows">Follows</string>
     <string name="rotation_lock_stays">Stays as it is</string>

@@ -8,7 +8,7 @@
     <string name="pages_add">Add an empty page</string>
     <string name="pages_page">Page %1$d</string>
     <string name="pages_is_main">Page %1$d is the start page</string>
-    <string name="pages_make_main">Make page %1$d the start page</string>
+    <string name="pages_make_main">Start on page %1$d</string>
     <string name="pages_remove">Remove page %1$d</string>
     <string name="pages_ask">Remove this page?</string>
     <string name="pages_ask_note">The apps stay in the drawer.</string>

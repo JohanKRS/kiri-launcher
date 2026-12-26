@@ -86,6 +86,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -373,7 +374,11 @@ internal fun FolderCell(
         modifier.fillMaxWidth()
     }
 
-    val described = stringResource(R.string.folder_apps, name, folder.appKeys.size)
+    val described = if (folder.appKeys.isEmpty()) {
+        stringResource(R.string.folder_empty, name)
+    } else {
+        pluralStringResource(R.plurals.folder_apps, folder.appKeys.size, name, folder.appKeys.size)
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = cellModifier

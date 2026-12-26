@@ -48,7 +48,6 @@
     <string name="backup_save_tv">Saved in Download/Kiri on this device</string>
     <string name="backup_save_needs_password">Choose a password for the keys first</string>
     <string name="backup_saving">Saving…</string>
-    <string name="backup_saved">Backup saved</string>
     <string name="backup_save_failed">The backup could not be saved. Try again, or choose another place.</string>
     <string name="backup_password_lost">The password for the keys got lost along the way. Type it again and save.</string>
 
@@ -95,7 +94,7 @@
         <item quantity="other">Icon packs %s</item>
     </plurals>
     <string name="restore_missing_packs_summary">Their icons come back when you install them</string>
-    <string name="restore_more">%1$s and %2$d more</string>
+    <string name="restore_more">%1$s (+%2$d)</string>
     <string name="restore_wallpaper_note">This will change your Android wallpaper. If Kiri has no copy of the previous image, you will need to choose it again yourself. Turn off Wallpaper to keep the current one.</string>
     <string name="restore_note">Before restoring, Kiri saves how things are now. To undo, use “Go back to how it was”.</string>
     <string name="restore_action">Restore</string>

@@ -67,7 +67,8 @@
     <string name="send_page_intro">Escolha imagens deste celular. Elas vão direto para a TV, sem instalar nada.</string>
     <string name="send_page_choose">Escolher fotos</string>
     <string name="send_page_sending">Enviando…</string>
-    <string name="send_page_done">%1$d enviadas. Dá para mandar mais.</string>
+    <string name="send_page_done">Fotos enviadas · %1$d. Dá para mandar mais.</string>
+    <string name="send_page_none">Nenhuma foto chegou à TV. Tente novamente.</string>
     <string name="send_page_failed">não foi</string>
 
     <string name="rotation_every">Trocar a cada</string>
@@ -91,7 +92,6 @@
     <string name="rotation_title">Rodízio de imagens</string>
     <string name="rotation_row_off">Suas imagens se revezam no papel de parede</string>
     <string name="rotation_row_on">Ligado. %1$s, a cada %2$s</string>
-    <string name="rotation_add_photos">Adicionar das fotos</string>
     <string name="rotation_lock">Tela de bloqueio</string>
     <string name="rotation_lock_follows">Acompanha</string>
     <string name="rotation_lock_stays">Fica como está</string>

@@ -96,6 +96,7 @@ fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit, ki
             choose = stringResource(R.string.send_page_choose),
             sending = stringResource(R.string.send_page_sending),
             done = stringResource(R.string.send_page_done),
+            none = stringResource(R.string.send_page_none),
             failed = stringResource(R.string.send_page_failed),
         )
     }

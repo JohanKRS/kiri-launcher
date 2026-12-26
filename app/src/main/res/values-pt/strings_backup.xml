@@ -48,7 +48,6 @@
     <string name="backup_save_tv">Fica em Download/Kiri neste aparelho</string>
     <string name="backup_save_needs_password">Escolha antes a senha das chaves</string>
     <string name="backup_saving">Salvando…</string>
-    <string name="backup_saved">Backup salvo</string>
     <string name="backup_save_failed">Não deu para salvar o backup. Tente de novo ou escolha outro lugar.</string>
     <string name="backup_password_lost">A senha das chaves se perdeu no caminho. Digite de novo e salve.</string>
 
@@ -98,7 +97,7 @@
         <item quantity="other">Pacotes de ícones %s</item>
     </plurals>
     <string name="restore_missing_packs_summary">Os ícones voltam quando você instalar</string>
-    <string name="restore_more">%1$s e mais %2$d</string>
+    <string name="restore_more">%1$s (+%2$d)</string>
     <string name="restore_wallpaper_note">O papel de parede do Android vai mudar. Se o Kiri não tiver uma cópia da imagem anterior, você precisará escolhê-la de novo. Para manter o fundo atual, desative Papel de parede.</string>
     <string name="restore_note">Antes de restaurar, o Kiri guarda como está agora. Para desfazer, use “Voltar ao que estava antes”.</string>
     <string name="restore_action">Restaurar</string>

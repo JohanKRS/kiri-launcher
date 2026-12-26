@@ -425,7 +425,11 @@ private fun scheduleText(schedule: BackupSchedule): String {
     val hour = hourText(context, schedule.hour)
     return when (schedule.repeat) {
         BackupRepeat.DAILY -> stringResource(R.string.auto_backup_when_daily, hour)
-        BackupRepeat.EVERY_DAYS -> stringResource(R.string.auto_backup_when_days, schedule.everyDays, hour)
+        BackupRepeat.EVERY_DAYS -> stringResource(
+            R.string.auto_backup_when_days,
+            pluralStringResource(R.plurals.auto_backup_days, schedule.everyDays, schedule.everyDays),
+            hour,
+        )
         BackupRepeat.WEEKLY -> {
             val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
             stringResource(R.string.auto_backup_when_weekly, schedule.weekday.getDisplayName(TextStyle.FULL_STANDALONE, locale).let { day ->
@@ -489,7 +493,7 @@ private fun shortPlace(kind: PlaceKind, app: String? = null): String = when (kin
 @Composable
 private fun repeatText(repeat: BackupRepeat, everyDays: Int): String = when (repeat) {
     BackupRepeat.DAILY -> stringResource(R.string.auto_backup_repeat_daily)
-    BackupRepeat.EVERY_DAYS -> stringResource(R.string.auto_backup_repeat_days, everyDays)
+    BackupRepeat.EVERY_DAYS -> stringResource(R.string.auto_backup_repeat_days, pluralStringResource(R.plurals.auto_backup_days, everyDays, everyDays))
     BackupRepeat.WEEKLY -> stringResource(R.string.auto_backup_repeat_weekly)
     BackupRepeat.MONTHLY -> stringResource(R.string.auto_backup_repeat_monthly)
 }

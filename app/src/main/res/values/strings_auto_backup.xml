@@ -11,7 +11,7 @@
     <string name="auto_backup_section_when">When</string>
     <string name="auto_backup_repeat">Repeat</string>
     <string name="auto_backup_repeat_daily">Every day</string>
-    <string name="auto_backup_repeat_days">Every %1$d days</string>
+    <string name="auto_backup_repeat_days">Every %1$s</string>
     <string name="auto_backup_repeat_weekly">Every week</string>
     <string name="auto_backup_repeat_monthly">Every month</string>
     <string name="auto_backup_every">Interval</string>
@@ -61,7 +61,7 @@
     <string name="auto_backup_now_summary">Right now, to the same place, even with no changes</string>
 
     <string name="auto_backup_when_daily">Every day, around %1$s</string>
-    <string name="auto_backup_when_days">Every %1$d days, around %2$s</string>
+    <string name="auto_backup_when_days">Every %1$s, around %2$s</string>
     <string name="auto_backup_when_weekly">Every %1$s, around %2$s</string>
     <string name="auto_backup_when_monthly">Every month on day %1$s, around %2$s</string>
 
