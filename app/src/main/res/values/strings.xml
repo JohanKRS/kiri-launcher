@@ -263,4 +263,15 @@
     <string name="recent_conflict">The layout changed. Undo is no longer available.</string>
     <string name="recent_undone">Restored to its previous position</string>
     <string name="tv_recent_undo">%1$s  ·  Menu or hold OK to undo</string>
+    <string name="tv_reading">Living room readability</string>
+    <string name="tv_reading_summary">App name size, focus contrast and screen margins</string>
+    <string name="tv_reading_type">App names</string>
+    <string name="tv_reading_margin">Margin per edge</string>
+    <string name="tv_reading_contrast">High contrast</string>
+    <string name="tv_reading_contrast_note">Add a dark background to names and a two-tone outline to the selected card.</string>
+    <string name="tv_reading_apply">Apply to this TV</string>
+    <string name="tv_reading_cancel">Cancel</string>
+    <string name="tv_reading_defaults">Preview defaults</string>
+    <string name="tv_reading_compare">Check the outline on both light and dark cards. Back discards these changes.</string>
+    <string name="tv_reading_sample">App name</string>
 </resources>

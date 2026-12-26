@@ -15,6 +15,12 @@ import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.tv.TvHome
 import io.github.johankrs.kiri.ui.tv.TvHomeActions
 import io.github.johankrs.kiri.ui.tv.TvUndo
+import io.github.johankrs.kiri.ui.tv.TvHomePreview
+import io.github.johankrs.kiri.ui.settings.TvReadingScreen
+import io.github.johankrs.kiri.ui.theme.kiriSheet
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -92,6 +98,64 @@ class GradeTvTest {
         regra.waitForIdle()
         regra.onNodeWithContentDescription("Canal 002, App").assertIsSelected().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf("Canal 002"), abertos)
+    }
+
+    @Test fun leituraRespeitaAEscolhaAntesDeGravar() {
+        var gravado: TvReading? = null
+        var cancelado = false
+        val app = AppEntry("kiri", "kiri.Main", "Programação de esportes ao vivo")
+        val item = TvItem.App(app.key)
+        regra.setContent {
+            KiriTheme(dark = true) {
+                Box(Modifier.fillMaxSize().kiriSheet()) {
+                    TvReadingScreen(TvReading(), app.label, { cancelado = true }, { gravado = it }) { draft, modifier ->
+                        val tv = TvSettings(
+                            look = TvLook(reading = draft, wallpaper = TvWallpaper.AURORA),
+                            home = TvHomeItems(listOf(item)), widgets = TvWidgets.NONE,
+                            banners = mapOf(item.key to TvBanner.Kiri),
+                        )
+                        TvHomePreview(listOf(app), emptyList(), tv, null, { null }, modifier)
+                    }
+                }
+            }
+        }
+        regra.onNodeWithContentDescription("Aumentar Nomes dos apps").performSemanticsAction(SemanticsActions.OnClick)
+        regra.onNodeWithText("Alto contraste").performSemanticsAction(SemanticsActions.OnClick)
+        regra.onNodeWithContentDescription("Aumentar Margem em cada borda").performSemanticsAction(SemanticsActions.OnClick)
+        capturar("tv-leitura")
+        assertNull(gravado)
+        regra.onNodeWithText("Ver padrão").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        regra.onNodeWithText("100%").assertExists()
+        regra.onNodeWithText("Cancelar").performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(cancelado)
+        assertNull(gravado)
+        regra.onNodeWithText("Alto contraste").performSemanticsAction(SemanticsActions.OnClick)
+        regra.onNodeWithText("Aplicar nesta TV").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(TvReading(contrast = true), gravado)
+    }
+
+    @Test fun leituraMaximaNaoCortaOsExtremosNemMudaAAcaoDoControle() {
+        carregar(20, casa = true)
+        regra.runOnIdle {
+            tela.value = tela.value.copy(look = TvLook(
+                arrangement = TvArrangement.CAROUSEL, align = TvAlign.SPREAD,
+                wallpaper = TvWallpaper.AURORA, reading = TvReading(3, true, 5),
+                bannerSize = 5, focusZoom = 7, focusRing = 0, carouselHeight = 1,
+            ))
+        }
+        regra.mainClock.advanceTimeBy(1000)
+        capturar("tv-leitura-inicio")
+        repeat(19) { tecla(KEYCODE_DPAD_RIGHT) }
+        regra.mainClock.advanceTimeBy(1000)
+        capturar("tv-leitura-fim")
+        regra.onNodeWithContentDescription("Canal 020, App").assertIsSelected()
+        tecla(KEYCODE_DPAD_RIGHT)
+        regra.mainClock.advanceTimeBy(1000)
+        regra.onNodeWithContentDescription("Todos os apps").assertIsSelected()
+        capturar("tv-leitura-extremo")
+        tecla(KEYCODE_DPAD_LEFT)
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 020"), abertos)
     }
 
     @Test fun leitorIdentificaEntradaESelecionaNaGrade() {

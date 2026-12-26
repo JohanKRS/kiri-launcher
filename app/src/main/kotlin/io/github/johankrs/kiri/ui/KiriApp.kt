@@ -194,6 +194,7 @@ import io.github.johankrs.kiri.ui.settings.TvSendScreen
 import io.github.johankrs.kiri.ui.settings.TvVideoScreen
 import io.github.johankrs.kiri.ui.settings.everyName
 import io.github.johankrs.kiri.ui.settings.TvScreenSettings
+import io.github.johankrs.kiri.ui.settings.TvReadingScreen
 import io.github.johankrs.kiri.ui.settings.TypographyScreen
 import io.github.johankrs.kiri.ui.settings.LiveWallpaperScreen
 import io.github.johankrs.kiri.ui.settings.WallpaperScreen
@@ -278,6 +279,7 @@ private enum class Screen {
     /** When and where Kiri saves a backup by itself. */
     BACKUP_AUTO,
     TV_SCREEN_SETTINGS,
+    TV_READING,
 
     /** The person's pictures on the TV, which take turns as its wallpaper. */
     TV_ALBUM,
@@ -1622,6 +1624,7 @@ fun KiriApp(
                                 (targetState == Screen.WIDGETS && initialState == Screen.WIDGET_SETTINGS) ||
                                 (targetState == Screen.BACKUP && initialState == Screen.BACKUP_RESTORE) ||
                                 (targetState == Screen.BACKUP && initialState == Screen.BACKUP_AUTO) ||
+                                (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_READING) ||
                                 (targetState == Screen.TV_SCREEN_SETTINGS && initialState == Screen.TV_ALBUM) ||
                                 (targetState == Screen.TV_ALBUM && initialState == Screen.TV_PICTURE) ||
                                 (targetState == Screen.TV_ALBUM && initialState == Screen.TV_SEND) ||
@@ -1691,7 +1694,27 @@ fun KiriApp(
                                 },
                             )
 
+                            Screen.TV_READING -> TvReadingScreen(
+                                initial = loaded.tv.look.reading,
+                                longestName = remember(shownApps) { shownApps.maxByOrNull { it.label.length }?.label },
+                                onBack = pop,
+                                onSave = { reading ->
+                                    scope.launch { settings.setTvLook(loaded.tv.look.copy(reading = reading)) }
+                                    pop()
+                                },
+                            ) { reading, modifier ->
+                                TvHomePreview(
+                                    apps = shownApps,
+                                    inputs = inputs,
+                                    tv = loaded.tv.copy(look = loaded.tv.look.copy(reading = reading)),
+                                    repository = repository,
+                                    marketRows = tvMarketRows,
+                                    modifier = modifier,
+                                )
+                            }
+
                             Screen.TV_SCREEN_SETTINGS -> TvScreenSettings(
+                                onOpenReading = { push(Screen.TV_READING) },
                                 look = loaded.tv.look,
                                 onChange = { look -> scope.launch { settings.setTvLook(look) } },
                                 widgets = loaded.tv.widgets,

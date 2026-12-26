@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,6 +92,7 @@ import io.github.johankrs.kiri.core.tv.TvFocus
 import io.github.johankrs.kiri.core.tv.TvHomeItems
 import io.github.johankrs.kiri.core.tv.TvItem
 import io.github.johankrs.kiri.core.tv.TvLook
+import io.github.johankrs.kiri.core.tv.TvReading
 import io.github.johankrs.kiri.core.tv.TvNameShow
 import io.github.johankrs.kiri.core.tv.TvPlacement
 import io.github.johankrs.kiri.core.tv.TvSettings
@@ -485,9 +487,9 @@ fun TvHome(
             .focusProperties { canFocus = active && !outOfSight() }
             .focusable(),
     ) {
-        val density = LocalDensity.current
-        val units = remember(maxWidth, density) { TvUnits(maxWidth / TvArrange.WIDTH, density) }
-        val screenH = maxHeight / units.unit
+        val units = readingUnits(tv.look.reading)
+        val screenH = maxHeight / (maxWidth / TvArrange.WIDTH)
+        val safeArea = Modifier.padding(horizontal = maxWidth * tv.look.reading.inset, vertical = maxHeight * tv.look.reading.inset)
         val withWidgets = widgets.list.isNotEmpty()
         val placement = remember(shown.size, look, focusIndex, screenH, resetTick, withWidgets) {
             TvArrange.place(shown.size, look, screenH, focusIndex, scroll[0], withWidgets).also { scroll[0] = it.scroll }
@@ -495,7 +497,10 @@ fun TvHome(
         val widgetBoxes = remember(widgets, look) { TvArrange.widgets(widgets.list.map { it.width }, look.align, look.arrangement) }
 
         // Where a box of the screen is, in pixels: an app opens from its banner.
-        fun pixels(box: TvBox?): Rect? = box?.let { Rect(units.px(it.left), units.px(it.top), units.px(it.right), units.px(it.bottom)) }
+        val origin = Offset(constraints.maxWidth * look.reading.inset, constraints.maxHeight * look.reading.inset)
+        fun pixels(box: TvBox?): Rect? = box?.let {
+            Rect(units.px(it.left), units.px(it.top), units.px(it.right), units.px(it.bottom)).translate(origin)
+        }
 
         // What each key does, as things are now. [from] is where the item is on the screen.
         fun activate(item: TvShown, from: TvBox?) {
@@ -546,7 +551,9 @@ fun TvHome(
             return tile.copy(top = tile.top + ALL_TOP - moved)
         }
 
-        val allPlaced = remember(allShown) { TvAllPlacement.place(allShown.first.size, allShown.second.size) }
+        val allPlaced = remember(allShown.first.size, allShown.second.size, look.reading.size) {
+            TvAllPlacement.place(allShown.first.size, allShown.second.size, look.reading)
+        }
 
         fun useBanner(index: Int, more: Boolean) {
             if (!active || layer != TvLayer.HOME || moving != null) return
@@ -732,7 +739,7 @@ fun TvHome(
             // "All apps" covers the home screen, which fades out under it.
             val homeAway by animateFloatAsState(if (allOpen) 1f else 0f, tween(220), label = "homeAway")
             if (homeAway < 1f) {
-                Box(Modifier.fillMaxSize().tvLayer(active && layer == TvLayer.HOME).graphicsLayer { alpha = 1f - homeAway }) {
+                Box(Modifier.fillMaxSize().then(safeArea).tvLayer(active && layer == TvLayer.HOME).graphicsLayer { alpha = 1f - homeAway }) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME
                     CompositionLocalProvider(LocalBackdrop provides frost) {
                         // Faded back as a whole while the screen rests; drawn once, only its opacity changes.
@@ -786,6 +793,7 @@ fun TvHome(
                     TvAllApps(
                         all = allList,
                         placed = allPlaced,
+                        safeArea = safeArea,
                         scrollFocus = allFocus,
                         onItem = ::useAll,
                         onFocus = ::selectAll,
@@ -801,185 +809,187 @@ fun TvHome(
                     )
                 }
             }
-            val openMenu = menu
-            val undoEntry = if (undo != null && openMenu != null) {
-                MenuEntry("undo", stringResource(R.string.action_undo), TvIcons.UNDO) {
-                    closeMenu()
-                    undoLast()
-                }
-            } else null
-            val menuWidget = openMenu?.let { widgets.byKey(it.key) }
-            if (openMenu != null && menuWidget != null) {
-                val kind = menuWidget.kind
-                val name = widgetName(kind)
-                val entries = buildList {
-                    add(MenuEntry("move", stringResource(R.string.tv_menu_move), TvIcons.MOVE) {
+            Box(Modifier.fillMaxSize().zIndex(30f).then(safeArea)) {
+                val openMenu = menu
+                val undoEntry = if (undo != null && openMenu != null) {
+                    MenuEntry("undo", stringResource(R.string.action_undo), TvIcons.UNDO) {
                         closeMenu()
-                        moving = menuWidget.key
-                        say(context.getString(R.string.tv_toast_widget_moving))
-                    })
-                    // It stays open: the widget grows behind it, and OK again goes on.
-                    add(MenuEntry("size", stringResource(R.string.tv_menu_size, widgetSizeName(menuWidget.size)), TvIcons.SIZE) {
-                        changeWidgets { it.grown(kind) }
-                    })
-                    if (kind == TvWidgetKind.MARKET) {
-                        add(MenuEntry("settings", stringResource(R.string.tv_menu_widget_settings), TvIcons.SLIDERS) {
-                            closeMenu()
-                            actions.openWidgetSettings(kind)
-                        })
+                        undoLast()
                     }
-                    add(MenuEntry("remove", stringResource(R.string.tv_menu_remove), TvIcons.REMOVE) {
-                        closeMenu()
-                        val at = widgets.list.indexOf(menuWidget)
-                        val rest = widgets.without(kind).list
-                        widgetFocus = rest.getOrNull(at)?.key ?: rest.lastOrNull()?.key
-                        if (widgetFocus == null) focusKey = shown.firstOrNull()?.key
-                        changeWidgets { it.without(kind) }
-                        say(context.getString(R.string.tv_toast_widget_removed, name))
-                    })
-                    if (widgets.missing.isNotEmpty()) {
-                        add(MenuEntry("add", stringResource(R.string.tv_menu_add_widget), TvIcons.PLUS) {
-                            menu = MenuOpen(ADD_WIDGET, TvLayer.HOME, openMenu.anchor)
-                        })
-                    }
-                    if (undoEntry != null) add(undoEntry)
-                }
-                TvMenu(
-                    open = openMenu,
-                    title = name,
-                    subtitle = stringResource(R.string.tv_kind_widget),
-                    badge = { WidgetBadge(kind, units.dp(64f)) },
-                    entries = entries,
-                    quick = emptyList(),
-                    screenH = screenH,
-                    onKeys = { keys.panel = it },
-                    // Beside the widget as it is now: it may have just grown.
-                    anchor = widgetBoxes.getOrNull(widgets.list.indexOf(menuWidget)) ?: openMenu.anchor,
-                )
-            } else if (openMenu != null && openMenu.key == ADD_WIDGET) {
-                val entries = widgets.missing.map { kind ->
+                } else null
+                val menuWidget = openMenu?.let { widgets.byKey(it.key) }
+                if (openMenu != null && menuWidget != null) {
+                    val kind = menuWidget.kind
                     val name = widgetName(kind)
-                    MenuEntry("add:${kind.key}", name, TvIcons.PLUS) {
-                        closeMenu()
-                        changeWidgets { it.with(kind, 0) }
-                        widgetFocus = TvWidget(kind).key
-                        say(context.getString(R.string.tv_toast_added, name))
-                    }
-                }
-                if (entries.isEmpty()) {
-                    LaunchedEffect(openMenu) { closeMenu() }
-                } else {
-                    TvMenu(
-                        open = openMenu,
-                        title = stringResource(R.string.tv_menu_add_widget),
-                        subtitle = stringResource(R.string.tv_add_widget_caption),
-                        badge = null,
-                        entries = entries,
-                        quick = emptyList(),
-                        screenH = screenH,
-                        onKeys = { keys.panel = it },
-                    )
-                }
-            } else if (openMenu != null) {
-                val item = (shown + allList).firstOrNull { it.key == openMenu.key }
-                if (item == null) {
-                    LaunchedEffect(openMenu) { closeMenu() }
-                } else {
-                    val onHomeNow = item.item != null && item.item in home
                     val entries = buildList {
-                        if (openMenu.from == TvLayer.HOME) {
-                            add(MenuEntry("move", stringResource(R.string.tv_menu_move), TvIcons.MOVE) {
+                        add(MenuEntry("move", stringResource(R.string.tv_menu_move), TvIcons.MOVE) {
+                            closeMenu()
+                            moving = menuWidget.key
+                            say(context.getString(R.string.tv_toast_widget_moving))
+                        })
+                        // It stays open: the widget grows behind it, and OK again goes on.
+                        add(MenuEntry("size", stringResource(R.string.tv_menu_size, widgetSizeName(menuWidget.size)), TvIcons.SIZE) {
+                            changeWidgets { it.grown(kind) }
+                        })
+                        if (kind == TvWidgetKind.MARKET) {
+                            add(MenuEntry("settings", stringResource(R.string.tv_menu_widget_settings), TvIcons.SLIDERS) {
                                 closeMenu()
-                                moving = item.key
-                                say(context.getString(R.string.tv_toast_moving))
-                            })
-                            add(MenuEntry("edit", stringResource(R.string.tv_menu_edit), TvIcons.EDIT) { openEditor(item.key, TvLayer.HOME) })
-                        }
-                        if (onHomeNow) {
-                            add(MenuEntry("remove", stringResource(R.string.tv_menu_remove), TvIcons.REMOVE) {
-                                closeMenu()
-                                val at = shown.indexOfFirst { it.key == item.key }
-                                item.item?.let { gone -> changeHome { it.without(gone) } }
-                                if (openMenu.from == TvLayer.HOME) focusKey = shown.getOrNull(at + 1)?.key
-                                say(context.getString(R.string.tv_toast_removed, item.name))
-                            })
-                        } else {
-                            add(MenuEntry("add", stringResource(R.string.tv_menu_add), TvIcons.ADD_HOME) {
-                                closeMenu()
-                                item.item?.let { added -> changeHome { it.with(added) } }
-                                say(context.getString(R.string.tv_toast_added, item.name))
+                                actions.openWidgetSettings(kind)
                             })
                         }
-                        if (openMenu.from == TvLayer.ALL) {
-                            add(MenuEntry("edit", stringResource(R.string.tv_menu_edit), TvIcons.EDIT) { openEditor(item.key, TvLayer.ALL) })
-                        }
-                        if (item.app != null) {
-                            add(MenuEntry("hide", stringResource(R.string.action_hide_app), TvIcons.HIDE) {
-                                closeMenu()
-                                val at = shown.indexOfFirst { it.key == item.key }
-                                actions.hide(item.app)
-                                if (openMenu.from == TvLayer.HOME) focusKey = shown.getOrNull(at + 1)?.key
-                                say(context.getString(R.string.tv_toast_hidden, item.name))
+                        add(MenuEntry("remove", stringResource(R.string.tv_menu_remove), TvIcons.REMOVE) {
+                            closeMenu()
+                            val at = widgets.list.indexOf(menuWidget)
+                            val rest = widgets.without(kind).list
+                            widgetFocus = rest.getOrNull(at)?.key ?: rest.lastOrNull()?.key
+                            if (widgetFocus == null) focusKey = shown.firstOrNull()?.key
+                            changeWidgets { it.without(kind) }
+                            say(context.getString(R.string.tv_toast_widget_removed, name))
+                        })
+                        if (widgets.missing.isNotEmpty()) {
+                            add(MenuEntry("add", stringResource(R.string.tv_menu_add_widget), TvIcons.PLUS) {
+                                menu = MenuOpen(ADD_WIDGET, TvLayer.HOME, openMenu.anchor)
                             })
                         }
                         if (undoEntry != null) add(undoEntry)
                     }
-                    val quick = if (item.app == null) {
-                        emptyList()
-                    } else {
-                        buildList {
-                            add(MenuEntry("info", stringResource(R.string.tv_menu_info), TvIcons.INFO) {
-                                closeMenu()
-                                actions.info(item.app)
-                            })
-                            add(MenuEntry("store", stringResource(R.string.tv_menu_store), TvIcons.STORE) {
-                                closeMenu()
-                                actions.store(item.app)
-                            })
-                            if (actions.canUninstall(item.app)) {
-                                add(MenuEntry("uninstall", stringResource(R.string.action_uninstall), TvIcons.TRASH) {
-                                    closeMenu()
-                                    actions.uninstall(item.app)
-                                })
-                            }
-                        }
-                    }
-                    val subtitle = item.input?.let { stringResource(R.string.tv_kind_input, it.ownName) } ?: stringResource(R.string.tv_kind_app)
                     TvMenu(
                         open = openMenu,
-                        title = item.name,
-                        subtitle = subtitle,
-                        badge = { TvBannerFace(item.art, units.dp(64f), repository, corner = likeBanners(units.dp(7f))) },
+                        title = name,
+                        subtitle = stringResource(R.string.tv_kind_widget),
+                        badge = { WidgetBadge(kind, units.dp(64f)) },
                         entries = entries,
-                        quick = quick,
+                        quick = emptyList(),
                         screenH = screenH,
                         onKeys = { keys.panel = it },
+                        // Beside the widget as it is now: it may have just grown.
+                        anchor = widgetBoxes.getOrNull(widgets.list.indexOf(menuWidget)) ?: openMenu.anchor,
                     )
+                } else if (openMenu != null && openMenu.key == ADD_WIDGET) {
+                    val entries = widgets.missing.map { kind ->
+                        val name = widgetName(kind)
+                        MenuEntry("add:${kind.key}", name, TvIcons.PLUS) {
+                            closeMenu()
+                            changeWidgets { it.with(kind, 0) }
+                            widgetFocus = TvWidget(kind).key
+                            say(context.getString(R.string.tv_toast_added, name))
+                        }
+                    }
+                    if (entries.isEmpty()) {
+                        LaunchedEffect(openMenu) { closeMenu() }
+                    } else {
+                        TvMenu(
+                            open = openMenu,
+                            title = stringResource(R.string.tv_menu_add_widget),
+                            subtitle = stringResource(R.string.tv_add_widget_caption),
+                            badge = null,
+                            entries = entries,
+                            quick = emptyList(),
+                            screenH = screenH,
+                            onKeys = { keys.panel = it },
+                        )
+                    }
+                } else if (openMenu != null) {
+                    val item = (shown + allList).firstOrNull { it.key == openMenu.key }
+                    if (item == null) {
+                        LaunchedEffect(openMenu) { closeMenu() }
+                    } else {
+                        val onHomeNow = item.item != null && item.item in home
+                        val entries = buildList {
+                            if (openMenu.from == TvLayer.HOME) {
+                                add(MenuEntry("move", stringResource(R.string.tv_menu_move), TvIcons.MOVE) {
+                                    closeMenu()
+                                    moving = item.key
+                                    say(context.getString(R.string.tv_toast_moving))
+                                })
+                                add(MenuEntry("edit", stringResource(R.string.tv_menu_edit), TvIcons.EDIT) { openEditor(item.key, TvLayer.HOME) })
+                            }
+                            if (onHomeNow) {
+                                add(MenuEntry("remove", stringResource(R.string.tv_menu_remove), TvIcons.REMOVE) {
+                                    closeMenu()
+                                    val at = shown.indexOfFirst { it.key == item.key }
+                                    item.item?.let { gone -> changeHome { it.without(gone) } }
+                                    if (openMenu.from == TvLayer.HOME) focusKey = shown.getOrNull(at + 1)?.key
+                                    say(context.getString(R.string.tv_toast_removed, item.name))
+                                })
+                            } else {
+                                add(MenuEntry("add", stringResource(R.string.tv_menu_add), TvIcons.ADD_HOME) {
+                                    closeMenu()
+                                    item.item?.let { added -> changeHome { it.with(added) } }
+                                    say(context.getString(R.string.tv_toast_added, item.name))
+                                })
+                            }
+                            if (openMenu.from == TvLayer.ALL) {
+                                add(MenuEntry("edit", stringResource(R.string.tv_menu_edit), TvIcons.EDIT) { openEditor(item.key, TvLayer.ALL) })
+                            }
+                            if (item.app != null) {
+                                add(MenuEntry("hide", stringResource(R.string.action_hide_app), TvIcons.HIDE) {
+                                    closeMenu()
+                                    val at = shown.indexOfFirst { it.key == item.key }
+                                    actions.hide(item.app)
+                                    if (openMenu.from == TvLayer.HOME) focusKey = shown.getOrNull(at + 1)?.key
+                                    say(context.getString(R.string.tv_toast_hidden, item.name))
+                                })
+                            }
+                            if (undoEntry != null) add(undoEntry)
+                        }
+                        val quick = if (item.app == null) {
+                            emptyList()
+                        } else {
+                            buildList {
+                                add(MenuEntry("info", stringResource(R.string.tv_menu_info), TvIcons.INFO) {
+                                    closeMenu()
+                                    actions.info(item.app)
+                                })
+                                add(MenuEntry("store", stringResource(R.string.tv_menu_store), TvIcons.STORE) {
+                                    closeMenu()
+                                    actions.store(item.app)
+                                })
+                                if (actions.canUninstall(item.app)) {
+                                    add(MenuEntry("uninstall", stringResource(R.string.action_uninstall), TvIcons.TRASH) {
+                                        closeMenu()
+                                        actions.uninstall(item.app)
+                                    })
+                                }
+                            }
+                        }
+                        val subtitle = item.input?.let { stringResource(R.string.tv_kind_input, it.ownName) } ?: stringResource(R.string.tv_kind_app)
+                        TvMenu(
+                            open = openMenu,
+                            title = item.name,
+                            subtitle = subtitle,
+                            badge = { TvBannerFace(item.art, units.dp(64f), repository, corner = likeBanners(units.dp(7f))) },
+                            entries = entries,
+                            quick = quick,
+                            screenH = screenH,
+                            onKeys = { keys.panel = it },
+                        )
+                    }
                 }
-            }
-            val openEditor = editor
-            if (openEditor != null) {
-                val item = (shown + allList).firstOrNull { it.key == openEditor.key }
-                if (item?.item == null) {
-                    LaunchedEffect(openEditor) { closeEditor() }
-                } else {
-                    TvBannerEditor(
-                        open = openEditor,
-                        item = item,
-                        banner = tv.bannerOf(item.item),
-                        screenH = screenH,
-                        repository = repository,
-                        actions = actions,
-                        rootFocus = rootFocus,
-                        onClose = { closeEditor() },
-                        onKeys = { keys.panel = it },
-                    )
+                val openEditor = editor
+                if (openEditor != null) {
+                    val item = (shown + allList).firstOrNull { it.key == openEditor.key }
+                    if (item?.item == null) {
+                        LaunchedEffect(openEditor) { closeEditor() }
+                    } else {
+                        TvBannerEditor(
+                            open = openEditor,
+                            item = item,
+                            banner = tv.bannerOf(item.item),
+                            screenH = screenH,
+                            repository = repository,
+                            actions = actions,
+                            rootFocus = rootFocus,
+                            onClose = { closeEditor() },
+                            onKeys = { keys.panel = it },
+                        )
+                    }
                 }
+                if (canUndo && toast == null) {
+                    val result = stringResource(if (undo.hidden) R.string.recent_hidden else R.string.recent_removed)
+                    ToastPill(stringResource(R.string.tv_recent_undo, result), ::undoLast)
+                } else ToastPill(toast?.text)
             }
-            if (canUndo && toast == null) {
-                val result = stringResource(if (undo.hidden) R.string.recent_hidden else R.string.recent_removed)
-                ToastPill(stringResource(R.string.tv_recent_undo, result), ::undoLast)
-            } else ToastPill(toast?.text)
         }
     }
 }
@@ -1139,7 +1149,7 @@ private fun BannerSlot(
                         drawContent()
                         // Over the banner, a little into its edge (see RING_INTO).
                         if (r > 0f && line > 0f) {
-                            focusRing(ringColor.copy(alpha = ringColor.alpha * r), size, corner, line, units.px(RING_INTO))
+                            focusRing(ringColor.copy(alpha = ringColor.alpha * r), size, corner, line, units.px(RING_INTO), units.reading.contrast)
                         }
                     }
                 },
@@ -1183,9 +1193,9 @@ private fun BannerSlot(
                 style = TextStyle(
                     fontFamily = TvFont,
                     fontWeight = FontWeight(500),
-                    fontSize = units.sp(if (focused && carousel) 16f else 14f),
-                    lineHeight = units.sp(17f),
-                    color = ink,
+                    fontSize = units.label(if (focused && carousel) 16f else 14f),
+                    lineHeight = units.label(17f),
+                    color = if (units.reading.contrast) Color.White else ink,
                     textAlign = TextAlign.Center,
                     shadow = if (ink == Color.White) Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, units.px(1f)), units.px(4f)) else null,
                 ),
@@ -1196,7 +1206,13 @@ private fun BannerSlot(
                     .graphicsLayer {
                         alpha = nameSeen.value
                         translationY = units.px(bh + TvArrange.NAME_GAP + nameShift.value - 4f * (1f - nameSeen.value))
-                    },
+                    }
+                    .then(
+                        if (units.reading.contrast) Modifier
+                            .background(Color(0xD90D1519), RoundedCornerShape(units.dp(6f)))
+                            .padding(horizontal = units.dp(6f))
+                        else Modifier,
+                    ),
             )
         }
     }
@@ -1442,10 +1458,17 @@ internal fun Modifier.focusLight(on: Boolean, shape: RoundedCornerShape): Modifi
     return drawBehind {
         if (lit > 0f) {
             val outline = shape.createOutline(size, layoutDirection, this)
-            if (outline is androidx.compose.ui.graphics.Outline.Rounded) {
+            if (outline is androidx.compose.ui.graphics.Outline.Rectangle) {
+                drawRect(Color.White.copy(alpha = 0.17f * lit))
+                if (units.reading.contrast) drawRect(Color.Black.copy(alpha = lit), style = Stroke(units.px(9f)))
+                drawRect(Color.White.copy(alpha = lit), style = Stroke(units.px(if (units.reading.contrast) 5f else 3f)))
+            } else if (outline is androidx.compose.ui.graphics.Outline.Rounded) {
                 val path = androidx.compose.ui.graphics.Path().apply { addRoundRect(outline.roundRect) }
                 drawPath(path, Color.White.copy(alpha = 0.17f * lit))
-                drawPath(path, Color.White.copy(alpha = 0.8f * lit), style = Stroke(units.px(1.5f) * 2f))
+                if (units.reading.contrast) {
+                    drawPath(path, Color.Black.copy(alpha = lit), style = Stroke(units.px(9f)))
+                    drawPath(path, Color.White.copy(alpha = lit), style = Stroke(units.px(5f)))
+                } else drawPath(path, Color.White.copy(alpha = 0.8f * lit), style = Stroke(units.px(1.5f) * 2f))
             }
         }
     }
@@ -1457,6 +1480,7 @@ internal fun Modifier.focusLight(on: Boolean, shape: RoundedCornerShape): Modifi
 private fun TvAllApps(
     all: List<TvShown>,
     placed: TvAllPlacement,
+    safeArea: Modifier,
     scrollFocus: Int,
     onItem: (Int, Boolean) -> Unit,
     onFocus: (Int) -> Unit,
@@ -1490,6 +1514,7 @@ private fun TvAllApps(
                 scaleY = s
             }
             .background(Color(0xE6142229))
+            .then(safeArea)
             .semantics {
                 scrollToIndex { index ->
                     if (jumping != null || index !in all.indices) false else {
@@ -1597,7 +1622,7 @@ private fun AllTile(
             item.name,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = TvFont, fontSize = units.sp(13f), color = Color.White, textAlign = TextAlign.Center),
+            style = TextStyle(fontFamily = TvFont, fontSize = units.label(13f), color = Color.White, textAlign = TextAlign.Center),
             modifier = Modifier
                 .offset(units.dp(pad), units.dp(pad + TvArrange.heightOf(bannerW) + 6f))
                 .width(units.dp(bannerW)),
@@ -1648,9 +1673,9 @@ fun TvHomePreview(
     // The glass in it shows the wallpaper blurred as on the TV, laid over the preview alone.
     val frost = remember { Backdrop() }
     BoxWithConstraints(modifier.clearAndSetSemantics { }.frostOver(frost)) {
-        val density = LocalDensity.current
-        val units = remember(maxWidth, density) { TvUnits(maxWidth / TvArrange.WIDTH, density) }
-        val screenH = maxHeight / units.unit
+        val units = readingUnits(tv.look.reading)
+        val screenH = maxHeight / (maxWidth / TvArrange.WIDTH)
+        val safeArea = Modifier.padding(horizontal = maxWidth * tv.look.reading.inset, vertical = maxHeight * tv.look.reading.inset)
         val widgets = tv.widgets.list
         val placement = remember(shown.size, tv.look, screenH, widgets.isNotEmpty()) {
             TvArrange.place(shown.size, tv.look, screenH, 0, 0f, withWidgets = widgets.isNotEmpty())
@@ -1665,9 +1690,20 @@ fun TvHomePreview(
         ) {
             // The TV's own wallpaper is not behind a preview: glass in it is only tinted then.
             TvBackdrop(tv.look, running = false, small = true, frost = frost)
-            TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository, screenH = screenH)
-            TvWidgetsBand(widgets, widgetBoxes, focused = null, moving = null, marketRows = marketRows, shadow = tv.look.shadowAmount)
-            TopBar(gearFocused = false, showClock = !tv.widgets.has(TvWidgetKind.CLOCK))
+            Box(Modifier.fillMaxSize().then(safeArea)) {
+                TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository, screenH = screenH)
+                TvWidgetsBand(widgets, widgetBoxes, focused = null, moving = null, marketRows = marketRows, shadow = tv.look.shadowAmount)
+                TopBar(gearFocused = false, showClock = !tv.widgets.has(TvWidgetKind.CLOCK))
+            }
         }
+    }
+}
+
+/** Lay out directly in the usable pixels. The wallpaper and full-screen shades stay edge to edge. */
+@Composable
+private fun BoxWithConstraintsScope.readingUnits(reading: TvReading): TvUnits {
+    val density = LocalDensity.current
+    return remember(maxWidth, density, reading) {
+        TvUnits(maxWidth * (1f - 2f * reading.inset) / TvArrange.WIDTH, density, reading)
     }
 }

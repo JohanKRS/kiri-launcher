@@ -71,6 +71,7 @@ fun TvScreenSettings(
     onWidgets: (TvWidgets) -> Unit,
     rotation: RotationLook,
     onRotation: (RotationLook) -> Unit,
+    onOpenReading: () -> Unit,
     onOpenPictures: () -> Unit,
     onOpenVideo: () -> Unit,
     onBack: () -> Unit,
@@ -117,6 +118,7 @@ fun TvScreenSettings(
             changeWidgets = changeWidgets,
             rotation = rotationDraft,
             changeRotation = changeRotation,
+            onOpenReading = onOpenReading,
             onOpenPictures = onOpenPictures,
             onOpenVideo = onOpenVideo,
             first = first,
@@ -176,6 +178,7 @@ private fun TvLookControls(
     changeWidgets: (TvWidgets) -> Unit,
     rotation: RotationLook,
     changeRotation: (RotationLook) -> Unit,
+    onOpenReading: () -> Unit,
     onOpenPictures: () -> Unit,
     onOpenVideo: () -> Unit,
     first: FocusRequester,
@@ -196,6 +199,12 @@ private fun TvLookControls(
                 name = { arrangementName(it) },
                 onPick = { change(look.copy(arrangement = it)) },
                 focus = first,
+            )
+            SettingsLinkRow(
+                title = stringResource(R.string.tv_reading),
+                summary = stringResource(R.string.tv_reading_summary),
+                onClick = onOpenReading,
+                modifier = Modifier.fillMaxWidth(),
             )
             Named(
                 label = stringResource(R.string.tv_look_align),

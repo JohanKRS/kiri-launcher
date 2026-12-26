@@ -260,4 +260,15 @@
     <string name="recent_conflict">A organização mudou. Já não é possível desfazer.</string>
     <string name="recent_undone">Item recuperado na posição anterior</string>
     <string name="tv_recent_undo">%1$s  ·  Menu ou segure OK para desfazer</string>
+    <string name="tv_reading">Leitura na sala</string>
+    <string name="tv_reading_summary">Tamanho dos nomes, contraste do foco e margens da tela</string>
+    <string name="tv_reading_type">Nomes dos apps</string>
+    <string name="tv_reading_margin">Margem em cada borda</string>
+    <string name="tv_reading_contrast">Alto contraste</string>
+    <string name="tv_reading_contrast_note">Adiciona fundo escuro aos nomes e contorno duplo ao cartão selecionado.</string>
+    <string name="tv_reading_apply">Aplicar nesta TV</string>
+    <string name="tv_reading_cancel">Cancelar</string>
+    <string name="tv_reading_defaults">Ver padrão</string>
+    <string name="tv_reading_compare">Confira o contorno nos cartões claro e escuro. Voltar descarta os ajustes.</string>
+    <string name="tv_reading_sample">Nome do app</string>
 </resources>

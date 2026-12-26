@@ -159,7 +159,8 @@ object TvArrange {
     ): TvPlacement {
         val bw = look.bannerWidthDp
         val bh = heightOf(bw)
-        val nameRoom = if (look.names == TvNameShow.NEVER) 0f else NAME_ROOM
+        val nameRoom = if (look.names == TvNameShow.NEVER) 0f else
+            NAME_ROOM + ceil(CAROUSEL_NAME_LINE * (look.reading.textScale - 1f))
         val focused = focus.coerceIn(0, max(0, count - 1))
         return when (look.arrangement) {
             TvArrangement.GRID -> grid(count, look.align, bw, bh, nameRoom, height, focused, scroll, withWidgets, look.gapScale)
@@ -183,7 +184,7 @@ object TvArrange {
      */
     fun lowestCarouselLevel(look: TvLook): Int {
         if (look.names == TvNameShow.NEVER) return TvLook.CAROUSEL_HEIGHTS.first
-        val reach = NAME_GAP + CAROUSEL_NAME_SHIFT * look.zoomShare + CAROUSEL_NAME_LINE + CAROUSEL_NAME_EDGE
+        val reach = NAME_GAP + CAROUSEL_NAME_SHIFT * look.zoomShare + CAROUSEL_NAME_LINE * look.reading.textScale + CAROUSEL_NAME_EDGE
         return TvLook.CAROUSEL_HEIGHTS.firstOrNull { CAROUSEL_ROOMS[it] >= reach } ?: TvLook.CAROUSEL_HEIGHTS.last
     }
 
@@ -409,10 +410,10 @@ class TvAllPlacement(
         const val TILE_PADDING = 6f
         const val TILE_NAME = 23f
 
-        fun place(inputs: Int, apps: Int): TvAllPlacement {
+        fun place(inputs: Int, apps: Int, reading: TvReading = TvReading()): TvAllPlacement {
             val tileW = (TvArrange.WIDTH - 2 * SIDE - (COLUMNS - 1) * GAP_X) / COLUMNS
             val bannerW = tileW - 2 * TILE_PADDING
-            val tileH = TILE_PADDING + TvArrange.heightOf(bannerW) + TILE_NAME + TILE_PADDING
+            val tileH = TILE_PADDING + TvArrange.heightOf(bannerW) + TILE_NAME + TILE_PADDING + ceil(16f * (reading.textScale - 1f))
             val tiles = ArrayList<TvBox>(inputs + apps)
             var y = 0f
             fun part(count: Int) {

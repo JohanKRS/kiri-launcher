@@ -59,6 +59,7 @@ import io.github.johankrs.kiri.core.tv.TvHomeItems
 import io.github.johankrs.kiri.core.tv.TvInputNames
 import io.github.johankrs.kiri.core.tv.TvItem
 import io.github.johankrs.kiri.core.tv.TvLook
+import io.github.johankrs.kiri.core.tv.TvReading
 import io.github.johankrs.kiri.core.tv.TvSettings
 import io.github.johankrs.kiri.core.tv.TvWidgets
 import java.util.concurrent.ConcurrentHashMap
@@ -577,6 +578,7 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
             preferences[intKey(TvLook.KEY_ZOOM)] = look.focusZoom
             preferences[intKey(TvLook.KEY_RING)] = look.focusRing
             preferences[intKey(TvLook.KEY_REST)] = look.rest
+            preferences[strKey(TvReading.KEY)] = look.reading.encode()
             preferences[strKey(TvLook.KEY_LIVE_COLOR)] = look.liveColor.key
             preferences[strKey(TvLook.KEY_LIVE_MOTION)] = look.liveMotion.key
         }

@@ -221,7 +221,7 @@ private fun WidgetSlot(
                 }
                 .drawBehind {
                     // A little into the glass's edge, so nothing shows between the two (see RING_INTO).
-                    focusRing(ringColor.copy(alpha = ringColor.alpha * ring), size, units.px(corner), units.px(ringWidth), units.px(RING_INTO))
+                    focusRing(ringColor.copy(alpha = ringColor.alpha * ring), size, units.px(corner), units.px(ringWidth), units.px(RING_INTO), units.reading.contrast)
                 },
         )
     }

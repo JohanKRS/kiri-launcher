@@ -81,6 +81,7 @@ import io.github.johankrs.kiri.core.tv.TvConsoles
 import io.github.johankrs.kiri.core.tv.TvCorners
 import io.github.johankrs.kiri.core.tv.TvGlyph
 import io.github.johankrs.kiri.core.tv.TvLook
+import io.github.johankrs.kiri.core.tv.TvReading
 import io.github.johankrs.kiri.data.AppBanner
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.ui.live.LiveCanvas
@@ -97,7 +98,13 @@ import kotlin.math.sin
  * (see `TvArrange`), so on a TV whose screen is wider in dp it is all drawn larger, the same.
  */
 @Immutable
-internal class TvUnits(val unit: Dp, private val density: Density) {
+internal class TvUnits(
+    val unit: Dp,
+    private val density: Density,
+    val reading: TvReading = TvReading(),
+) {
+    fun label(value: Float): TextUnit = sp(value * reading.textScale)
+
     fun dp(value: Float): Dp = unit * value
     fun px(value: Float): Float = with(density) { (unit * value).toPx() }
 
@@ -200,7 +207,11 @@ internal const val RING_INTO = 0.75f
  * The line of the focus round a box of [size] whose corners are [corner] round: [line] thick
  * outside it and [into] over its edge, its corners going round with the box's.
  */
-internal fun DrawScope.focusRing(color: Color, size: Size, corner: Float, line: Float, into: Float) {
+internal fun DrawScope.focusRing(
+    color: Color, size: Size, corner: Float, line: Float, into: Float, contrast: Boolean = false,
+) {
+    // An inner dark edge separates the white line from pale art even without a shadow or zoom.
+    if (contrast) focusRing(Color.Black.copy(alpha = color.alpha), size, corner, line * 0.4f, into + line * 0.55f)
     // The middle of the band is out from the edge by half of what it has outside less what is inside.
     val out = (line - into) / 2f
     drawRoundRect(

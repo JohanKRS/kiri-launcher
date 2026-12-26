@@ -139,6 +139,7 @@ data class TvLook(
      * [RESTS]: 0 is never.
      */
     val rest: Int = 0,
+    val reading: TvReading = TvReading(),
 ) {
     /** How wide a banner is, in dp, on a TV's usual 960 dp wide screen. They are 16:9. */
     val bannerWidthDp: Float get() = BANNER_WIDTHS[bannerSize.coerceIn(SIZES)]
@@ -150,7 +151,7 @@ data class TvLook(
     val zoomShare: Float get() = ZOOM_SHARES[focusZoom.coerceIn(ZOOMS)]
 
     /** How thick the line round what has the focus is, in units of the TV's 960 wide screen: 0 is none. */
-    val ringWidth: Float get() = RING_WIDTHS[focusRing.coerceIn(RINGS)]
+    val ringWidth: Float get() = if (reading.contrast) RING_WIDTHS.last() else RING_WIDTHS[focusRing.coerceIn(RINGS)]
 
     /** After how many minutes left alone the banners fade back; null when they never do. */
     val restMinutes: Int? get() = REST_MINUTES[rest.coerceIn(RESTS)].takeIf { it > 0 }
@@ -250,6 +251,7 @@ data class TvLook(
                 rest = (int(KEY_REST) ?: default.rest).coerceIn(RESTS),
                 liveColor = LiveColor.fromKey(string(KEY_LIVE_COLOR)) ?: default.liveColor,
                 liveMotion = LiveMotion.fromKey(string(KEY_LIVE_MOTION)) ?: default.liveMotion,
+                reading = TvReading.decode(string(TvReading.KEY)),
             )
         }
     }
