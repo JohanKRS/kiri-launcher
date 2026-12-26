@@ -19,8 +19,8 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -86,6 +86,7 @@ import io.github.johankrs.kiri.data.AppBanner
 import io.github.johankrs.kiri.data.AppRepository
 import io.github.johankrs.kiri.ui.live.LiveCanvas
 import io.github.johankrs.kiri.ui.live.LiveSurface
+import io.github.johankrs.kiri.ui.rememberAppIcon
 import io.github.johankrs.kiri.ui.theme.Backdrop
 import io.github.johankrs.kiri.ui.theme.backdrop
 import kotlin.math.abs
@@ -359,12 +360,18 @@ private fun ownBanner(app: AppEntry, width: Dp, repository: AppRepository?, focu
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx() }
     val asked = TvArrange.bannerPixels(widthPx, focusScale)
-    val revision = repository?.revision(app.packageName)
-    val banner by produceState(repository?.cachedBanner(app, asked), app.key, asked, repository, revision) {
-        // produceState retains its value when asked changes. loadBanner checks the LRU first.
-        value = repository?.loadBanner(app, asked)
+    if (repository == null) return null
+    val revision = repository.revision(app.packageName)
+    // Focus and scroll updates do not change the art. A warm slot needs neither a second
+    // cache lookup nor a coroutine. Keep its current image until a resize/reload completes.
+    val cached = remember(repository, app.key, asked, revision) { repository.cachedBanner(app, asked) }
+    val last = remember(repository, app.key) { mutableStateOf(cached) }
+    if (cached != null) {
+        SideEffect { if (last.value !== cached) last.value = cached }
+        return cached
     }
-    return banner
+    LaunchedEffect(repository, app.key, asked, revision) { last.value = repository.loadBanner(app, asked) }
+    return last.value
 }
 
 @Composable
@@ -390,16 +397,7 @@ private fun AppGlassFace(app: AppEntry, width: Dp, repository: AppRepository?) {
     val density = LocalDensity.current
     val iconSize = width * 0.24f
     val iconPx = with(density) { iconSize.toPx() }.toInt().coerceAtLeast(1)
-    val settings = repository?.iconSettings
-    val icon by produceState(
-        initialValue = settings?.let { repository.cachedIcon(app, iconPx, it) },
-        app.key,
-        iconPx,
-        settings,
-        repository?.artRevision(app, settings),
-    ) {
-        if (settings != null) value = repository.loadIcon(app, iconPx, settings)
-    }
+    val icon = if (repository == null) null else rememberAppIcon(app, repository, iconPx).value
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(width * 0.07f),

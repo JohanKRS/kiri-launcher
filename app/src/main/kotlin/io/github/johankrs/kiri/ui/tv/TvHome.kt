@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1072,6 +1073,7 @@ private fun TvBanners(
     val range by remember(placement, carousel, screenH, animatedOrigin) {
         derivedStateOf { placement.window(carousel, screenH, animatedOrigin.value) }
     }
+    val latestItem = rememberUpdatedState(onItem)
     for (index in range) {
         val item = shown[index]
         val box = placement.boxes[index]
@@ -1089,7 +1091,9 @@ private fun TvBanners(
                 origin = origin,
                 animatedOrigin = animatedOrigin,
                 shownFrom = placement.shownFrom,
-                action = onItem?.let { use -> { more -> use(index, more) } },
+                action = if (onItem == null) null else remember(index) {
+                    { more: Boolean -> latestItem.value?.invoke(index, more) }
+                },
                 interactive = box.top >= placement.shownFrom && box.top < screenH && box.right > 0f && box.left < TvArrange.WIDTH,
                 repository = repository,
                 shadow = look.shadowAmount,
@@ -1619,12 +1623,14 @@ private fun TvAllApps(
                     style = section,
                     modifier = Modifier.offset(units.dp(TvAllPlacement.SIDE), units.dp(placed.appsTitleTop + 8f)),
                 )
+                val latestItem = rememberUpdatedState(onItem)
                 for (index in range) {
                     val item = all[index]
                     val tile = placed.tiles[index]
                     androidx.compose.runtime.key(item.key) {
                         val visible = tile.bottom > target && tile.top < target + screenH - ALL_TOP
-                        AllTile(item, tile, index == focus, item.item in onHome, repository, visible) { more -> onItem(index, more) }
+                        val activate: (Boolean) -> Unit = remember(index) { { more -> latestItem.value(index, more) } }
+                        AllTile(item, tile, index == focus, item.item in onHome, repository, visible, activate)
                     }
                 }
             }

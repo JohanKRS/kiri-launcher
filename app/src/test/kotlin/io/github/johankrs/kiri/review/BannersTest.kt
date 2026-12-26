@@ -134,6 +134,24 @@ class BannersTest {
         assertEquals(listOf("Canal 049"),abertos)
     }
 
+    @Test fun mudarOFocoNaMesmaLinhaNaoPrecisaConsultarOCache() {
+        carregar(12, false)
+        tecla(KEYCODE_DPAD_CENTER)
+        regra.waitUntil(timeoutMillis = 25_000) { entradas(135..139).size >= 12 }
+        regra.mainClock.advanceTimeBy(600)
+        regra.waitForIdle()
+
+        // Inspect platform counters only in this test. No per-frame logging in the app.
+        val field = AppRepository::class.java.getDeclaredField("banners").apply { isAccessible = true }
+        val cache = field.get(repositorio) as android.util.LruCache<*, *>
+        val antes = cache.hitCount() + cache.missCount()
+        repeat(4) { tecla(KEYCODE_DPAD_RIGHT) }
+        val consultas = cache.hitCount() + cache.missCount() - antes
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 005"), abertos)
+        assertEquals("Consultas para 4 movimentos sem mudar o conjunto de cartões", 0, consultas)
+    }
+
     @Test fun carrosselCom120FavoritosMontaApenasOsProximos() {
         carregar(120, true)
         val faixa = 170..173
