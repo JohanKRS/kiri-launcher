@@ -109,10 +109,19 @@ fun AppGrid(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The narrowest a cell of the grid gets: the grid splits its width in whole pixels and
         // gives what is left over to some cells only, so a name is fitted to the others.
-        val cellWidthPx = with(LocalDensity.current) {
-            (constraints.maxWidth - spec.marginHorizontalDp.dp.roundToPx() * 2) / spec.columns
+        // A large margin saved on a wider screen must not collapse every drawer cell.
+        // Keep the requested number of columns. If the screen itself is too narrow for
+        // 48 dp per column, give that width back to the apps. Leave the saved value intact.
+        val density = LocalDensity.current
+        val marginPx = with(density) {
+            val room = (constraints.maxWidth - spec.columns * 48.dp.roundToPx()).coerceAtLeast(0)
+            minOf(spec.marginHorizontalDp.dp.roundToPx(), room / 2)
         }
-        val labels = rememberLabelMetrics(apps, cellWidthPx, labelStyle, spec.showLabels)
+        val margin = with(density) { marginPx.toDp() }
+        val cellWidthPx = (constraints.maxWidth - 2 * marginPx) / spec.columns
+        // Only the drawer scrolls. Fit names as their items enter the lazy grid and let
+        // each row use its own tallest label. The fixed home grid still measures as a unit.
+        val fitter = rememberTextMeasurer(cacheSize = 64)
         val mist = topRoom + MIST_BELOW_BAR
         val mistPx = with(LocalDensity.current) { mist.toPx() }
         // How each app moves as the drawer or an app comes and goes, when it moves on its own.
@@ -125,8 +134,8 @@ fun AppGrid(
                 // Clear below the mist, more and more blurred up to the very top of the screen.
                 .softTop(depth = mist, amount = { gridState.mistIn(mistPx) }),
             contentPadding = PaddingValues(
-                start = spec.marginHorizontalDp.dp,
-                end = spec.marginHorizontalDp.dp,
+                start = margin,
+                end = margin,
                 top = topRoom + spec.marginTopDp.dp,
                 bottom = bottomRoom + spec.marginBottomDp.dp,
             ),
@@ -134,16 +143,21 @@ fun AppGrid(
             userScrollEnabled = interactive,
         ) {
             items(apps, key = { it.key }) { app ->
+                val fitted = if (spec.showLabels) {
+                    remember(app.label, labelStyle, cellWidthPx, fitter, density) {
+                        fitter.fitLabel(app.label, labelStyle, cellWidthPx)
+                    }
+                } else null
                 AppCell(
                     app = app,
                     spec = spec,
                     labelStyle = labelStyle,
-                    labelHeight = labels.height,
+                    labelHeight = 0.dp,
                     repository = repository,
                     interactive = interactive,
                     onClick = { bounds -> onLaunch(app, bounds) },
                     onLongClick = if (onLongPress != null) { { bounds: Rect -> onLongPress(app, bounds) } } else null,
-                    fittedLabelStyle = labels.styleFor(app.label),
+                    fittedLabelStyle = fitted,
                     modifier = Modifier.itemMove(move),
                 )
             }
@@ -164,23 +178,7 @@ internal class LabelMetrics(
     fun styleFor(label: String): TextStyle = fitted[label] ?: baseStyle
 }
 
-/**
- * App names are never cut: a long name wraps onto as many lines as it needs. So that every row
- * of the grid still has the same height, all cells reserve the height of the tallest name and
- * reuse the fitted styles computed here.
- */
-@Composable
-internal fun rememberLabelMetrics(
-    apps: List<AppEntry>,
-    cellWidthPx: Int,
-    labelStyle: TextStyle,
-    showLabels: Boolean,
-): LabelMetrics {
-    val labels = remember(apps) { apps.map { it.label } }
-    return rememberLabelMetricsOf(labels, cellWidthPx, labelStyle, showLabels)
-}
-
-/** The same as [rememberLabelMetrics], for any names: those of apps and of folders together. */
+/** Shared metrics for the fixed home grid, where pages and folders need a common height. */
 @Composable
 internal fun rememberLabelMetricsOf(
     labels: List<String>,

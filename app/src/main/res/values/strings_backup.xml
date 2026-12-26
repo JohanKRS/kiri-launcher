@@ -68,6 +68,8 @@
 
     <string name="backup_restored">Backup restored</string>
     <string name="backup_undone">Back to how it was</string>
+    <string name="backup_check_wallpaper">Check the wallpaper</string>
+    <string name="backup_choose_wallpaper">Kiri had no copy of the previous wallpaper. To get it back, choose it again in Android.</string>
     <string name="backup_all_in_place">Everything is in its place.</string>
     <plurals name="backup_widgets_to_place">
         <item quantity="one">%d widget from another app needs a tap on the home screen to come back.</item>
@@ -94,6 +96,7 @@
     </plurals>
     <string name="restore_missing_packs_summary">Their icons come back when you install them</string>
     <string name="restore_more">%1$s and %2$d more</string>
+    <string name="restore_wallpaper_note">This will change your Android wallpaper. If Kiri has no copy of the previous image, you will need to choose it again yourself. Turn off Wallpaper to keep the current one.</string>
     <string name="restore_note">Before restoring, Kiri saves how things are now. To undo, use “Go back to how it was”.</string>
     <string name="restore_action">Restore</string>
     <plurals name="restore_parts">

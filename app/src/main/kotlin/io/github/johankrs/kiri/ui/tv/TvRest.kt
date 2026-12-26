@@ -51,9 +51,16 @@ internal class TvRest {
     fun wake(event: KeyEvent): Boolean {
         since = SystemClock.uptimeMillis()
         val code = event.nativeKeyEvent.keyCode
-        if (event.type == KeyEventType.KeyUp && code == swallow) {
-            swallow = -1
-            return true
+        if (code == swallow) {
+            if (event.type == KeyEventType.KeyUp) {
+                swallow = -1
+                return true
+            }
+            if (event.type == KeyEventType.KeyDown) {
+                if (event.nativeKeyEvent.repeatCount > 0) return true
+                // Its release may have gone to another window. A new press counts normally.
+                swallow = -1
+            }
         }
         if (!resting) return false
         resting = false

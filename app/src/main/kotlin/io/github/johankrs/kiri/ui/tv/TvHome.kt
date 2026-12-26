@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +71,7 @@ import androidx.compose.ui.zIndex
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.AppEntry
 import io.github.johankrs.kiri.core.tv.TvAllPlacement
+import io.github.johankrs.kiri.core.tv.TvAllSelection
 import io.github.johankrs.kiri.core.tv.TvArrange
 import io.github.johankrs.kiri.core.tv.TvArrangement
 import io.github.johankrs.kiri.core.tv.TvBanner
@@ -198,6 +201,13 @@ private class OkHold {
     var down = false
     var held = false
     var job: Job? = null
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        down = false
+        held = false
+    }
 }
 
 /**
@@ -295,7 +305,14 @@ fun TvHome(
     var menu by remember { mutableStateOf<MenuOpen?>(null) }
     var editor by remember { mutableStateOf<EditorOpen?>(null) }
     var moving by remember { mutableStateOf<String?>(null) }
-    var allFocus by remember { mutableIntStateOf(0) }
+    val allList = remember(allShown) { allShown.first + allShown.second }
+    val allKeys = remember(allList) { allList.map { it.key } }
+    var selection by remember { mutableStateOf(TvAllSelection()) }
+    val allFocus = selection.resolved(allKeys).index
+    LaunchedEffect(allKeys) { selection = selection.resolved(allKeys) }
+    fun selectAll(index: Int) {
+        selection = TvAllSelection(allKeys.getOrNull(index), index)
+    }
     var toast by remember { mutableStateOf<Toast?>(null) }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -313,10 +330,12 @@ fun TvHome(
         scroll[0] = 0f
         resetTick++
     }
+    val ok = remember { OkHold() }
     var lastHomeTick by remember { mutableIntStateOf(homeTick) }
     LaunchedEffect(homeTick) {
         if (homeTick != lastHomeTick) {
             lastHomeTick = homeTick
+            ok.cancel()
             menu = null
             editor = null
             moving = null
@@ -334,13 +353,13 @@ fun TvHome(
     LaunchedEffect(active) {
         if (active) {
             runCatching { rootFocus.requestFocus() }
-        } else if (rootFocused) {
+        } else {
+            ok.cancel()
             // Settings opened over it: let go, so the remote moves in them and not behind them.
-            focusManager.clearFocus(force = true)
+            if (rootFocused) focusManager.clearFocus(force = true)
         }
     }
 
-    val ok = remember { OkHold() }
     val keys = remember { TvKeys() }
     val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis
     // The glass of the home screen shows the wallpaper behind it blurred (see TvBackdrop): the
@@ -377,9 +396,8 @@ fun TvHome(
                             handler?.hold?.invoke()
                         }
                         KeyEventType.KeyUp -> {
-                            ok.job?.cancel()
-                            val pressed = ok.down && !ok.held
-                            ok.down = false
+                            val pressed = ok.down && !ok.held && !event.nativeKeyEvent.isCanceled
+                            ok.cancel()
                             if (pressed) handler?.ok?.invoke()
                         }
                         else -> Unit
@@ -390,7 +408,10 @@ fun TvHome(
                 true
             }
             .focusRequester(rootFocus)
-            .onFocusChanged { rootFocused = it.isFocused }
+            .onFocusChanged {
+                rootFocused = it.isFocused
+                if (!it.isFocused) ok.cancel()
+            }
             .focusProperties { canFocus = active && !outOfSight() }
             .focusable(),
     ) {
@@ -411,7 +432,7 @@ fun TvHome(
             when {
                 item.key == ALL_APPS -> {
                     layer = TvLayer.ALL
-                    allFocus = 0
+                    selectAll(0)
                 }
                 item.app != null -> actions.launch(item.app, pixels(from))
                 item.input != null -> if (!actions.watch(item.input)) say(context.getString(R.string.tv_toast_no_input, item.name))
@@ -456,7 +477,6 @@ fun TvHome(
         }
 
         val allPlaced = remember(allShown) { TvAllPlacement.place(allShown.first.size, allShown.second.size) }
-        val allList = remember(allShown) { allShown.first + allShown.second }
 
         val movingWidget = widgets.byKey(moving)
         val handler = when {
@@ -563,7 +583,7 @@ fun TvHome(
                 move = move@{ direction ->
                     val from = allPlaced.tiles.getOrNull(allFocus) ?: return@move
                     val to = TvFocus.nearest(from, allPlaced.tiles, direction, sameRow = true)
-                    if (to >= 0) allFocus = to
+                    if (to >= 0) selectAll(to)
                 },
             )
             else -> null
@@ -623,7 +643,10 @@ fun TvHome(
                             shadow = look.shadowAmount,
                         )
                     }
-                    TopBar(gearFocused = onGear && layer == TvLayer.HOME)
+                    TopBar(
+                        gearFocused = onGear && layer == TvLayer.HOME,
+                        showClock = !widgets.has(TvWidgetKind.CLOCK),
+                    )
                 }
             }
 
@@ -641,11 +664,11 @@ fun TvHome(
             if (allOpen) {
                 Box(Modifier.fillMaxSize().zIndex(10f)) {
                     TvAllApps(
-                        inputs = allShown.first,
-                        apps = allShown.second,
+                        all = allList,
                         placed = allPlaced,
+                        scrollFocus = allFocus,
                         focus = if (layer == TvLayer.ALL || menu?.from == TvLayer.ALL) allFocus else -1,
-                        onHome = home.items.toSet(),
+                        onHome = remember(home) { home.items.toSet() },
                         screenH = screenH,
                         repository = repository,
                     )
@@ -910,8 +933,9 @@ private fun BannerSlot(
     val bh = TvArrange.heightOf(width)
     // White through: a see-through one looked grey on a white banner.
     val ringColor = if (moving) Color(0xFF7FE0D2) else Color.White
-    // The one being moved always shows its line, the usual one if the person chose none.
-    val ringWidth = LocalFocusRing.current.let { if (moving && it == 0f) TvLook().ringWidth else it }
+    // Moving must stay distinct. Also provide a cue when all other focus cues are off.
+    val needsCue = focusScale <= 1f && shadow == 0f && names != TvNameShow.FOCUS
+    val ringWidth = LocalFocusRing.current.let { if ((moving || needsCue) && it == 0f) TvLook().ringWidth else it }
     val round = LocalBannerRound.current
     Box(
         Modifier
@@ -955,7 +979,7 @@ private fun BannerSlot(
         ) {
             // Still, the banner is drawn once and kept (see [kept]); lifted, it is drawn as large
             // as it is shown, so the one with the focus stays sharp.
-            TvBannerFace(item.art, bw, repository, keep = !focused && !moving)
+            TvBannerFace(item.art, bw, repository, keep = !focused && !moving, focusScale = focusScale)
         }
         if (moving) {
             BasicText(
@@ -980,11 +1004,15 @@ private fun BannerSlot(
             val shift = if (focused) most * (focusScale - 1f) / (usual - 1f) else 0f
             val nameShift = animateFloatAsState(shift, spring(dampingRatio = 0.6f, stiffness = 420f), label = "nameShift")
             val ink = LocalTvInk.current
+            // Permanent labels share the row. A single label can use its neighbours' space,
+            // but must stay inside the screen when the carousel stops near an edge.
+            val toEdge = minOf(box.centerX, TvArrange.WIDTH - box.centerX)
+            val nameWidth = if (names == TvNameShow.ALWAYS) width else maxOf(width, 2f * (toEdge - 16f))
             BasicText(
                 text = item.name,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Visible,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     fontFamily = TvFont,
                     fontWeight = FontWeight(500),
@@ -997,6 +1025,7 @@ private fun BannerSlot(
                 modifier = Modifier
                     .width(bw)
                     .wrapContentWidth(unbounded = true)
+                    .widthIn(max = units.dp(nameWidth))
                     .graphicsLayer {
                         alpha = nameSeen.value
                         translationY = units.px(bh + TvArrange.NAME_GAP + nameShift.value - 4f * (1f - nameSeen.value))
@@ -1007,16 +1036,8 @@ private fun BannerSlot(
 }
 
 @Composable
-private fun TopBar(gearFocused: Boolean) {
+private fun TopBar(gearFocused: Boolean, showClock: Boolean) {
     val units = LocalTvUnits.current
-    val context = LocalContext.current
-    var now by remember { mutableStateOf(clockText(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000L - System.currentTimeMillis() % 60_000L)
-            now = clockText(context)
-        }
-    }
     val scale by animateFloatAsState(if (gearFocused) 1.18f else 1f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "gear")
     val lit by animateFloatAsState(if (gearFocused) 1f else 0f, tween(200), label = "gearLit")
     val ink = LocalTvInk.current
@@ -1029,17 +1050,27 @@ private fun TopBar(gearFocused: Boolean) {
                 .align(Alignment.TopEnd)
                 .padding(top = units.dp(22f), end = units.dp(34f)),
         ) {
-            BasicText(
-                text = now,
-                style = TextStyle(
-                    fontFamily = TvFont,
-                    fontSize = units.sp(20f),
-                    color = ink,
-                    fontFeatureSettings = "tnum",
-                    shadow = shadow,
-                ),
-            )
-            Spacer(Modifier.width(units.dp(14f)))
+            if (showClock) {
+                val context = LocalContext.current
+                var now by remember { mutableStateOf(clockText(context)) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(60_000L - System.currentTimeMillis() % 60_000L)
+                        now = clockText(context)
+                    }
+                }
+                BasicText(
+                    text = now,
+                    style = TextStyle(
+                        fontFamily = TvFont,
+                        fontSize = units.sp(20f),
+                        color = ink,
+                        fontFeatureSettings = "tnum",
+                        shadow = shadow,
+                    ),
+                )
+                Spacer(Modifier.width(units.dp(14f)))
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -1250,9 +1281,9 @@ internal fun Modifier.focusLight(on: Boolean, shape: RoundedCornerShape): Modifi
 
 @Composable
 private fun TvAllApps(
-    inputs: List<TvShown>,
-    apps: List<TvShown>,
+    all: List<TvShown>,
     placed: TvAllPlacement,
+    scrollFocus: Int,
     focus: Int,
     onHome: Set<TvItem>,
     screenH: Float,
@@ -1261,12 +1292,14 @@ private fun TvAllApps(
     val units = LocalTvUnits.current
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(220)) }
-    val moved by animateFloatAsState(
-        if (focus >= 0) placed.scrollFor(focus, screenH - ALL_TOP) else 0f,
+    val moved = animateFloatAsState(
+        placed.scrollFor(scrollFocus, screenH - ALL_TOP),
         spring(dampingRatio = 0.9f, stiffness = 300f),
         label = "allScroll",
     )
-    val all = inputs + apps
+    val range by remember(placed, moved, screenH) {
+        derivedStateOf { placed.renderRange(moved.value, screenH - ALL_TOP) }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -1291,7 +1324,7 @@ private fun TvAllApps(
                 .padding(top = units.dp(ALL_TOP))
                 .graphicsLayer { clip = true },
         ) {
-            Box(Modifier.graphicsLayer { translationY = -units.px(moved) }) {
+            Box(Modifier.graphicsLayer { translationY = -units.px(moved.value) }) {
                 val section = TextStyle(
                     fontFamily = TvFont,
                     fontWeight = FontWeight(500),
@@ -1311,8 +1344,9 @@ private fun TvAllApps(
                     style = section,
                     modifier = Modifier.offset(units.dp(TvAllPlacement.SIDE), units.dp(placed.appsTitleTop + 8f)),
                 )
-                all.forEachIndexed { index, item ->
-                    val tile = placed.tiles.getOrNull(index) ?: return@forEachIndexed
+                for (index in range) {
+                    val item = all[index]
+                    val tile = placed.tiles[index]
                     androidx.compose.runtime.key(item.key) {
                         AllTile(item, tile, index == focus, item.item in onHome, repository)
                     }
@@ -1422,7 +1456,7 @@ fun TvHomePreview(
             TvBackdrop(tv.look, running = false, small = true, frost = frost)
             TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository)
             TvWidgetsBand(widgets, widgetBoxes, focused = null, moving = null, marketRows = marketRows, shadow = tv.look.shadowAmount)
-            TopBar(gearFocused = false)
+            TopBar(gearFocused = false, showClock = !tv.widgets.has(TvWidgetKind.CLOCK))
         }
     }
 }

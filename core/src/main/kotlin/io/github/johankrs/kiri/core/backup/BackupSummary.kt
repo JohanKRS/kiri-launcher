@@ -9,6 +9,9 @@ import io.github.johankrs.kiri.core.layout.ItemContent
 import io.github.johankrs.kiri.core.look.GlassColor
 import io.github.johankrs.kiri.core.look.IconChoice
 import io.github.johankrs.kiri.core.look.IconLook
+import io.github.johankrs.kiri.core.tv.TvHomeItems
+import io.github.johankrs.kiri.core.tv.TvItem
+import io.github.johankrs.kiri.core.tv.TvWidgets
 import io.github.johankrs.kiri.market.Watchlist
 
 /** What one home screen holds, counted. */
@@ -35,7 +38,11 @@ data class BackupSummary(
             market: Map<String, StoredValue>,
             formFactor: FormFactor,
         ): BackupSummary {
-            val home = homeLayoutOf(settings, formFactor)?.let { layout ->
+            val tvApps = tvApps(settings, formFactor)
+            val home = if (tvApps != null) {
+                val widgets = TvWidgets.decode((settings[TvWidgets.KEY] as? StoredValue.Text)?.value)
+                HomeCount(pages = 1, apps = tvApps.size, folders = 0, widgets = widgets.list.size)
+            } else homeLayoutOf(settings, formFactor)?.let { layout ->
                 val apps = HashSet<String>()
                 var folders = 0
                 var widgets = 0
@@ -78,12 +85,20 @@ data class BackupSummary(
             return null
         }
 
+        // Null means this backup has no TV layout. An empty list can be a deliberate layout.
+        private fun tvApps(settings: Map<String, StoredValue>, formFactor: FormFactor): List<String>? {
+            if (formFactor != FormFactor.TV) return null
+            val tv = TvHomeItems.decode((settings[TvHomeItems.KEY] as? StoredValue.Text)?.value) ?: return null
+            return tv.items.mapNotNull { (it as? TvItem.App)?.appKey }
+        }
+
         /**
          * Every app placed on a home screen of [formFactor] (or of any device, when that one has
          * none), folders included, in the order first met.
          */
         fun appsOnHome(settings: Map<String, StoredValue>, formFactor: FormFactor): List<String> {
             val device = formFactor.name.lowercase()
+            tvApps(settings, formFactor)?.let { return it }
             val layouts = settings.filterKeys { it.startsWith("home.") && it.endsWith(BackupPart.LAYOUT_SUFFIX) }
             val own = layouts.filterKeys { BackupPart.formFactorOf(it)?.name?.lowercase() == device }
             val apps = LinkedHashSet<String>()

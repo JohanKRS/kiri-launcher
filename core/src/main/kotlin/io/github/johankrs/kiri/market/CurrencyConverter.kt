@@ -42,13 +42,24 @@ object ConverterAmount {
     const val DEFAULT_STEP = 1
     const val MAX = 999_999_999.0
     private const val MAX_TYPED = 12
+    private val commaAmount = Regex("[0-9]{1,3}(?:[.][0-9]{3})+,[0-9]*")
+    private val dotAmount = Regex("[0-9]{1,3}(?:,[0-9]{3})+[.][0-9]*")
 
     /** Keeps what makes sense of typed text: digits and one decimal mark, up to two decimals. */
     fun clean(typed: String, locale: Locale): String {
         val mark = DecimalFormatSymbols.getInstance(locale).decimalSeparator
         val out = StringBuilder()
         var decimals = -1
-        for (char in typed) {
+        // Accept grouped amounts pasted with a decimal mark. A single mark stays a decimal.
+        val input = if (',' in typed && '.' in typed) {
+            val number = typed.filter { it.isDigit() || it == ',' || it == '.' }
+            when {
+                commaAmount.matches(number) -> number.replace(".", "")
+                dotAmount.matches(number) -> number.replace(",", "")
+                else -> typed
+            }
+        } else typed
+        for (char in input) {
             when {
                 char.isDigit() && decimals < 2 -> {
                     out.append(char)

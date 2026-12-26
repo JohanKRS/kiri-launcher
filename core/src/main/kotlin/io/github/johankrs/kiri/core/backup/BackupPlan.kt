@@ -17,6 +17,7 @@ import io.github.johankrs.kiri.core.look.RotationLook
 import io.github.johankrs.kiri.core.look.WallpaperSetup
 import io.github.johankrs.kiri.core.look.WidgetLook
 import io.github.johankrs.kiri.core.tv.TvBanner
+import io.github.johankrs.kiri.core.tv.TvHomeItems
 import io.github.johankrs.kiri.core.tv.TvInputNames
 
 /**
@@ -76,7 +77,7 @@ enum class BackupPart(val key: String) {
         }
 
         /** How the settings of the TV's home screen begin. */
-        private const val TV_HOME_PREFIX = "tv.home."
+        internal const val TV_HOME_PREFIX = "tv.home."
 
         /** How the name of every setting that holds a home layout ends. */
         const val LAYOUT_SUFFIX = ".layout"
@@ -109,15 +110,25 @@ object BackupPlan {
         current: Map<String, StoredValue>,
         backup: Map<String, StoredValue>,
         parts: Set<BackupPart>,
+        /** Undo has the complete previous snapshot of this device, including absent grids. */
+        sameDeviceUndo: Boolean = false,
     ): Map<String, StoredValue> {
         if (parts.isEmpty()) return current
         val devicesInBackup = backup.keys.mapNotNullTo(HashSet()) { BackupPart.formFactorOf(it) }
+        // The first saved list is a TV home even if no visual preference was ever changed.
+        val includesTvHome = TvHomeItems.KEY in backup
         val result = LinkedHashMap<String, StoredValue>()
         for ((key, value) in current) {
             if (key in RETIRED) continue
             val part = BackupPart.of(key)
             val replaced = part in parts && when (part) {
-                BackupPart.HOME -> BackupPart.formFactorOf(key)?.let { it in devicesInBackup } ?: false
+                BackupPart.HOME -> if (sameDeviceUndo) {
+                    true
+                } else if (key.startsWith(BackupPart.TV_HOME_PREFIX)) {
+                    includesTvHome
+                } else {
+                    BackupPart.formFactorOf(key)?.let { it in devicesInBackup } ?: false
+                }
                 else -> true
             }
             if (!replaced) result[key] = value
@@ -155,6 +166,12 @@ object BackupPlan {
             HiddenApps.appKeyOf(key)?.takeIf { value == StoredValue.Flag(true) }
         }
         if (hidden.isEmpty()) return
+        val tv = TvHomeItems.decode((settings[TvHomeItems.KEY] as? StoredValue.Text)?.value)
+        if (tv != null) {
+            val keys = hidden.toHashSet()
+            val kept = tv.present(isApp = { it !in keys }, isInput = null)
+            if (kept != tv) settings[TvHomeItems.KEY] = StoredValue.Text(TvHomeItems.encode(kept))
+        }
         for ((key, value) in settings.entries.toList()) {
             if (!key.endsWith(BackupPart.LAYOUT_SUFFIX)) continue
             val text = (value as? StoredValue.Text)?.value ?: continue

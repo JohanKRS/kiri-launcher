@@ -78,6 +78,34 @@ class MarketController(private val repository: MarketRepository) {
 
     private val mutex = Mutex()
     private var lastAsked: Pair<MarketSource, ApiKeys>? = null
+    private val failed = mutableSetOf<Instrument>()
+    private val _hasFailures = MutableStateFlow(false)
+    val hasFailures: StateFlow<Boolean> = _hasFailures
+
+    /** Call with mutex held, before the early returns in both refresh paths. */
+    private fun prepare(instruments: List<Instrument>, asking: Pair<MarketSource, ApiKeys>) {
+        if (lastAsked != asking || instruments.isEmpty()) {
+            charts.clear()
+            _quotes.value = emptyMap()
+            failed.clear()
+            _hasFailures.value = false
+            _updatedAt.value = null
+            askedAt = null
+            lastAsked = null
+            return
+        }
+        val visible = instruments.toHashSet()
+        if (_quotes.value.keys.any { it !in visible }) {
+            _quotes.value = _quotes.value.filterKeys { it in visible }
+            failed.retainAll(visible)
+            _hasFailures.value = failed.isNotEmpty()
+            charts.keys.removeAll { it.first !in visible }
+            if (_quotes.value.values.none { it is QuoteResult.Ok }) {
+                _updatedAt.value = null
+                if (_quotes.value.isEmpty()) askedAt = null
+            }
+        }
+    }
 
     /**
      * Brings prices up to date. Asks for everything when they are older than [refreshMinutes]
@@ -87,12 +115,13 @@ class MarketController(private val repository: MarketRepository) {
         mutex.withLock {
             val now = System.currentTimeMillis()
             val asking = source to keys
+            prepare(instruments, asking)
             val everything = asking != lastAsked || isStale(askedAt, now, refreshMinutes)
             val wanted = if (everything) instruments else instruments.filter { it !in _quotes.value }
             if (wanted.isEmpty()) return
             val anyOk = load(wanted, source, keys)
             if (everything) askedAt = now
-            if (everything && anyOk) _updatedAt.value = now
+            if (anyOk && (everything || _updatedAt.value == null)) _updatedAt.value = now
         }
     }
 
@@ -106,8 +135,10 @@ class MarketController(private val repository: MarketRepository) {
             val started = System.currentTimeMillis()
             mutex.withLock {
                 val now = System.currentTimeMillis()
+                prepare(instruments, source to keys)
                 val updated = _updatedAt.value
-                val fresh = (source to keys) == lastAsked && updated != null && now - updated < MANUAL_GAP_MS
+                val fresh = (source to keys) == lastAsked && updated != null && now - updated < MANUAL_GAP_MS &&
+                    instruments.all { it in _quotes.value }
                 if (!fresh && instruments.isNotEmpty()) {
                     charts.clear()
                     val anyOk = load(instruments, source, keys)
@@ -156,13 +187,17 @@ class MarketController(private val repository: MarketRepository) {
         val merged = _quotes.value.toMutableMap()
         var anyOk = false
         for (result in fresh) {
-            if (result is QuoteResult.Ok) anyOk = true
+            if (result is QuoteResult.Ok) {
+                failed.remove(result.instrument)
+                anyOk = true
+            } else failed.add(result.instrument)
             val known = merged[result.instrument]
             // A passing network problem should not wipe a price that is already on screen.
             val passing = result is QuoteResult.Failed &&
                 (result.reason == FailReason.NETWORK || result.reason == FailReason.RATE_LIMITED)
             if (!(passing && known is QuoteResult.Ok)) merged[result.instrument] = result
         }
+        _hasFailures.value = failed.isNotEmpty()
         _quotes.value = merged
         lastAsked = source to keys
         return anyOk

@@ -158,21 +158,20 @@ class AppRepository private constructor(context: Context) {
         }
     }
 
-    suspend fun loadApps(formFactor: FormFactor): List<AppEntry> = withContext(Dispatchers.Default) {
-        val entries = if (formFactor == FormFactor.TV) {
+    data class Catalog(val apps: List<AppEntry>, val tvAppKeys: Set<String>?)
+
+    suspend fun loadApps(formFactor: FormFactor): List<AppEntry> = loadCatalog(formFactor).apps
+
+    suspend fun loadCatalog(formFactor: FormFactor): Catalog = withContext(Dispatchers.Default) {
+        val tv = if (formFactor == FormFactor.TV) query(Intent.CATEGORY_LEANBACK_LAUNCHER) else null
+        val entries = if (tv != null) {
             // Prefer an app's TV entry, but keep sideloaded apps that only have a phone entry.
-            val tv = query(Intent.CATEGORY_LEANBACK_LAUNCHER)
             val tvPackages = tv.mapTo(HashSet()) { it.packageName }
             tv + query(Intent.CATEGORY_LAUNCHER).filter { it.packageName !in tvPackages }
         } else {
             query(Intent.CATEGORY_LAUNCHER)
         }
-        entries.distinctBy { it.key }.sortedByLabel()
-    }
-
-    /** The apps that have an entry made for a TV, by `AppEntry.key`. */
-    suspend fun loadTvAppKeys(): Set<String> = withContext(Dispatchers.Default) {
-        query(Intent.CATEGORY_LEANBACK_LAUNCHER).mapTo(LinkedHashSet()) { it.key }
+        Catalog(entries.distinctBy { it.key }.sortedByLabel(), tv?.mapTo(LinkedHashSet()) { it.key })
     }
 
     /** The banner of [app] if it was already read at this width. Instant, so it can be asked while drawing. */

@@ -322,8 +322,19 @@ private fun MarketFace(rows: List<MarketRow>?) {
     val line = TextStyle(fontFamily = TvFont, fontSize = units.sp(15f), lineHeight = units.sp(19f), color = Color.White, fontFeatureSettings = "tnum")
     val shown = rows.orEmpty().take(MARKET_LINES)
     val labels = shortLabels(shown, LocalConfiguration.current.locales[0])
+    // A common failure needs one legible note, not a truncated copy on every line.
+    val commonNote = shown.firstOrNull()?.changeText?.takeIf { note ->
+        note.isNotBlank() && shown.size > 1 && shown.all { it.trend == Trend.UNKNOWN && it.changeText == note }
+    }
+    val noteStyle = line.copy(fontSize = units.sp(13f), color = Color.White.copy(alpha = 0.86f))
     Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
-        BasicText(stringResource(R.string.market_title).uppercase(), maxLines = 1, style = title)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicText(stringResource(R.string.market_title).uppercase(), maxLines = 1, style = title)
+            if (commonNote != null) {
+                Spacer(Modifier.weight(1f))
+                BasicText(commonNote, maxLines = 1, style = noteStyle, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Spacer(Modifier.height(units.dp(8f)))
         if (rows == null) return@Column
         shown.forEachIndexed { index, row ->
@@ -336,6 +347,17 @@ private fun MarketFace(rows: List<MarketRow>?) {
                     style = line.copy(color = Color.White.copy(alpha = 0.8f)),
                     modifier = Modifier.weight(1f),
                 )
+                val note = row.trend == Trend.UNKNOWN && row.changeText.isNotBlank()
+                if (commonNote != null) {
+                    BasicText(row.priceNumber, maxLines = 1, style = line)
+                    return@Row
+                }
+                if (note) {
+                    Box(Modifier.weight(1.9f), contentAlignment = Alignment.CenterEnd) {
+                        BasicText(row.changeText, maxLines = 1, style = noteStyle, overflow = TextOverflow.Ellipsis)
+                    }
+                    return@Row
+                }
                 BasicText(row.priceNumber, maxLines = 1, style = line)
                 Box(Modifier.width(units.dp(62f)), contentAlignment = Alignment.CenterEnd) {
                     BasicText(

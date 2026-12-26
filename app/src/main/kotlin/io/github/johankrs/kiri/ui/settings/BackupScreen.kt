@@ -229,7 +229,13 @@ fun BackupScreen(
             if (report != null) {
                 Spacer(Modifier.height(8.dp))
                 InfoCard(
-                    title = stringResource(if (report.undone) R.string.backup_undone else R.string.backup_restored),
+                    title = stringResource(
+                        when {
+                            report.wallpaperNeedsChoice || !report.wallpaperOk -> R.string.backup_check_wallpaper
+                            report.undone -> R.string.backup_undone
+                            else -> R.string.backup_restored
+                        },
+                    ),
                     text = reportText(report),
                 )
             }
@@ -367,7 +373,7 @@ fun BackupScreen(
 
 /**
  * The backup [OpenedBackup] being restored: where it is from, which of its parts come back
- * (all of them, until one is turned off), the password that opens its market keys, and what
+ * (the wallpaper needs an explicit choice), the password that opens its market keys, and what
  * this device misses of it. [onRestored] is told once it is done.
  */
 @Composable
@@ -382,7 +388,7 @@ fun RestoreScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    var parts by remember(opened) { mutableStateOf(opened.parts.toSet()) }
+    var parts by remember(opened) { mutableStateOf(opened.parts.toSet() - BackupPart.WALLPAPER) }
     var password by remember(opened) { mutableStateOf("") }
     // The keys the password opened; null while it opens nothing (or nothing was typed).
     var secrets by remember(opened) { mutableStateOf<Map<String, StoredValue>?>(null) }
@@ -484,7 +490,11 @@ fun RestoreScreen(
 
             Spacer(Modifier.height(14.dp))
             BasicText(
-                text = stringResource(R.string.restore_note),
+                text = if (BackupPart.WALLPAPER in parts) {
+                    stringResource(R.string.restore_wallpaper_note)
+                } else {
+                    stringResource(R.string.restore_note)
+                },
                 style = KiriType.caption.copy(color = colors.onSurfaceMuted),
                 modifier = Modifier.padding(horizontal = 6.dp),
             )
@@ -719,6 +729,7 @@ private fun reportText(report: RestoreReport): String = buildList {
         add(pluralStringResource(R.plurals.backup_widgets_to_place, report.widgetsToPlace, report.widgetsToPlace))
     }
     if (!report.wallpaperOk) add(stringResource(R.string.backup_wallpaper_failed))
+    if (report.wallpaperNeedsChoice) add(stringResource(R.string.backup_choose_wallpaper))
     if (isEmpty()) add(stringResource(R.string.backup_all_in_place))
 }.joinToString(" ")
 

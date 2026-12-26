@@ -267,11 +267,12 @@ internal fun TvBannerFace(
     modifier: Modifier = Modifier,
     corner: Dp = width * LocalBannerRound.current,
     keep: Boolean = false,
+    focusScale: Float = 1f,
 ) {
     val shape = RoundedCornerShape(corner)
     // What lets the wallpaper through: glass, and the colour of an input, which is not quite
     // solid. A banner of its own is glass until its picture is read, and if it has none.
-    val own = if (art is BannerArt.AppOwn) ownBanner(art.app, width, repository) else null
+    val own = if (art is BannerArt.AppOwn) ownBanner(art.app, width, repository, focusScale) else null
     val glass = when (art) {
         is BannerArt.AppOwn -> own?.picture == null
         is BannerArt.AppGlass, is BannerArt.AllApps, is BannerArt.Drawn -> true
@@ -342,13 +343,16 @@ private fun wordsFit(text: String, room: Dp, base: TextUnit, style: TextStyle): 
 
 /** The banner [app] has of its own, or null until it is read. */
 @Composable
-private fun ownBanner(app: AppEntry, width: Dp, repository: AppRepository?): AppBanner? {
+private fun ownBanner(app: AppEntry, width: Dp, repository: AppRepository?, focusScale: Float): AppBanner? {
     val density = LocalDensity.current
-    val widthPx = with(density) { width.toPx() }.toInt().coerceAtLeast(1)
-    // Read at the size of the largest the banner gets, with the focus, so it stays sharp.
-    val asked = (widthPx * 1.16f).toInt()
+    val widthPx = with(density) { width.toPx() }
+    // Keep the existing pixel grid for ordinary tiles. Raise the request only if the
+    // focused image actually needs more pixels. Reuse that size with and without focus.
+    val usual = (widthPx.toInt().coerceAtLeast(1) * 1.16f).toInt()
+    val asked = maxOf(usual, kotlin.math.ceil(widthPx * focusScale).toInt())
     val banner by produceState(repository?.cachedBanner(app, asked), app.key, asked, repository) {
-        if (value == null && repository != null) value = repository.loadBanner(app, asked)
+        // produceState retains its value when asked changes. loadBanner checks the LRU first.
+        value = repository?.loadBanner(app, asked)
     }
     return banner
 }

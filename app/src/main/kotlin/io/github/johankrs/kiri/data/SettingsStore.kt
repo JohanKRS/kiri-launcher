@@ -664,9 +664,9 @@ class SettingsStore private constructor(context: Context) {
     suspend fun dumpAll(): Map<String, StoredValue>? = runCatching { store.data.first().dump() }.getOrNull()
 
     /** Puts the [parts] of the settings of a backup in place of what they hold now (see `BackupPlan`). */
-    suspend fun restore(backup: Map<String, StoredValue>, parts: Set<BackupPart>) {
+    suspend fun restore(backup: Map<String, StoredValue>, parts: Set<BackupPart>, sameDeviceUndo: Boolean = false) {
         store.edit { preferences ->
-            preferences.replaceAll(BackupPlan.restore(preferences.dump(), backup, parts))
+            preferences.replaceAll(BackupPlan.restore(preferences.dump(), backup, parts, sameDeviceUndo))
         }
     }
 

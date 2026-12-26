@@ -68,6 +68,8 @@
 
     <string name="backup_restored">Backup restaurado</string>
     <string name="backup_undone">Voltou ao que estava antes</string>
+    <string name="backup_check_wallpaper">Confira o papel de parede</string>
+    <string name="backup_choose_wallpaper">O Kiri não tinha uma cópia do fundo anterior. Para voltar a ele, escolha a imagem de novo no Android.</string>
     <string name="backup_all_in_place">Tudo no lugar.</string>
     <plurals name="backup_widgets_to_place">
         <item quantity="one">%d widget de outro app pede um toque na tela inicial para voltar.</item>
@@ -97,6 +99,7 @@
     </plurals>
     <string name="restore_missing_packs_summary">Os ícones voltam quando você instalar</string>
     <string name="restore_more">%1$s e mais %2$d</string>
+    <string name="restore_wallpaper_note">O papel de parede do Android vai mudar. Se o Kiri não tiver uma cópia da imagem anterior, você precisará escolhê-la de novo. Para manter o fundo atual, desative Papel de parede.</string>
     <string name="restore_note">Antes de restaurar, o Kiri guarda como está agora. Para desfazer, use “Voltar ao que estava antes”.</string>
     <string name="restore_action">Restaurar</string>
     <plurals name="restore_parts">

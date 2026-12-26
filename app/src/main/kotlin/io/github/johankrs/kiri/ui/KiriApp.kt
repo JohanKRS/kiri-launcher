@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -434,10 +435,12 @@ fun KiriApp(
     }
 
     // Re-read the app list only when the system reports an app changed, never on ordinary Home presses.
-    var ownApps by remember { mutableStateOf(emptyList<AppEntry>()) }
-    LaunchedEffect(repository.appChanges, formFactor) {
-        ownApps = repository.loadApps(formFactor)
+    var catalog by remember(formFactor, repository) { mutableStateOf<AppRepository.Catalog?>(null) }
+    LaunchedEffect(repository, repository.appChanges, formFactor) {
+        catalog = repository.loadCatalog(formFactor)
     }
+    val ownApps = catalog?.apps.orEmpty()
+    val tvAppKeys = catalog?.tvAppKeys
     // The shortcuts other apps put on the home screen (a website added from a browser), shown
     // there like apps and never in the drawer. Null while Android does not tell: only the
     // home screen app may read them, and until then none is taken for gone.
@@ -462,10 +465,6 @@ fun KiriApp(
     val tvInputs = remember(formFactor) { if (formFactor == FormFactor.TV) TvInputs.of(context) else null }
     var inputs by remember { mutableStateOf<List<TvInput>?>(null) }
     LaunchedEffect(tvInputs, tvInputs?.changes) { inputs = tvInputs?.load() }
-    var tvAppKeys by remember { mutableStateOf<Set<String>?>(null) }
-    LaunchedEffect(repository.appChanges, formFactor) {
-        if (formFactor == FormFactor.TV) tvAppKeys = repository.loadTvAppKeys()
-    }
 
     // One atomic DataStore read for every launcher setting so cold start lands in a single frame
     // and settings screens never capture defaults before disk values arrive.
@@ -1179,6 +1178,18 @@ fun KiriApp(
         }
         val settingsVisibility = remember { MutableTransitionState(settingsOpen) }
         settingsVisibility.targetState = settingsOpen
+        // The wallpaper uses light system icons. The light settings sheet needs dark icons
+        // instead. Wait for it to cover the window and restore the previous flags on return.
+        if (root != Screen.TV_HOME && !dark && settingsVisibility.currentState) {
+            DisposableEffect(activity) {
+                val bars = activity?.window?.insetsController
+                val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                val previous = bars?.systemBarsAppearance ?: 0
+                bars?.setSystemBarsAppearance(mask, mask)
+                onDispose { bars?.setSystemBarsAppearance(previous, mask) }
+            }
+        }
         // Once the settings fully cover the screen, Home and Drawer stop drawing and taking focus
         // while staying composed in memory so returning is instant and preserves scroll position.
         val covered = settingsVisibility.currentState && settingsVisibility.targetState
@@ -1317,7 +1328,13 @@ fun KiriApp(
                                 )
                             }
                         }
-                        .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier),
+                        // A long-press menu is above this box. Keep the list drawn and its
+                        // drag gestures alive, but do not announce actions under the menu.
+                        .then(
+                            if (covered || menuTarget is MenuTarget.App || menuTarget is MenuTarget.Home) {
+                                Modifier.clearAndSetSemantics { }
+                            } else Modifier,
+                        ),
                 ) {
                     if (root == Screen.HOME) CompositionLocalProvider(LocalItemMove provides homeItemMove) {
                         HomeSurface(

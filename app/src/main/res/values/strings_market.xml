@@ -4,6 +4,7 @@
     <string name="market_summary">Stocks and currencies you follow, glass style and where prices come from</string>
     <string name="market_empty">Add stocks or currencies in the widget settings.</string>
     <string name="market_updated_at">Updated at %1$s</string>
+    <string name="market_incomplete">Some prices could not be updated</string>
     <string name="market_updating">Updating…</string>
     <string name="market_refresh_now">Refresh now</string>
 

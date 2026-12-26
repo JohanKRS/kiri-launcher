@@ -331,7 +331,7 @@ private fun IconAdjustments(
                 .fillMaxWidth()
                 .padding(top = 10.dp, bottom = 4.dp),
         ) {
-            NameRow(typed = typed, onType = { typed = it.take(AppNames.MAX_LENGTH) })
+            NameRow(typed = typed, onType = { typed = AppNames.limit(it) })
             StepperCard(
                 label = stringResource(R.string.icon_picker_art),
                 valueText = artPercent?.let { "$it%" } ?: stringResource(R.string.icon_picker_art_default),

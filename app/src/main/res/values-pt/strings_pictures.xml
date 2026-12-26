@@ -11,11 +11,13 @@
     <string name="pictures_mark_hint">OK marca as imagens para apagar.</string>
     <plurals name="pictures_remove_marked">
         <item quantity="one">Apagar %d imagem</item>
+        <item quantity="many">Apagar %d imagens</item>
         <item quantity="other">Apagar %d imagens</item>
     </plurals>
     <string name="pictures_cancel">Cancelar</string>
     <plurals name="pictures_count">
-        <item quantity="one">1 imagem</item>
+        <item quantity="one">%d imagem</item>
+        <item quantity="many">%d imagens</item>
         <item quantity="other">%d imagens</item>
     </plurals>
     <string name="pictures_empty">Ainda não há imagens. Adicione da TV, de um pendrive ou do celular.</string>
@@ -34,7 +36,8 @@
     <string name="pick_from_phone">Do celular</string>
     <string name="pick_other_app">Outro app</string>
     <plurals name="pick_add">
-        <item quantity="one">Adicionar 1 imagem</item>
+        <item quantity="one">Adicionar %d imagem</item>
+        <item quantity="many">Adicionar %d imagens</item>
         <item quantity="other">Adicionar %d imagens</item>
     </plurals>
     <string name="pick_adding">Adicionando…</string>
@@ -53,7 +56,8 @@
     <string name="send_or_type">Ou digite este endereço no navegador do celular:</string>
     <string name="send_waiting">Esperando as imagens…</string>
     <plurals name="send_arrived">
-        <item quantity="one">Chegou 1 imagem</item>
+        <item quantity="one">Chegou %d imagem</item>
+        <item quantity="many">Chegaram %d imagens</item>
         <item quantity="other">Chegaram %d imagens</item>
     </plurals>
     <string name="send_no_network">A TV não está numa rede que o celular alcance. Ligue no Wi-Fi ou no cabo e volte aqui.</string>
@@ -78,7 +82,8 @@
     <string name="rotation_minutes">%1$d min</string>
     <string name="rotation_hours">%1$d h</string>
     <plurals name="rotation_days">
-        <item quantity="one">1 dia</item>
+        <item quantity="one">%d dia</item>
+        <item quantity="many">%d dias</item>
         <item quantity="other">%d dias</item>
     </plurals>
     <string name="rotation_week">1 semana</string>

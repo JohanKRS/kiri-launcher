@@ -134,7 +134,7 @@ object TvArrange {
         return when (look.arrangement) {
             TvArrangement.GRID -> grid(count, look.align, bw, bh, nameRoom, height, focused, scroll, withWidgets, look.gapScale)
                 .zoomed(GRID_FOCUS_SCALE, look.zoomShare)
-            TvArrangement.CAROUSEL -> carousel(count, look.align, bw, bh, CAROUSEL_ROOMS[carouselLevel(look)], height, focused, scroll, look.gapScale)
+            TvArrangement.CAROUSEL -> carousel(count, look, bw, bh, CAROUSEL_ROOMS[carouselLevel(look)], height, focused, scroll)
                 .zoomed(CAROUSEL_FOCUS_SCALE, look.zoomShare)
         }
     }
@@ -218,7 +218,7 @@ object TvArrange {
 
     private fun carousel(
         count: Int,
-        align: TvAlign,
+        look: TvLook,
         bw: Float,
         bh: Float,
         /** The room under the banners, down to the bottom of the screen. */
@@ -226,9 +226,9 @@ object TvArrange {
         height: Float,
         focus: Int,
         scroll: Float,
-        gapScale: Float,
     ): TvPlacement {
-        val g = CAROUSEL_GAP * gapScale
+        val align = look.align
+        val g = CAROUSEL_GAP * look.gapScale
         // Low on the screen, so the wallpaper shows above it.
         val y = height - below - bh
         if (align == TvAlign.CENTER) {
@@ -239,10 +239,14 @@ object TvArrange {
         var step = bw + g
         var left = MARGIN
         if (align == TvAlign.SPREAD) {
-            val fit = max(2, floor((WIDTH - 2 * SPREAD_MARGIN + g) / (bw + g)).toInt())
+            // The focused card grows around its centre. Leave room for its outer ring
+            // and the spring's overshoot, with one more unit for pixel rounding.
+            val growth = (CAROUSEL_FOCUS_SCALE - 1f) * look.zoomShare
+            val outside = bw * growth * 0.5f + look.ringWidth * (1f + growth)
+            left = max(SPREAD_MARGIN, ceil(outside * 1.15f + 1f))
+            val fit = max(2, floor((WIDTH - 2 * left + g) / (bw + g)).toInt())
             val shown = min(fit, count)
-            step = if (shown > 1) bw + (WIDTH - 2 * SPREAD_MARGIN - shown * bw) / (shown - 1) else bw + g
-            left = SPREAD_MARGIN
+            step = if (shown > 1) bw + (WIDTH - 2 * left - shown * bw) / (shown - 1) else bw + g
         }
         val travel = WIDTH - left - bw - left
         // The focus keeps half a banner of what comes next in sight, on either side.
@@ -309,6 +313,17 @@ object TvFocus {
     }
 }
 
+/** Keep the same item across sorting, or the nearest slot if it disappears. */
+data class TvAllSelection(val key: String? = null, val index: Int = 0) {
+    fun resolved(keys: List<String>): TvAllSelection {
+        if (keys.isEmpty()) return TvAllSelection()
+        if (key != null && keys.getOrNull(index) == key) return this
+        val found = if (key != null) keys.indexOf(key) else -1
+        val next = if (found >= 0) found else index.coerceIn(keys.indices)
+        return TvAllSelection(keys[next], next)
+    }
+}
+
 /**
  * "All apps" on a TV: the TV's inputs, then the apps, as tiles in rows of [COLUMNS] under the
  * name of each part. Sizes are in the units of [TvArrange].
@@ -321,6 +336,31 @@ class TvAllPlacement(
     val appsTitleTop: Float,
     val height: Float,
 ) {
+    /**
+     * Include one extra row at both ends of the animated viewport. Tiles in both sections
+     * have a common height and nondecreasing top and bottom coordinates. Selection still
+     * uses the full list, including items not currently composed.
+     */
+    fun renderRange(scroll: Float, room: Float): IntRange {
+        if (tiles.isEmpty() || room <= 0f) return IntRange.EMPTY
+        val extra = tiles.first().height + GAP_Y
+        val start = scroll - extra
+        val end = scroll + room + extra
+        var lo = 0
+        var hi = tiles.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (tiles[mid].bottom <= start) lo = mid + 1 else hi = mid
+        }
+        val first = lo
+        hi = tiles.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (tiles[mid].top < end) lo = mid + 1 else hi = mid
+        }
+        return first until lo
+    }
+
     /** How far to move the list up so that [focus] sits a little above the middle of a [room] high view. */
     fun scrollFor(focus: Int, room: Float): Float {
         val tile = tiles.getOrNull(focus) ?: return 0f

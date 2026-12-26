@@ -4,6 +4,7 @@
     <string name="market_summary">Ações e moedas que você acompanha, estilo do vidro e fonte dos preços</string>
     <string name="market_empty">Adicione ações ou moedas nos ajustes do widget.</string>
     <string name="market_updated_at">Atualizado às %1$s</string>
+    <string name="market_incomplete">Alguns preços não foram atualizados</string>
     <string name="market_updating">Atualizando…</string>
     <string name="market_refresh_now">Atualizar agora</string>
 

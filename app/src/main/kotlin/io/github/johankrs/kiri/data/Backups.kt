@@ -71,6 +71,8 @@ data class RestoreReport(
     val widgetsToPlace: Int,
     /** False when the picture of the wallpaper could not be given back to the device. */
     val wallpaperOk: Boolean = true,
+    /** Android's previous wallpaper was not available to put back after undo. */
+    val wallpaperNeedsChoice: Boolean = false,
 )
 
 /**
@@ -316,6 +318,7 @@ class Backups private constructor(private val appContext: Context) {
             val now = System.currentTimeMillis()
             notes.edit()
                 .putLong(KEY_UNDO_AT, now)
+                .putBoolean(KEY_UNDO_WALLPAPER, BackupPart.WALLPAPER in parts && opened.backup.wallpaper != null)
                 .putString(KEY_UNDO_WIDGETS, BackupSummary.appWidgets(undo.settings).joinToString(",") { it.appWidgetId.toString() })
                 .apply()
             withContext(Dispatchers.Main) { undoAt = now }
@@ -334,10 +337,16 @@ class Backups private constructor(private val appContext: Context) {
         lock.withLock {
             val backup = runCatching { undoFile.inputStream().use { BackupFile.read(it.buffered()) } }.getOrNull()
                 ?: return@withLock null
-            val parts = BackupPart.entries.filterTo(HashSet()) { it != BackupPart.WALLPAPER || backup.wallpaper != null }
-            val report = apply(backup, parts, backup.secrets.orEmpty(), screen, density).copy(undone = true)
+            // Older undo files did not track whether the person chose the wallpaper.
+            // Keep their previous behaviour. New ones must not set an unrelated picture.
+            val requested = notes.getBoolean(KEY_UNDO_WALLPAPER, backup.wallpaper != null)
+            val parts = BackupPart.entries.filterTo(HashSet()) {
+                it != BackupPart.WALLPAPER || (requested && backup.wallpaper != null)
+            }
+            val report = apply(backup, parts, backup.secrets.orEmpty(), screen, density, sameDeviceUndo = true)
+                .copy(undone = true, wallpaperNeedsChoice = requested && backup.wallpaper == null)
             undoFile.delete()
-            notes.edit().remove(KEY_UNDO_AT).remove(KEY_UNDO_WIDGETS).apply()
+            notes.edit().remove(KEY_UNDO_AT).remove(KEY_UNDO_WIDGETS).remove(KEY_UNDO_WALLPAPER).apply()
             withContext(Dispatchers.Main) {
                 undoAt = null
                 this@Backups.report = report
@@ -363,10 +372,11 @@ class Backups private constructor(private val appContext: Context) {
         secrets: Map<String, StoredValue>?,
         screen: IntSize,
         density: Float,
+        sameDeviceUndo: Boolean = false,
     ): RestoreReport {
         // Kiri's own icon is kept by Android, not with the settings: it is put back apart.
         val icon = (backup.settings[APP_ICON] as? StoredValue.Text)?.value
-        settings.restore(backup.settings - APP_ICON, parts - BackupPart.MARKET)
+        settings.restore(backup.settings - APP_ICON, parts - BackupPart.MARKET, sameDeviceUndo)
         if (BackupPart.LOOK in parts) AppIconColor.entries.firstOrNull { it.name == icon }?.let(appIcons::choose)
         if (BackupPart.MARKET in parts || secrets != null) {
             market.restore(if (BackupPart.MARKET in parts) backup.market else null, secrets)
@@ -398,7 +408,9 @@ class Backups private constructor(private val appContext: Context) {
         prepared: PreparedKey? = null,
     ): Backup? {
         val saved = settings.dumpAll() ?: return null
-        val (plain, secrets) = market.dumpAll() ?: (emptyMap<String, StoredValue>() to emptyMap())
+        // A failed read is not an empty watchlist. An incomplete undo file could erase the
+        // current market settings, even when only the home screen was restored.
+        val (plain, secrets) = market.dumpAll() ?: return null
         val names = HashMap<String, String>()
         if (!forUndo) {
             // Only the apps and packs the settings speak of: the file says nothing else about the device.
@@ -485,6 +497,7 @@ class Backups private constructor(private val appContext: Context) {
         private const val KEY_LAST_AT = "last.at"
         private const val KEY_UNDO_AT = "undo.at"
         private const val KEY_UNDO_WIDGETS = "undo.widgets"
+        private const val KEY_UNDO_WALLPAPER = "undo.wallpaper"
 
         @Volatile
         private var instance: Backups? = null

@@ -10,6 +10,12 @@ object AppNames {
     /** The longest name kept. Under an icon it already takes two lines, letters made smaller. */
     const val MAX_LENGTH = 40
 
+    /** Preserve UTF-16 pairs at the length limit, including text pasted into the editor. */
+    fun limit(text: String): String {
+        val cut = text.take(MAX_LENGTH)
+        return if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+    }
+
     fun storageKey(appKey: String): String = KEY_PREFIX + appKey
 
     /** The app a saved setting belongs to, or null when the setting is not a name. */
@@ -23,7 +29,7 @@ object AppNames {
      * when an update changes it.
      */
     fun clean(typed: String, own: String): String? {
-        val name = typed.replace(Regex("\\s+"), " ").trim().take(MAX_LENGTH).trim()
+        val name = limit(typed.replace(Regex("\\s+"), " ").trim()).trimEnd()
         return name.takeIf { it.isNotEmpty() && it != own }
     }
 }

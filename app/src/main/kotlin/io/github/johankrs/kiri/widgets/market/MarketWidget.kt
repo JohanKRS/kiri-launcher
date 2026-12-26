@@ -191,6 +191,8 @@ fun updatedText(controller: MarketController): String {
     val refreshing by controller.refreshing.collectAsState()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
+    val failures by controller.hasFailures.collectAsState()
+    if (!refreshing && failures) return stringResource(R.string.market_incomplete)
     val at = updatedAt.takeUnless { refreshing } ?: return stringResource(R.string.market_updating)
     val formatted = remember(at, context, locale) { DateFormat.getTimeFormat(context).format(Date(at)) }
     return stringResource(R.string.market_updated_at, formatted)

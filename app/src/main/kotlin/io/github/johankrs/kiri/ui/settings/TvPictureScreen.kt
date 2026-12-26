@@ -204,7 +204,11 @@ private fun ColumnScope.Pictures(
             modifier = Modifier.weight(1f).padding(start = 4.dp, end = 12.dp),
         )
         PillButton(
-            text = if (adding) stringResource(R.string.pick_adding) else pluralStringResource(R.plurals.pick_add, marked.size, marked.size),
+            text = when {
+                adding -> stringResource(R.string.pick_adding)
+                marked.isEmpty() -> stringResource(R.string.pictures_add)
+                else -> pluralStringResource(R.plurals.pick_add, marked.size, marked.size)
+            },
             enabled = marked.isNotEmpty() && !adding,
             onClick = onAdd,
         )
