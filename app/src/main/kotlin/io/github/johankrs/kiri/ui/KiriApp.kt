@@ -9,6 +9,7 @@ import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -498,6 +499,8 @@ fun KiriApp(
     // Always handled: a home screen has nowhere to go back to.
     BackHandler { pop() }
 
+    // Report the first usable launcher frame, not an empty surface waiting for settings or apps.
+    ReportDrawnWhen { stored != null && catalog != null && (tvInputs == null || inputs != null) }
     val loaded = stored ?: return
 
     // The apps under the names the person gave them, everywhere: home screen, drawer and menus.
