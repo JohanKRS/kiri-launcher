@@ -261,6 +261,10 @@ fun TvHome(
     val outOfSight = LocalOutOfSight.current
     val look = tv.look
 
+    // Before both queries return the only card can be a temporary "All apps".
+    // A reader that starts there follows it to the bottom when favorites arrive.
+    // An empty *loaded* catalog still needs this button and the settings.
+    val loadingHome = inputs == null || tvAppKeys == null
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     val inputsById = remember(inputs) { inputs?.associateBy { it.id } }
     // The first home screen: the TV's inputs, then the first apps made for a TV.
@@ -757,7 +761,7 @@ fun TvHome(
             LocalTvInk provides tvInk(look),
             LocalBannerRound provides look.corners.round,
             LocalFocusRing provides look.ringWidth,
-            LocalTvFocusReady provides rememberTvFocusReady(active, menu ?: layer, jumping != null, apps.isEmpty(), homeVisible),
+            LocalTvFocusReady provides rememberTvFocusReady(active, menu ?: layer, jumping != null, loadingHome, homeVisible),
             // Panels are solid, and "All apps" lies on its own sheet: no glass there shows the wallpaper.
             LocalBackdrop provides null,
         ) {
@@ -770,7 +774,7 @@ fun TvHome(
             val covered by remember(homeAway) { derivedStateOf { homeAway.value >= 1f } }
             if (!allOpen || !covered) {
                 Box(
-                    Modifier.fillMaxSize().then(safeArea).tvLayer(active && layer == TvLayer.HOME)
+                    Modifier.fillMaxSize().then(safeArea).tvLayer(active && layer == TvLayer.HOME && !loadingHome)
                         .graphicsLayer { alpha = 1f - homeAway.value * (if (allOpen) 1f else 0.2f) },
                 ) {
                     val homeFocus = layer == TvLayer.HOME && !onGear || moving != null || layer == TvLayer.MENU && menu?.from == TvLayer.HOME

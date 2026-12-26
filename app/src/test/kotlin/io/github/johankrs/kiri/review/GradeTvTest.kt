@@ -42,6 +42,7 @@ import org.robolectric.annotation.LooperMode
 class GradeTvTest {
     @get:Rule val regra = createAndroidComposeRule<ComponentActivity>()
     private val pasta = File(checkNotNull(System.getProperty("kiri.capturas"))).apply { mkdirs() }
+    private val carregando = mutableStateOf(false)
     private val visivel = mutableStateOf(true)
     private val lista = mutableStateOf(emptyList<AppEntry>())
     private val tela = mutableStateOf(TvSettings(home = TvHomeItems.EMPTY, widgets = TvWidgets.NONE,
@@ -70,7 +71,8 @@ class GradeTvTest {
         }
         regra.setContent {
             KiriTheme(dark = true) {
-                TvHome(apps = lista.value, inputs = entradas, tvAppKeys = emptySet(), tv = tela.value,
+                TvHome(apps = if (carregando.value) emptyList() else lista.value, inputs = entradas,
+                    tvAppKeys = if (carregando.value) null else emptySet(), tv = tela.value,
                     repository = null, active = true, homeVisible = { visivel.value },
                     homeTick = 0, actions = acoes, marketRows = { null }, undo = desfazer.value)
             }
@@ -89,6 +91,31 @@ class GradeTvTest {
         regra.waitForIdle()
         File(pasta, "$nome.txt").writeText(regra.onRoot(useUnmergedTree = true).printToString(maxDepth = 20))
         regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
+    }
+
+    @Test fun leitorNaoAnunciaTodosOsAppsProvisorioAntesDaLista() {
+        val manager = regra.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(manager).setTouchExplorationEnabled(true)
+        carregando.value = true
+        carregar(12, casa = true)
+        regra.onAllNodes(hasClickAction()).assertCountEquals(0)
+        regra.runOnIdle { carregando.value = false }
+        regra.waitForIdle()
+        regra.onAllNodes(isFocused() and hasClickAction()).assertCountEquals(1)
+        regra.onNodeWithContentDescription("Canal 001, App").assertIsSelected().assertIsFocused()
+        regra.onNodeWithContentDescription("Configurações").assertHasClickAction()
+    }
+
+    @Test fun leitorEncontraOsControlesSeTodosOsAppsEstiveremOcultos() {
+        val manager = regra.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(manager).setTouchExplorationEnabled(true)
+        carregando.value = true
+        carregar(0)
+        regra.onAllNodes(hasClickAction()).assertCountEquals(0)
+        regra.runOnIdle { carregando.value = false }
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Todos os apps").assertIsSelected().assertIsFocused().assertHasClickAction()
+        regra.onNodeWithContentDescription("Configurações").assertHasClickAction()
     }
 
     @Test fun leitorEsperaATelaVisivelEAnunciaASelecaoAtual() {
