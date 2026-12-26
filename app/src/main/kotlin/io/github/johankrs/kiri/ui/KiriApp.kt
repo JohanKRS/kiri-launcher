@@ -653,16 +653,6 @@ fun KiriApp(
         if (at >= 0) stack = stack.take(at + 1) else pop()
     }
 
-    // On a TV, once: where the Home button opens another home screen, Kiri offers to be it.
-    // The screen opens before the offer is saved: saving it ends this effect.
-    val homeButtonOffered = loaded.tv.homeButtonOffered
-    LaunchedEffect(root, homeButtonOffered) {
-        if (root != Screen.TV_HOME || homeButtonOffered) return@LaunchedEffect
-        val home = withContext(Dispatchers.Default) { HomeButton.state(context) }
-        if (home.route == HomeRoute.KIRI) return@LaunchedEffect
-        if (stack == listOf(root)) push(Screen.TV_HOME_BUTTON)
-        settings.setTvHomeButtonOffered()
-    }
     // Keep the preview across rotation. Release its picture on every way out, including Back
     // on a remote. A restored navigation stack after process death has no open file.
     LaunchedEffect(current) {

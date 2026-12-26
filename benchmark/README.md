@@ -7,22 +7,23 @@ recebem essa permissão. O código da medição não entra no launcher.
 **Use um aparelho de teste sem dados pessoais.** O AndroidX pode encerrar, reinstalar e apagar
 dados do pacote de teste, que tem o mesmo ID do Kiri debug. Mantenha o launcher do sistema como
 padrão. Use a grade ou o carrossel na TV e os gestos originais no celular. O roteiro reconhece português e
-inglês. Na TV, ele dispensa a oferta opcional do botão Home, procura o cartão selecionado
-“Todos os apps” antes de pressionar OK, percorre a grade e retorna. No celular, ele espera um controle da tela
+inglês. Na TV, ele exige que a tela inicial abra com um cartão selecionado. Se a configuração do
+botão Home aparecer sozinha, o teste falha. Depois, procura o cartão “Todos os apps”, confirma
+a seleção com OK, percorre a grade e retorna. No celular, ele espera um controle da tela
 inicial, desliza para abrir a gaveta, percorre os apps e volta. Uma tela inesperada interrompe o teste.
 
 ## Perfil incluído
 
 O arquivo [baseline-prof.txt](../app/src/main/baseline-prof.txt) combina duas coletas do
-`BaselineProfileRule` no mesmo APK de coleta. No celular virtual com Android 11, o AndroidX
+`BaselineProfileRule` no mesmo APK da versão 0.9.1. No celular virtual com Android 11, o AndroidX
 indicou estabilidade na décima rodada. Na TV virtual com Android 13 e 120 canais de teste,
-na nona. Na TV, a execução de coleta sem pausa registrou um atraso na resposta às teclas.
-Para concluir o perfil com renderização por software, foram usados 7 segundos entre setas.
+na 11ª. A coleta na TV usou 7 segundos entre setas para acomodar a renderização por software.
 O teste de velocidade mantém a cadência original.
 
-As 2.877 entradas únicas do celular e as 3.701 da TV têm 2.087 em comum. Após a união, as
-862 classes e os 3.629 métodos correspondem a assinaturas do APK de coleta. Esses números
-documentam o perfil gerado. A eficácia no aparelho requer as medições abaixo.
+As 2.857 entradas únicas do celular e as 3.327 da TV têm 2.023 em comum. Após a união, as
+798 classes e os 3.363 métodos correspondem a assinaturas do APK de coleta. A abertura na TV
+chega direto à grade, sem passar pela configuração do botão Home. A eficácia no aparelho
+requer as medições abaixo.
 
 ## Coletar um Baseline Profile
 

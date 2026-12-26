@@ -16,13 +16,10 @@ data class TvSettings(
      * button opens that one (through Kiri's accessibility service; see `HomeRoute.TAKE_OVER`).
      */
     val homeButton: Boolean = false,
-    /** Whether Kiri has already offered, once, to be what the Home button opens. */
-    val homeButtonOffered: Boolean = false,
 ) {
     fun bannerOf(item: TvItem): TvBanner? = banners[item.key]
 
     companion object {
         const val KEY_HOME_BUTTON = "tv.button.home"
-        const val KEY_HOME_BUTTON_OFFERED = "tv.button.home.offered"
     }
 }

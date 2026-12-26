@@ -1,0 +1,4 @@
+• On TV, Kiri opens straight to the home screen, even on first launch. To set up your remote, go to Settings → Home button. Your previous choice is preserved.
+• In All apps, press ↑ on the first row to open the A–Z index. Use Living room readability to adjust app names, contrast and margins.
+• On phones and tablets, add multiple apps at once and search for apps and settings.
+• Preview changes before restoring a backup.

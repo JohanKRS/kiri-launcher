@@ -701,13 +701,7 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
     suspend fun setTvHomeButton(on: Boolean) {
         store.edit { preferences ->
             if (on) preferences[KEY_TV_HOME_BUTTON] = true else preferences.remove(KEY_TV_HOME_BUTTON)
-            preferences[KEY_TV_HOME_BUTTON_OFFERED] = true
         }
-    }
-
-    /** Kiri offered to be what the Home button opens: it does not offer again by itself. */
-    suspend fun setTvHomeButtonOffered() {
-        store.edit { preferences -> preferences[KEY_TV_HOME_BUTTON_OFFERED] = true }
     }
 
     /** The name of an input of the TV; null goes back to the input's own. */
@@ -865,7 +859,6 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
             inputNames = items.inputNames,
             widgets = TvWidgets.decode(this[KEY_TV_WIDGETS]),
             homeButton = this[KEY_TV_HOME_BUTTON] == true,
-            homeButtonOffered = this[KEY_TV_HOME_BUTTON_OFFERED] == true,
         )
     }
 
@@ -927,7 +920,6 @@ class SettingsStore internal constructor(private val store: DataStore<Preference
         private val KEY_TV_HOME = stringPreferencesKey(TvHomeItems.KEY)
         private val KEY_TV_WIDGETS = stringPreferencesKey(TvWidgets.KEY)
         private val KEY_TV_HOME_BUTTON = booleanPreferencesKey(TvSettings.KEY_HOME_BUTTON)
-        private val KEY_TV_HOME_BUTTON_OFFERED = booleanPreferencesKey(TvSettings.KEY_HOME_BUTTON_OFFERED)
         private const val TV_PREFIX = "tv."
 
         private val KEY_ICON_SHAPE = stringPreferencesKey(IconLook.KEY_SHAPE)

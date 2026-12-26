@@ -93,17 +93,13 @@ private fun UiDevice.waitForKiri() {
     check(wait(Until.hasObject(By.pkg(TARGET)), waitMs)) { "Kiri did not come to the foreground" }
     waitForIdle()
     if (isTv) {
-        val offer = By.pkg(TARGET).text(prompt)
-        check(wait({ hasObject(offer) || hasSelection() }, waitMs)) {
-            "The TV did not show a home tile or the Home button offer"
+        val homeButton = By.pkg(TARGET).text(prompt)
+        check(wait({ hasObject(homeButton) || hasSelection() }, waitMs)) {
+            "The TV did not show a selected home tile"
         }
-        if (hasObject(offer)) {
-            // Back declines the optional first-run offer without opening Android's settings.
-            pressBack()
-            check(wait(Until.gone(offer), waitMs))
-        }
-        check(wait({ hasSelection() }, waitMs))
         waitForIdle()
+        check(!hasObject(homeButton)) { "Home button settings opened without a user action" }
+        check(hasSelection()) { "The home screen lost its selection after launch" }
     } else {
         // On a cold start the package window can be visible while the first settings
         // snapshot is still loading. Wait for Choose apps or a real home item.

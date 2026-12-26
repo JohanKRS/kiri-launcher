@@ -156,6 +156,8 @@ no aparelho. As fontes ficam atrás de `MarketRepository`, então dá para troca
 - A busca local encontra apps pelo nome original ou editado e aceita termos como “desfoque”,
   “ocultos” e “backup”. Na gaveta, os nomes se ajustam à largura da coluna e quebram em mais
   linhas quando precisam. Em janelas amplas, os ajustes ficam ao lado do índice.
+- Na TV, o Kiri abre direto na tela inicial desde o primeiro uso. Se quiser mudar o que o botão
+  Home do controle abre, vá a **Configurações → Botão Home**.
 - Na TV, abra **Todos os apps** e suba até o índice para pular para uma letra ou para o fim da
   lista. Depois de ocultar ou remover um item, pressione Menu ou segure OK enquanto o aviso de
   desfazer estiver visível. Nos ajustes de leitura, confira o contorno, a margem e o tamanho do

@@ -9,6 +9,13 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.9.1] - 2026-12-26
+
+### TV
+- Na primeira abertura, o Kiri entra direto na tela inicial. Para escolher o que o botão Home
+  do controle abre, vá a **Configurações → Botão Home**. Quem já configurou o botão mantém a escolha.
+- O perfil de inicialização foi atualizado para o novo percurso na TV e no celular.
+
 ## [0.9.0] - 2026-12-26
 
 ### TV

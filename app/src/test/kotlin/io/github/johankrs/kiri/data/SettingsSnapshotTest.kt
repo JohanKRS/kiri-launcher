@@ -62,6 +62,21 @@ class SettingsSnapshotTest {
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences) = error("read only")
     }
 
+    @Test fun homeButtonUsesTheSavedChoiceAndIgnoresTheOldFirstRunFlag() = runBlocking {
+        val offered = booleanPreferencesKey("tv.button.home.offered")
+        val enabled = booleanPreferencesKey("tv.button.home")
+        val store = SettingsStore(Store(flow {
+            emit(mutablePreferencesOf())
+            emit(mutablePreferencesOf(offered to true))
+            emit(mutablePreferencesOf(offered to true, enabled to true))
+            emit(mutablePreferencesOf(enabled to true))
+            emit(mutablePreferencesOf())
+        }))
+        val choices = listOf(false, true, false)
+        assertEquals(choices, store.tvHomeButton.toList())
+        assertEquals(choices, store.snapshot(home, drawer).toList().map { it.tv.homeButton })
+    }
+
     @Test fun eachReadIsAtomicAndAnIdenticalUpdateDoesNotRedraw() = runBlocking {
         var subscriptions = 0
         val source = Store(flow {

@@ -9,7 +9,10 @@ e o resultado de cada etapa. Use contas e arquivos de teste.
 - [ ] Em um celular, atribua o bloqueio a um gesto. Recuse a autorização e confirme que a tela
       continua acessível. Aceite, ative o serviço no Android e teste o gesto. Troque a ação para
       conferir o desligamento. O serviço de bloqueio não solicita eventos de janela.
-- [ ] Na TV, abra **Botão Home**. Teste recusa, ativação e desativação, inclusive com o serviço
+- [ ] Na TV, faça uma instalação limpa com a tela inicial de fábrica como padrão. Abra o Kiri
+      pelo ícone e confira que o primeiro foco fica na tela inicial, sem pedido de configuração.
+      Feche e abra novamente. Na atualização, confira que a escolha anterior foi mantida.
+- [ ] Na TV, abra **Configurações → Botão Home**. Teste recusa, ativação e desativação, inclusive com o serviço
       desligado no Android. Teste uma troca de launcher. Só a tela inicial selecionada deve levar
       ao Kiri. Confira que outros apps e a tela de configurações da TV continuam acessíveis.
 - [ ] Com o TalkBack da TV ativo, use as setas para alternar entre apps, entradas HDMI e widgets.
