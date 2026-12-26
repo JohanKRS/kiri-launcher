@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
@@ -99,8 +98,7 @@ fun TvScreenSettings(
         }
     }
 
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    val wide = settingsWide()
     // With a remote, it starts on the first setting.
     val first = remember { FocusRequester() }
     val inputMode = LocalInputModeManager.current

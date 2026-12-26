@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -68,7 +67,7 @@ fun TvVideoScreen(shown: Boolean, onShow: () -> Unit, onSend: () -> Unit, onBack
             if (added == VideoAdded.ADDED) onShow()
         }
     }
-    val wide = LocalConfiguration.current.screenWidthDp >= 720
+    val wide = settingsRoom().width >= 720.dp
 
     SettingsScaffold(title = stringResource(R.string.video_title), onBack = onBack, focusFirst = true) {
         val picture: @Composable (Modifier) -> Unit = { modifier ->

@@ -183,6 +183,11 @@ import io.github.johankrs.kiri.ui.settings.IconPickerScreen
 import io.github.johankrs.kiri.ui.settings.MotionSettingsScreen
 import io.github.johankrs.kiri.ui.settings.RestoreScreen
 import io.github.johankrs.kiri.ui.settings.SettingsIndexScreen
+import io.github.johankrs.kiri.ui.settings.SettingsPanes
+import io.github.johankrs.kiri.ui.settings.canSplitSettings
+import io.github.johankrs.kiri.ui.settings.backFromSetting
+import io.github.johankrs.kiri.ui.settings.selectSetting
+import io.github.johankrs.kiri.ui.settings.windowDpSize
 import io.github.johankrs.kiri.ui.settings.HomeButtonStep
 import io.github.johankrs.kiri.ui.settings.LockDisclosureScreen
 import io.github.johankrs.kiri.ui.settings.TvHomeButtonScreen
@@ -484,7 +489,9 @@ fun KiriApp(
     // A TV has a home screen of its own, made for a remote, with all its apps in it.
     val root = if (formFactor == FormFactor.TV) Screen.TV_HOME else Screen.HOME
     var stack by rememberSaveable(root, stateSaver = ScreenStackSaver) { mutableStateOf(listOf(root)) }
-    val pop: () -> Unit = { if (stack.size > 1) stack = stack.dropLast(1) }
+    val windowSize = windowDpSize()
+    val wideSettings = root == Screen.HOME && canSplitSettings(windowSize, density.fontScale)
+    val pop: () -> Unit = { stack = stack.backFromSetting(wideSettings) }
     // The gesture waiting to lock the screen while LOCK_DISCLOSURE is on show, by key: it is set
     // only once the person allows the service. Null when the service is only being turned on.
     var lockFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1072,7 +1079,7 @@ fun KiriApp(
             )
         } else {
             val names = if (homeSpec.showLabels) NAMES_GUESS_DP else 0f
-            val room = HomeRoom(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(), names)
+            val room = HomeRoom(windowSize.width.value, windowSize.height.value, names)
             val geometry = HomeGridGeometry.of(homeSpec, room)
             HomeCells(
                 grid = homeGrid,
@@ -1620,16 +1627,84 @@ fun KiriApp(
                 // All settings lie on one sheet of glass. It stays put while one screen fades
                 // into the next, so the sharp wallpaper never flashes between them. Also blocks
                 // pointer events from leaking to the hidden Home/Drawer kept alive underneath.
-                Box(
-                    Modifier
+                val index: @Composable (Boolean) -> Unit = { split ->
+                    val parent = stack.indexOf(Screen.SETTINGS)
+                    val leaveIndex: () -> Unit = {
+                        if (split && parent > 0) stack = stack.take(parent) else pop()
+                    }
+                    val choose: (Screen) -> Unit = { target ->
+                        if (split && parent > 0) stack = stack.selectSetting(target) else push(target)
+                    }
+                    SettingsIndexScreen(
+                        onBack = leaveIndex,
+                        onSearch = { choose(Screen.SEARCH) },
+                        onOpenHomeGrid = if (root == Screen.HOME) { { choose(Screen.HOME_GRID_SETTINGS) } } else null,
+                        onOpenDrawerGrid = if (root == Screen.TV_HOME) null else { { choose(Screen.DRAWER_GRID_SETTINGS) } },
+                        onOpenGestures = if (root == Screen.HOME) { { choose(Screen.GESTURE_SETTINGS) } } else null,
+                        onOpenDrawerLook = if (root == Screen.TV_HOME) null else { { choose(Screen.DRAWER_LOOK_SETTINGS) } },
+                        // A TV's banners and wallpaper are in "TV screen"; the icons, the
+                        // names and the wallpaper of a phone are not on it.
+                        onOpenIcons = if (root == Screen.TV_HOME) null else { { choose(Screen.ICON_LOOK_SETTINGS) } },
+                        onOpenMotion = { choose(Screen.MOTION_SETTINGS) },
+                        onOpenWallpaper = if (root == Screen.TV_HOME) null else { { choose(Screen.WALLPAPER_SETTINGS) } },
+                        onOpenTypography = if (root == Screen.TV_HOME) null else { { choose(Screen.TYPOGRAPHY_SETTINGS) } },
+                        onOpenWidgets = if (root == Screen.HOME) { { choose(Screen.WIDGETS) } } else null,
+                        onOpenFolders = if (root == Screen.HOME) { { choose(Screen.FOLDER_SETTINGS) } } else null,
+                        onOpenHiddenApps = { choose(Screen.HIDDEN_APPS) },
+                        hiddenApps = apps.size - shownApps.size,
+                        onOpenBackup = { choose(Screen.BACKUP) },
+                        lastBackupAt = backups.last?.at,
+                        scroll = settingsIndexScroll,
+                        homeSummary = stringResource(R.string.index_home_values, homeSpec.columns, homeSpec.rows, homeSpec.iconSizeDp),
+                        drawerSummary = stringResource(R.string.index_drawer_values, drawerSpec.columns, drawerSpec.iconSizeDp),
+                        glassSummary = stringResource(R.string.index_glass_values, drawerLook.blurDp, drawerLook.opacityPercent),
+                        onOpenAppIcon = { choose(Screen.APP_ICON_SETTINGS) },
+                        theme = theme,
+                        onTheme = { chosen -> scope.launch { settings.setTheme(chosen) } },
+                        screenTurn = loaded.screenTurn,
+                        onScreenTurn = if (root == Screen.TV_HOME) null else { chosen -> scope.launch { settings.setScreenTurn(chosen) } },
+                        onOpenGlassColor = {
+                            glassColorFor = null
+                            choose(Screen.GLASS_COLOR_SETTINGS)
+                        },
+                        glassColorSummary = glassColorSummary(loaded.glassColor),
+                        onOpenTvScreen = if (root == Screen.TV_HOME) { { choose(Screen.TV_SCREEN_SETTINGS) } } else null,
+                        onOpenTvHomeButton = if (root == Screen.TV_HOME) { { choose(Screen.TV_HOME_BUTTON) } } else null,
+                        tvHomeButtonSummary = if (root == Screen.TV_HOME) {
+                            val home = remember(refreshTick, resumeTick) { HomeButton.state(context) }
+                            // Asked of Android only while Kiri is to come in place of the other.
+                            val serviceRunning = if (tvHomeButton) rememberServiceSeen(refreshTick, resumeTick).running else false
+                            when {
+                                home.route == HomeRoute.KIRI || (serviceRunning && home.other != null) ->
+                                    stringResource(R.string.tv_home_summary_kiri)
+                                tvHomeButton -> stringResource(R.string.tv_home_summary_waiting)
+                                else -> stringResource(
+                                    R.string.tv_home_summary_other,
+                                    home.otherName ?: stringResource(R.string.tv_home_tv_own),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+                // Keep both panes in place until the transition out of settings finishes.
+                val sidebarVisible = remember { booleanArrayOf(false) }
+                if (settingsOpen) sidebarVisible[0] = root == Screen.HOME && Screen.SETTINGS in stack &&
+                    shownSettings != Screen.BACKUP_RESTORE && shownSettings != Screen.LOCK_DISCLOSURE
+                SettingsPanes(
+                    screen = shownSettings,
+                    allowSplit = sidebarVisible[0],
+                    index = { index(true) },
+                    modifier = Modifier
                         .fillMaxSize()
                         .kiriSheet()
                         .pointerInput(Unit) {
                             awaitEachGesture { awaitFirstDown(requireUnconsumed = false) }
                         },
-                ) {
+                ) { destination, split ->
                     AnimatedContent(
-                        targetState = shownSettings,
+                        targetState = destination,
                         transitionSpec = {
                             // Going deeper comes in from the right; going back, from the left.
                             val back = targetState == Screen.SETTINGS ||
@@ -1657,56 +1732,7 @@ fun KiriApp(
                         label = "settings",
                     ) { screen ->
                         when (screen) {
-                            Screen.SETTINGS -> SettingsIndexScreen(
-                                onBack = pop,
-                                onSearch = { push(Screen.SEARCH) },
-                                onOpenHomeGrid = if (root == Screen.HOME) { { push(Screen.HOME_GRID_SETTINGS) } } else null,
-                                onOpenDrawerGrid = if (root == Screen.TV_HOME) null else { { push(Screen.DRAWER_GRID_SETTINGS) } },
-                                onOpenGestures = if (root == Screen.HOME) { { push(Screen.GESTURE_SETTINGS) } } else null,
-                                onOpenDrawerLook = if (root == Screen.TV_HOME) null else { { push(Screen.DRAWER_LOOK_SETTINGS) } },
-                                // A TV's banners and wallpaper are in "TV screen"; the icons, the
-                                // names and the wallpaper of a phone are not on it.
-                                onOpenIcons = if (root == Screen.TV_HOME) null else { { push(Screen.ICON_LOOK_SETTINGS) } },
-                                onOpenMotion = { push(Screen.MOTION_SETTINGS) },
-                                onOpenWallpaper = if (root == Screen.TV_HOME) null else { { push(Screen.WALLPAPER_SETTINGS) } },
-                                onOpenTypography = if (root == Screen.TV_HOME) null else { { push(Screen.TYPOGRAPHY_SETTINGS) } },
-                                onOpenWidgets = if (root == Screen.HOME) { { push(Screen.WIDGETS) } } else null,
-                                onOpenFolders = if (root == Screen.HOME) { { push(Screen.FOLDER_SETTINGS) } } else null,
-                                onOpenHiddenApps = { push(Screen.HIDDEN_APPS) },
-                                hiddenApps = apps.size - shownApps.size,
-                                onOpenBackup = { push(Screen.BACKUP) },
-                                lastBackupAt = backups.last?.at,
-                                scroll = settingsIndexScroll,
-                                onOpenAppIcon = { push(Screen.APP_ICON_SETTINGS) },
-                                theme = theme,
-                                onTheme = { chosen -> scope.launch { settings.setTheme(chosen) } },
-                                screenTurn = loaded.screenTurn,
-                                onScreenTurn = if (root == Screen.TV_HOME) null else { chosen -> scope.launch { settings.setScreenTurn(chosen) } },
-                                onOpenGlassColor = {
-                                    glassColorFor = null
-                                    push(Screen.GLASS_COLOR_SETTINGS)
-                                },
-                                glassColorSummary = glassColorSummary(loaded.glassColor),
-                                onOpenTvScreen = if (root == Screen.TV_HOME) { { push(Screen.TV_SCREEN_SETTINGS) } } else null,
-                                onOpenTvHomeButton = if (root == Screen.TV_HOME) { { push(Screen.TV_HOME_BUTTON) } } else null,
-                                tvHomeButtonSummary = if (root == Screen.TV_HOME) {
-                                    val home = remember(refreshTick, resumeTick) { HomeButton.state(context) }
-                                    // Asked of Android only while Kiri is to come in place of the other.
-                                    val serviceRunning = if (tvHomeButton) rememberServiceSeen(refreshTick, resumeTick).running else false
-                                    when {
-                                        home.route == HomeRoute.KIRI || (serviceRunning && home.other != null) ->
-                                            stringResource(R.string.tv_home_summary_kiri)
-                                        tvHomeButton -> stringResource(R.string.tv_home_summary_waiting)
-                                        else -> stringResource(
-                                            R.string.tv_home_summary_other,
-                                            home.otherName ?: stringResource(R.string.tv_home_tv_own),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            )
-
+                            Screen.SETTINGS -> if (!split) index(false)
                             Screen.SEARCH -> LauncherSearchScreen(
                                 apps = shownApps,
                                 repository = repository,

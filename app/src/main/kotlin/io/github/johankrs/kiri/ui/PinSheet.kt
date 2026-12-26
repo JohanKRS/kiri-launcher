@@ -37,7 +37,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
+import io.github.johankrs.kiri.ui.settings.windowDpSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -144,7 +144,7 @@ fun PinSheet(
  */
 @Composable
 private fun HomePreview(label: String, icon: IconPicture?, spec: GridSpec) {
-    val screenWidth = LocalConfiguration.current.screenWidthDp.toFloat()
+    val screenWidth = windowDpSize().width.value
     val (iconDp, gapDp) = HomeGridGeometry.across(spec, (screenWidth - 2 * spec.marginHorizontalDp).coerceAtLeast(1f))
     val nameWidth = max(iconDp, iconDp + gapDp - HomeGridGeometry.LABEL_INSET_DP)
     Column(

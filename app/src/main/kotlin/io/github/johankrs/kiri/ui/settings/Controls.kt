@@ -88,6 +88,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -783,6 +784,7 @@ fun InfoCard(title: String, text: String, modifier: Modifier = Modifier) {
 @Composable
 fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KiriTheme.colors
+    val current = LocalSelectedSetting.current == title
     // The screen remembers this row while it is shown, and which row led away (see SettingsTrail).
     val rows = LocalLinkRows.current
     val trail = LocalSettingsTrail.current
@@ -797,6 +799,7 @@ fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifie
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = row
+                .then(if (current) Modifier.background(colors.accent.copy(alpha = 0.17f)).semantics { selected = true } else Modifier)
                 .focusRequester(requester)
                 .clickable(role = Role.Button) {
                     if (rows != null) trail.leave(rows.screen, title)
@@ -806,7 +809,7 @@ fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifie
                 .padding(start = 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                BasicText(text = title, style = KiriType.body.copy(color = colors.onSurface))
+                BasicText(text = title, style = KiriType.body.copy(color = if (current) colors.accent else colors.onSurface))
                 Spacer(Modifier.height(2.dp))
                 BasicText(text = summary, style = KiriType.caption.copy(color = colors.onSurfaceMuted))
             }

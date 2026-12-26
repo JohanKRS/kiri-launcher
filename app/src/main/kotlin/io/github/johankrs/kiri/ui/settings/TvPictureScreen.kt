@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -114,8 +113,7 @@ fun TvPictureScreen(
     val marked = remember { mutableStateListOf<Uri>() }
     var focused by remember { mutableStateOf<DevicePicture?>(null) }
 
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp >= 720
+    val wide = settingsRoom().width >= 720.dp
 
     SettingsScaffold(title = stringResource(R.string.pick_title), onBack = onBack, focusFirst = true) {
         val rail: @Composable (Modifier) -> Unit = { modifier ->

@@ -38,7 +38,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -151,7 +150,7 @@ fun TvSendScreen(onAdded: () -> Unit, onDone: () -> Unit, onBack: () -> Unit, ki
         }
     }
 
-    val wide = LocalConfiguration.current.screenWidthDp >= 720
+    val wide = settingsRoom().width >= 720.dp
     val title = stringResource(if (video) R.string.send_video_title else R.string.send_title)
     SettingsScaffold(title = title, onBack = onBack, focusFirst = true) {
         val code: @Composable () -> Unit = {

@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -91,8 +90,7 @@ fun TvHomeButtonScreen(
     onTurnOff: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    val wide = settingsWide()
     val inline = otherName ?: stringResource(R.string.tv_home_tv_own_inline)
     val status: @Composable (HomeButtonStep, Modifier) -> Unit = { at, modifier ->
         val opensKiri = at == HomeButtonStep.DONE

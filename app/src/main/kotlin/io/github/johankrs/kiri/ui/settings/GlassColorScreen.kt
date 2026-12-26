@@ -46,7 +46,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -96,8 +95,7 @@ fun GlassColorScreen(
 ) {
     var draft by remember { mutableStateOf(color) }
     SaveWhenSettled(draft, color, onChange)
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    val wide = settingsWide()
 
     SettingsScaffold(title = title, onBack = onBack, focusFirst = true) {
         if (wide) {

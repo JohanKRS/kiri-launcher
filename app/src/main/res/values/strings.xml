@@ -285,4 +285,7 @@
     <string name="search_settings">Settings</string>
     <string name="search_apps">Apps</string>
     <string name="search_local">Search on this device</string>
+    <string name="index_home_values">Grid %1$d × %2$d · %3$d dp icons</string>
+    <string name="index_drawer_values">Columns %1$d · %2$d dp icons</string>
+    <string name="index_glass_values">%1$d dp blur · %2$d%% opacity</string>
 </resources>

@@ -52,7 +52,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalConfiguration
+import io.github.johankrs.kiri.ui.settings.settingsRoom
+import io.github.johankrs.kiri.ui.settings.settingsWide
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -163,8 +164,8 @@ private fun MarketSettingsPage(
 ) {
     val title = stringResource(R.string.market_title)
     val change = onChange
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    val room = settingsRoom()
+    val wide = settingsWide()
     // A TV draws the widget its own way: only what changes it there is offered, and the
     // preview is the widget as the TV shows it.
     val context = LocalContext.current
@@ -173,8 +174,8 @@ private fun MarketSettingsPage(
     // The preview draws cells at about the size they have on a home screen, so it offers the
     // sizes that fit on this screen at that scale.
     val spec = MarketWidgetSpec.SPEC
-    val previewWidth = (if (wide) configuration.screenWidthDp / 2 else configuration.screenWidthDp) - 56
-    val previewHeight = configuration.screenHeightDp - (if (wide) 140 else 330)
+    val previewWidth = (if (wide) room.width.value.toInt() / 2 else room.width.value.toInt()) - 56
+    val previewHeight = room.height.value.toInt() - (if (wide) 140 else 330)
     val limit = CellSpan(
         columns = (previewWidth / 80).coerceIn(spec.minSize.columns, spec.maxSize.columns),
         rows = (previewHeight / PREVIEW_CELL_HEIGHT.value.toInt()).coerceIn(2, if (wide) spec.maxSize.rows else 4),

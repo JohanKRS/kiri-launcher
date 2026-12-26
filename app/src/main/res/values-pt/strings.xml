@@ -282,4 +282,7 @@
     <string name="search_settings">Configurações</string>
     <string name="search_apps">Apps</string>
     <string name="search_local">Buscar neste aparelho</string>
+    <string name="index_home_values">Grade %1$d × %2$d · Ícones de %3$d dp</string>
+    <string name="index_drawer_values">%1$d colunas · Ícones de %2$d dp</string>
+    <string name="index_glass_values">Desfoque de %1$d dp · Opacidade de %2$d%%</string>
 </resources>

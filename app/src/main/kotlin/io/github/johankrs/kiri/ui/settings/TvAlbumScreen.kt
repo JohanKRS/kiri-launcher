@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -122,7 +121,7 @@ fun TvAlbumScreen(onAdd: () -> Unit, onShown: () -> Unit, onBack: () -> Unit) {
             refocus = null
         }
     }
-    val wide = LocalConfiguration.current.screenWidthDp >= 720
+    val wide = settingsRoom().width >= 720.dp
 
     Box(Modifier.fillMaxSize()) {
         SettingsScaffold(title = stringResource(R.string.pictures_title), onBack = onBack, focusFirst = true) {

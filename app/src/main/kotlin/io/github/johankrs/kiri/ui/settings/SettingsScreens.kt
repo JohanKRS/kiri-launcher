@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -121,6 +120,9 @@ fun SettingsIndexScreen(
     screenTurn: ScreenTurn = ScreenTurn.SYSTEM,
     onScreenTurn: ((ScreenTurn) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
+    homeSummary: String? = null,
+    drawerSummary: String? = null,
+    glassSummary: String? = null,
 ) {
     SettingsScaffold(title = stringResource(R.string.settings_title), onBack = onBack, focusFirst = true) {
         Column(
@@ -164,7 +166,7 @@ fun SettingsIndexScreen(
                 if (onOpenDrawerLook != null) {
                     SettingsLinkRow(
                         title = stringResource(R.string.settings_drawer_look),
-                        summary = stringResource(R.string.settings_drawer_look_summary),
+                        summary = glassSummary ?: stringResource(R.string.settings_drawer_look_summary),
                         onClick = onOpenDrawerLook,
                     )
                 }
@@ -231,14 +233,14 @@ fun SettingsIndexScreen(
                 if (onOpenHomeGrid != null) {
                     SettingsLinkRow(
                         title = stringResource(R.string.settings_home),
-                        summary = stringResource(R.string.settings_home_summary),
+                        summary = homeSummary ?: stringResource(R.string.settings_home_summary),
                         onClick = onOpenHomeGrid,
                     )
                 }
                 if (onOpenDrawerGrid != null) {
                     SettingsLinkRow(
                         title = stringResource(R.string.settings_drawer),
-                        summary = stringResource(R.string.settings_drawer_summary),
+                        summary = drawerSummary ?: stringResource(R.string.settings_drawer_summary),
                         onClick = onOpenDrawerGrid,
                     )
                 }
@@ -440,8 +442,7 @@ fun DrawerLookScreen(
             onChange(next)
         }
     }
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    val wide = settingsWide()
 
     SettingsScaffold(title = stringResource(R.string.settings_drawer_look), onBack = onBack) {
         if (wide) {
@@ -755,8 +756,7 @@ fun GridSettingsScreen(
         }
     }
 
-    val configuration = LocalConfiguration.current
-    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    val wide = settingsWide()
 
     SettingsScaffold(title = stringResource(profile.surface.titleRes()), onBack = onBack) {
         if (wide) {
@@ -807,9 +807,7 @@ fun GridSettingsScreen(
  */
 @Composable
 private fun LivePreview(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val configuration = LocalConfiguration.current
-    val screenWidth = configuration.screenWidthDp.dp
-    val screenHeight = configuration.screenHeightDp.dp
+    val (screenWidth, screenHeight) = windowDpSize()
 
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val scale = minOf(maxWidth / screenWidth, maxHeight / screenHeight)
