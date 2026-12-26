@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +51,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -61,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -87,8 +90,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -97,8 +100,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.johankrs.kiri.R
+import io.github.johankrs.kiri.ui.theme.KiriColors
 import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
+import io.github.johankrs.kiri.ui.theme.LocalBackdrop
 import io.github.johankrs.kiri.ui.theme.ShadeIndication
 import kotlinx.coroutines.delay
 
@@ -780,6 +785,34 @@ fun InfoCard(title: String, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+// The accent remains bright on controls. Text over a tinted card needs a darker teal in daylight.
+internal val KiriColors.selectedInk: Color get() = if (dark) accent else Color(0xFF155159)
+internal const val SELECTION_TINT = 0.17f
+internal const val SELECTION_BACKING = 0.30f
+
+/** Protect only the selected label against the double tint of a photograph and a selection. */
+@Composable
+private fun Modifier.selectionBacking(selected: Boolean): Modifier {
+    val colors = KiriTheme.colors
+    if (!selected || colors.dark || LocalBackdrop.current?.deepImage == null) return this
+    return wrapContentWidth(Alignment.Start).drawWithCache {
+        // Spread the tint to the row edges, then fade beside the words so no second card appears.
+        val before = SeamInset.toPx()
+        val after = 38.dp.toPx()
+        val top = 9.dp.toPx()
+        val width = before + size.width + after
+        val shade = colors.surface.copy(alpha = SELECTION_BACKING)
+        val clear = shade.copy(alpha = 0f)
+        val backing = Brush.horizontalGradient(
+            0f to clear, before / width to shade, (before + size.width) / width to shade, 1f to clear,
+            startX = -before, endX = size.width + after,
+        )
+        onDrawBehind {
+            drawRect(backing, Offset(-before, -top), Size(width, size.height + 2 * top))
+        }
+    }
+}
+
 /** A row that leads to another settings screen. */
 @Composable
 fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -799,7 +832,7 @@ fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifie
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = row
-                .then(if (current) Modifier.background(colors.accent.copy(alpha = 0.17f)).semantics { selected = true } else Modifier)
+                .then(if (current) Modifier.background(colors.accent.copy(alpha = SELECTION_TINT)).semantics { selected = true } else Modifier)
                 .focusRequester(requester)
                 .clickable(role = Role.Button) {
                     if (rows != null) trail.leave(rows.screen, title)
@@ -808,8 +841,8 @@ fun SettingsLinkRow(title: String, summary: String, onClick: () -> Unit, modifie
                 .heightIn(min = 56.dp)
                 .padding(start = 18.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                BasicText(text = title, style = KiriType.body.copy(color = if (current) colors.accent else colors.onSurface))
+            Column(Modifier.weight(1f).selectionBacking(current)) {
+                BasicText(text = title, style = KiriType.body.copy(color = if (current) colors.selectedInk else colors.onSurface))
                 Spacer(Modifier.height(2.dp))
                 BasicText(text = summary, style = KiriType.caption.copy(color = colors.onSurfaceMuted))
             }

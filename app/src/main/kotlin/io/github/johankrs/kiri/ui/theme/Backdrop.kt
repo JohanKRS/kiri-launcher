@@ -312,8 +312,8 @@ fun Modifier.kiriSheet(): Modifier {
         .background(surface.copy(alpha = if (frosted) SHEET_TINT else SHEET_TINT_ALONE))
 }
 
-private const val SHEET_TINT = 0.84f
-private const val SHEET_TINT_ALONE = 0.95f
+internal const val SHEET_TINT = 0.84f
+internal const val SHEET_TINT_ALONE = 0.95f
 
 /**
  * Stands in for the wallpaper inside a preview: a plain colour, or with [blurred] the whole

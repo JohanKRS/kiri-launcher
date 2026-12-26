@@ -57,7 +57,7 @@ internal fun SearchLink(onSearch: () -> Unit, modifier: Modifier = Modifier, ove
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlyphIcon(Glyph.SEARCH, colors.onSurfaceMuted, Modifier.size(21.dp))
-        BasicText(stringResource(R.string.search_title), style = KiriType.body.copy(color = colors.onSurfaceMuted))
+        BasicText(stringResource(R.string.search_title), style = KiriType.body.copy(color = colors.onSurface))
     }
 }
 
@@ -159,7 +159,7 @@ internal fun LauncherSearchScreen(
             if (results.isEmpty() && settings.isEmpty()) item {
                 BasicText(
                     stringResource(R.string.search_empty),
-                    style = KiriType.body.copy(color = colors.onSurfaceMuted),
+                    style = KiriType.body.copy(color = colors.onSurface),
                     modifier = Modifier.padding(16.dp),
                 )
             }

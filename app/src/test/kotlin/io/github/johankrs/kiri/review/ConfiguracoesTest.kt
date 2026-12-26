@@ -2,24 +2,41 @@ package io.github.johankrs.kiri.review
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.unit.dp
-import io.github.johankrs.kiri.core.look.MotionSettings
-import io.github.johankrs.kiri.ui.Screen
-import io.github.johankrs.kiri.ui.settings.SettingsPanes
-import io.github.johankrs.kiri.ui.settings.MotionSettingsScreen
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
+import io.github.johankrs.kiri.core.look.MotionSettings
+import io.github.johankrs.kiri.ui.Screen
+import io.github.johankrs.kiri.ui.settings.LocalSelectedSetting
+import io.github.johankrs.kiri.ui.settings.MotionSettingsScreen
+import io.github.johankrs.kiri.ui.settings.SELECTION_BACKING
+import io.github.johankrs.kiri.ui.settings.SELECTION_TINT
 import io.github.johankrs.kiri.ui.settings.SettingsIndexScreen
+import io.github.johankrs.kiri.ui.settings.SettingsLinkRow
+import io.github.johankrs.kiri.ui.settings.SettingsPanes
+import io.github.johankrs.kiri.ui.settings.selectedInk
+import io.github.johankrs.kiri.ui.theme.Backdrop
+import io.github.johankrs.kiri.ui.theme.KiriColors
 import io.github.johankrs.kiri.ui.theme.KiriTheme
+import io.github.johankrs.kiri.ui.theme.LocalBackdrop
+import io.github.johankrs.kiri.ui.theme.SHEET_TINT
+import io.github.johankrs.kiri.ui.theme.SHEET_TINT_ALONE
 import io.github.johankrs.kiri.ui.theme.kiriSheet
 import java.io.File
 import org.junit.Assert.assertTrue
@@ -123,5 +140,55 @@ class ConfiguracoesTest {
         regra.onNodeWithText("Configurações").assertIsDisplayed()
         regra.onNodeWithText("Backup e restauração").assertIsDisplayed()
         regra.onNode(isSelected() and hasText("Animações")).assertExists()
+    }
+
+    @Test @Config(qualifiers = "pt-rBR-sw600dp-w800dp-h480dp-land-mdpi")
+    fun contrasteNaSelecaoComFotoClaraOuEscura() {
+        val dark = mutableStateOf(false)
+        val backdrop = Backdrop().apply {
+            screenSize = IntSize(800, 480)
+            deepImage = createBitmap(2, 1).also {
+                it.setPixel(0, 0, Color.Black.toArgb())
+                it.setPixel(1, 0, Color.White.toArgb())
+            }.asImageBitmap()
+        }
+        lateinit var colors: KiriColors
+        regra.setContent {
+            KiriTheme(dark = dark.value) {
+                colors = KiriTheme.colors
+                CompositionLocalProvider(
+                    LocalBackdrop provides backdrop,
+                    LocalSelectedSetting provides "Vidro e desfoque",
+                    LocalDensity provides Density(1f, 1.5f),
+                ) {
+                    Box(Modifier.fillMaxSize().kiriSheet()) {
+                        SettingsLinkRow("Vidro e desfoque", "Desfoque de 24 dp · Opacidade de 55%", {})
+                    }
+                }
+            }
+        }
+        for (escuro in listOf(false, true)) {
+            dark.value = escuro
+            regra.onNodeWithText("Vidro e desfoque").assertIsDisplayed().assertIsSelected()
+            gravar(if (escuro) "vidro-escuro" else "vidro-claro")
+            for (foto in listOf(Color.Black, Color.White)) {
+                for (comFoto in listOf(false, true)) {
+                    val tint = if (comFoto) SHEET_TINT else SHEET_TINT_ALONE
+                    val sheet = colors.surface.copy(alpha = tint).compositeOver(foto)
+                    val card = colors.card.compositeOver(sheet)
+                    val selected = colors.accent.copy(alpha = SELECTION_TINT).compositeOver(card)
+                    val base = if (!escuro && comFoto) {
+                        colors.surface.copy(alpha = SELECTION_BACKING).compositeOver(selected)
+                    } else selected
+                    fun conferir(tinta: Color, fundo: Color) {
+                        val ratio = ColorUtils.calculateContrast(tinta.toArgb(), fundo.toArgb())
+                        assertTrue("$ratio, dark=$escuro, photo=$comFoto, $tinta on $fundo", ratio >= 4.5)
+                    }
+                    conferir(colors.onSurfaceMuted, card)
+                    conferir(colors.onSurfaceMuted, base)
+                    conferir(colors.selectedInk, base)
+                }
+            }
+        }
     }
 }
