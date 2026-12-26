@@ -1,0 +1,4 @@
+• On TV, press ↑ on the first row of All apps to open the A–Z index. Use Living room readability to adjust app names, contrast and screen margins.
+• Focus stays on the app you rename. You can undo a recent removal or restore an app you just hid.
+• On phones and tablets, add several apps at once and search for apps and settings on your device.
+• Preview changes before restoring a backup. The converter now reads amounts like 1,234.56 and flags stale rates.

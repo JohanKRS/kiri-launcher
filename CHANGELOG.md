@@ -9,6 +9,8 @@ coisa. Como lançar uma versão: ver "Releases" no README.
 
 ## [Não lançado]
 
+## [0.9.0] - 2026-12-26
+
 ### TV
 - Em Todos os apps, suba a partir da primeira linha para ir ao índice A–Z. Use as setas para
   escolher uma inicial, o início ou o fim da lista e confirme com OK. O índice só usa apps visíveis.
