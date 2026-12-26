@@ -12,6 +12,10 @@ e o resultado de cada etapa. Use contas e arquivos de teste.
 - [ ] Na TV, abra **Botão Home**. Teste recusa, ativação e desativação, inclusive com o serviço
       desligado no Android. Teste uma troca de launcher. Só a tela inicial selecionada deve levar
       ao Kiri. Confira que outros apps e a tela de configurações da TV continuam acessíveis.
+- [ ] Com o TalkBack da TV ativo, use as setas para alternar entre apps, entradas HDMI e widgets.
+      Compare o destaque do leitor, o contorno do Kiri e o anúncio falado. Segure OK para abrir
+      o menu, mude de opção e volte ao mesmo cartão. Repita em **Todos os apps** e no índice A–Z.
+      Confira que só há ações da camada visível.
 - [ ] Confira o aviso do Android e as explicações do Kiri em português e inglês. Grave os dois
       fluxos, incluindo a escolha de não autorizar e como desativar cada função.
 - [ ] Revise a declaração de acessibilidade no Play Console. Inclua os dois usos opcionais, o

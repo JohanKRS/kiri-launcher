@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import io.github.johankrs.kiri.core.tv.TvBox
 import io.github.johankrs.kiri.core.tv.TvDirection
@@ -90,9 +89,10 @@ internal class TvTargets(first: String? = null) {
 @Composable
 internal fun Modifier.tvTarget(targets: TvTargets, id: String, label: String? = null): Modifier {
     DisposableEffect(targets, id) { onDispose { targets.forget(id) } }
+    val ready = LocalTvFocusReady.current
     return onGloballyPositioned { targets.place(id, it) }.semantics(mergeDescendants = true) {
         role = Role.Button
-        selected = targets.focused == id
+        tvSelection(targets.focused == id, ready)
         if (label != null) contentDescription = label
         onClick {
             targets.focused = id

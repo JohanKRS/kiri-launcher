@@ -756,6 +756,7 @@ fun TvHome(
             LocalTvInk provides tvInk(look),
             LocalBannerRound provides look.corners.round,
             LocalFocusRing provides look.ringWidth,
+            LocalTvFocusReady provides rememberTvFocusReady(active, menu ?: layer, jumping != null, apps.isEmpty()),
             // Panels are solid, and "All apps" lies on its own sheet: no glass there shows the wallpaper.
             LocalBackdrop provides null,
         ) {

@@ -89,6 +89,33 @@ class GradeTvTest {
         regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
     }
 
+    @Test fun leitorAcompanhaOCartaoDoControleEMenu() {
+        val manager = regra.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(manager).setTouchExplorationEnabled(true)
+        carregar(12, casa = true)
+        fun foco(nome: String? = null) {
+            regra.onAllNodes(isFocused() and hasClickAction()).assertCountEquals(1)
+            if (nome != null) regra.onNodeWithContentDescription(nome).assertIsSelected().assertIsFocused()
+        }
+        foco("Canal 001, App")
+        tecla(KEYCODE_DPAD_RIGHT)
+        foco("Canal 002, App")
+        tecla(KEYCODE_DPAD_CENTER, segurar = true)
+        foco()
+        regra.onNodeWithText("Mover").assertIsFocused()
+        tecla(KEYCODE_DPAD_DOWN)
+        foco()
+        regra.onNodeWithText("Mover").assert(!isFocused())
+        regra.runOnIdle { regra.activity.onBackPressedDispatcher.onBackPressed() }
+        regra.waitForIdle()
+        foco("Canal 002, App")
+        tecla(KEYCODE_DPAD_UP)
+        foco()
+        tecla(KEYCODE_DPAD_UP)
+        foco("Configurações")
+        assertTrue(abertos.isEmpty())
+    }
+
     @Test fun leitorAbreMenuEVoltaAoMesmoCartaoSemAcessarFundo() {
         carregar(casa = true)
         regra.runOnIdle { tela.value = tela.value.copy(look = tela.value.look.copy(names = TvNameShow.NEVER)) }
@@ -168,20 +195,20 @@ class GradeTvTest {
         carregar(entradas = listOf(TvInput("id", "HDMI 1", TvInputKind.HDMI)))
         regra.onNodeWithContentDescription("Todos os apps").assertHasClickAction().performSemanticsAction(SemanticsActions.OnClick)
         regra.waitForIdle()
-        regra.onNodeWithContentDescription("Entrada HDMI 1").assertIsSelected().assertHasClickAction()
+        regra.onNodeWithContentDescription("Entrada HDMI 1").assertIsSelected().assertIsFocused().assertHasClickAction()
         regra.onNodeWithContentDescription("Canal 003, App").performSemanticsAction(SemanticsActions.OnClick)
         regra.waitForIdle()
         assertEquals(listOf("Canal 003"), abertos)
-        regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected()
+        regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected().assertIsFocused()
     }
 
     @Test fun indiceAlcancaFimSemTecladoNemPercorrerTodasAsLinhas() {
         carregar(120)
         tecla(KEYCODE_DPAD_CENTER)
         tecla(KEYCODE_DPAD_UP)
-        regra.onNodeWithContentDescription("Início").assertIsSelected()
+        regra.onNodeWithContentDescription("Início").assertIsSelected().assertIsFocused()
         tecla(KEYCODE_DPAD_LEFT)
-        regra.onNodeWithContentDescription("Fim").assertIsSelected()
+        regra.onNodeWithContentDescription("Fim").assertIsSelected().assertIsFocused()
         capturar("indice-fim")
         tecla(KEYCODE_DPAD_CENTER)
         regra.mainClock.advanceTimeBy(400)
@@ -321,7 +348,7 @@ class GradeTvTest {
         carregar(12, casa = true)
         rajada(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Canal 003"), abertos)
-        regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected()
+        regra.onNodeWithContentDescription("Canal 003, App").assertIsSelected().assertIsFocused()
     }
 
     @Test fun rajadaAoAbrirOIndiceNaoAcionaAppDaGradeCoberta() {
