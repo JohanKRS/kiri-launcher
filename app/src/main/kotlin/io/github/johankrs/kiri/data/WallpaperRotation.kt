@@ -2,6 +2,7 @@ package io.github.johankrs.kiri.data
 
 import android.content.Context
 import androidx.compose.runtime.Stable
+import androidx.core.content.edit
 import io.github.johankrs.kiri.core.look.RotationDeck
 import io.github.johankrs.kiri.core.look.RotationLook
 import kotlin.math.min
@@ -87,7 +88,7 @@ class WallpaperRotation private constructor(appContext: Context) {
     var lockShown: String?
         get() = prefs.getString(KEY_LOCK, null)
         set(value) {
-            prefs.edit().putString(KEY_LOCK, value).apply()
+            prefs.edit { putString(KEY_LOCK, value) }
         }
 
     private fun changedAt(): Long = prefs.getLong(KEY_CHANGED, 0L)
@@ -95,11 +96,11 @@ class WallpaperRotation private constructor(appContext: Context) {
     private fun deck(): List<String> = prefs.getString(KEY_DECK, null)?.split(',')?.filter { it.isNotEmpty() }.orEmpty()
 
     private fun save(current: String?, deck: List<String>, changedAt: Long) {
-        prefs.edit()
-            .putString(KEY_CURRENT, current)
-            .putString(KEY_DECK, deck.joinToString(","))
-            .putLong(KEY_CHANGED, changedAt)
-            .apply()
+        prefs.edit {
+            putString(KEY_CURRENT, current)
+            putString(KEY_DECK, deck.joinToString(","))
+            putLong(KEY_CHANGED, changedAt)
+        }
         chosen.value = current
     }
 

@@ -3,14 +3,14 @@ package io.github.johankrs.kiri.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.util.LruCache
 import android.view.WindowManager
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import androidx.exifinterface.media.ExifInterface
 import io.github.johankrs.kiri.isTelevision
 import java.io.File
 import java.io.InputStream
@@ -115,7 +115,7 @@ class PictureAlbum private constructor(private val appContext: Context) {
         return load(id, width, height)?.let { full ->
             val scale = max(width / full.width.toFloat(), height / full.height.toFloat()).coerceAtMost(1f)
             val small = if (scale < 1f) {
-                Bitmap.createScaledBitmap(full, (full.width * scale).roundToInt().coerceAtLeast(1), (full.height * scale).roundToInt().coerceAtLeast(1), true)
+                full.scale((full.width * scale).roundToInt().coerceAtLeast(1), (full.height * scale).roundToInt().coerceAtLeast(1), filter = true)
                     .also { if (it !== full) full.recycle() }
             } else {
                 full
@@ -132,35 +132,22 @@ class PictureAlbum private constructor(private val appContext: Context) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
                     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                    val turn = open()?.use { input ->
-                        runCatching { ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
-                            .getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-                    }
-                    val degrees = when (turn) {
-                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                        else -> 0f
-                    }
-                    val sideways = degrees == 90f || degrees == 270f
+                    val orientation = open()?.use { input ->
+                        PhotoOrientation.read { ExifInterface(input) }
+                    } ?: PhotoOrientation()
                     val (coverWidth, coverHeight) = cover
                     // Read only as much of it as covers the screen: photos are far larger.
-                    val sample = if (sideways) {
+                    val sample = if (orientation.sideways) {
                         sampleToCover(bounds.outWidth, bounds.outHeight, coverHeight, coverWidth)
                     } else {
                         sampleToCover(bounds.outWidth, bounds.outHeight, coverWidth, coverHeight)
                     }
                     val raw = open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
                         ?: return@runCatching null
-                    val upright = if (degrees == 0f) {
-                        raw
-                    } else {
-                        Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(degrees) }, true)
-                            .also { if (it !== raw) raw.recycle() }
-                    }
+                    val upright = orientation.upright(raw)
                     val scale = max(coverWidth / upright.width.toFloat(), coverHeight / upright.height.toFloat()).coerceAtMost(1f)
                     val fitted = if (scale < 1f) {
-                        Bitmap.createScaledBitmap(upright, (upright.width * scale).roundToInt().coerceAtLeast(1), (upright.height * scale).roundToInt().coerceAtLeast(1), true)
+                        upright.scale((upright.width * scale).roundToInt().coerceAtLeast(1), (upright.height * scale).roundToInt().coerceAtLeast(1), filter = true)
                             .also { if (it !== upright) upright.recycle() }
                     } else {
                         upright

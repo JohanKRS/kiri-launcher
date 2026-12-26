@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import io.github.johankrs.kiri.KiriLiveWallpaper
 import io.github.johankrs.kiri.core.look.BoxBlur
 import io.github.johankrs.kiri.ui.live.LIVE_TRAVEL
@@ -234,7 +236,7 @@ class WallpaperSource private constructor(private val appContext: Context) {
             val height = (screen.height / COPY_SHRINK).coerceAtLeast(1)
             val width = ((screen.width / COPY_SHRINK) * (1f + LIVE_TRAVEL)).roundToInt().coerceAtLeast(1)
             val made = runCatching {
-                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
                     val painter = LivePainter()
                     painter.draw(Canvas(bitmap), width, height, LiveClock.seconds, look.scene, look.color)
                     painter.release()
@@ -291,7 +293,7 @@ class WallpaperSource private constructor(private val appContext: Context) {
         val kept = studio.appliedCopy() ?: return@runCatching null
         try {
             val fit = fit(kept.width, kept.height, screen) ?: return@runCatching null
-            val bitmap = Bitmap.createBitmap(fit.width, fit.height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(fit.width, fit.height, Bitmap.Config.ARGB_8888)
             Canvas(bitmap).drawBitmap(
                 kept,
                 null,
@@ -308,7 +310,7 @@ class WallpaperSource private constructor(private val appContext: Context) {
         val drawable = manager.drawable ?: return@runCatching null
         try {
             val fit = fit(drawable.intrinsicWidth, drawable.intrinsicHeight, screen) ?: return@runCatching null
-            val bitmap = Bitmap.createBitmap(fit.width, fit.height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(fit.width, fit.height, Bitmap.Config.ARGB_8888)
             drawable.setBounds(
                 fit.left.roundToInt(),
                 fit.top.roundToInt(),
@@ -366,7 +368,7 @@ class WallpaperSource private constructor(private val appContext: Context) {
         val shrink = (radiusPx / 4f).coerceIn(COPY_SHRINK.toFloat(), MAX_SHRINK)
         val height = (screen.height / shrink).roundToInt().coerceAtLeast(1)
         val width = (sharp.width * height / sharp.height.toFloat()).roundToInt().coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(sharp, width, height, true)
+        val small = sharp.scale(width, height, filter = true)
         val pixels = IntArray(width * height)
         small.getPixels(pixels, 0, width, 0, 0, width, height)
         if (small !== sharp) small.recycle()

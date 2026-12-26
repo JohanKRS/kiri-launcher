@@ -6,10 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
-import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -19,6 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
+import androidx.core.content.edit
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.exifinterface.media.ExifInterface
 import io.github.johankrs.kiri.core.look.BoxBlur
 import io.github.johankrs.kiri.core.look.WallpaperFraming
 import io.github.johankrs.kiri.core.look.WallpaperSetup
@@ -100,7 +102,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                     } else {
                         incoming.renameTo(original).also {
                             if (it) {
-                                notes.edit().remove(KEY_SOURCE_SETUP).apply()
+                                notes.edit { remove(KEY_SOURCE_SETUP) }
                                 decoded?.recycle()
                                 decoded = null
                                 decodedKey = ""
@@ -147,7 +149,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                     } else {
                         incoming.renameTo(original).also {
                             if (it) {
-                                notes.edit().remove(KEY_SOURCE_SETUP).apply()
+                                notes.edit { remove(KEY_SOURCE_SETUP) }
                                 decoded?.recycle()
                                 decoded = null
                                 decodedKey = ""
@@ -216,10 +218,11 @@ class WallpaperStudio private constructor(private val appContext: Context) {
                             folder.mkdirs()
                             applied.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                         }
-                        val record = notes.edit().putString(KEY_SOURCE_SETUP, setup.stored)
-                        if (setup.target.onHome) record.putInt(KEY_APPLIED_ID, manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM))
-                        if (setup.target.onLock) record.putInt(KEY_LOCK_ID, manager.getWallpaperId(WallpaperManager.FLAG_LOCK))
-                        record.apply()
+                        notes.edit {
+                            putString(KEY_SOURCE_SETUP, setup.stored)
+                            if (setup.target.onHome) putInt(KEY_APPLIED_ID, manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM))
+                            if (setup.target.onLock) putInt(KEY_LOCK_ID, manager.getWallpaperId(WallpaperManager.FLAG_LOCK))
+                        }
                         true
                     } finally {
                         bitmap.recycle()
@@ -251,7 +254,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         decoded?.takeIf { !it.isRecycled && decodedKey == key }?.let { return it }
         val raw = BitmapFactory.decodeFile(original.path, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
-        return upright(raw, shape.turn).also {
+        return shape.orientation.upright(raw).also {
             decoded?.recycle()
             decoded = it
             decodedKey = key
@@ -259,7 +262,7 @@ class WallpaperStudio private constructor(private val appContext: Context) {
     }
 
     /** How large the chosen picture is once upright, and how far it has to be turned. */
-    private class Shape(val width: Int, val height: Int, val turn: Float)
+    private class Shape(val width: Int, val height: Int, val orientation: PhotoOrientation)
 
     private var shapeOf: Shape? = null
     private var shapeVersion = -1
@@ -271,12 +274,11 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(original.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val turn = turn()
-        val sideways = turn == 90f || turn == 270f
+        val orientation = PhotoOrientation.read { ExifInterface(original.path) }
         return Shape(
-            width = if (sideways) bounds.outHeight else bounds.outWidth,
-            height = if (sideways) bounds.outWidth else bounds.outHeight,
-            turn = turn,
+            width = if (orientation.sideways) bounds.outHeight else bounds.outWidth,
+            height = if (orientation.sideways) bounds.outWidth else bounds.outHeight,
+            orientation = orientation,
         ).also {
             shapeOf = it
             shapeVersion = version
@@ -305,26 +307,6 @@ class WallpaperStudio private constructor(private val appContext: Context) {
         while (sample * 2 <= spare) sample *= 2
         while ((width / sample).toLong() * (height / sample) > MAX_APPLY_PIXELS) sample *= 2
         return sample
-    }
-
-    private fun turn(): Float {
-        val orientation = runCatching {
-            ExifInterface(original.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-        return when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
-    }
-
-    /** Photos say which way up they were taken instead of being stored that way. */
-    private fun upright(raw: Bitmap, turn: Float): Bitmap {
-        if (turn == 0f) return raw
-        val turned = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(turn) }, true)
-        if (turned !== raw) raw.recycle()
-        return turned
     }
 
     private fun draw(setup: WallpaperSetup, source: Bitmap, width: Int, height: Int, blurPx: Float): Bitmap =
@@ -358,7 +340,7 @@ private const val MAX_SHRINK = 8f
  */
 internal fun drawWallpaper(setup: WallpaperSetup, source: Bitmap, width: Int, height: Int, blurPx: Float): Bitmap {
     val frame = WallpaperFraming.frame(source.width, source.height, width, height, setup.zoomPercent, setup.panX, setup.panY)
-    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val out = createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     val whole = Rect(0, 0, width, height)
@@ -373,7 +355,7 @@ internal fun drawWallpaper(setup: WallpaperSetup, source: Bitmap, width: Int, he
         val shrink = (blurPx / 4f).coerceIn(1f, MAX_SHRINK)
         val smallWidth = (width / shrink).roundToInt().coerceAtLeast(1)
         val smallHeight = (height / shrink).roundToInt().coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(out, smallWidth, smallHeight, true)
+        val small = out.scale(smallWidth, smallHeight, filter = true)
         val pixels = IntArray(smallWidth * smallHeight)
         small.getPixels(pixels, 0, smallWidth, 0, 0, smallWidth, smallHeight)
         if (small !== out) small.recycle()
