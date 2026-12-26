@@ -7,6 +7,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -16,13 +17,16 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.focused
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.traversalIndex
 import io.github.johankrs.kiri.R
+import kotlinx.coroutines.flow.first
 
 internal val LocalTvFocusReady = compositionLocalOf<State<Boolean>?> { null }
 
@@ -34,14 +38,23 @@ internal val LocalTvFocusReady = compositionLocalOf<State<Boolean>?> { null }
  * remain immediate, and moving within a pane doesn't restart the effect.
  */
 @Composable
-internal fun rememberTvFocusReady(active: Boolean, pane: Any, index: Boolean, loading: Boolean): State<Boolean>? {
+internal fun rememberTvFocusReady(
+    active: Boolean,
+    pane: Any,
+    index: Boolean,
+    loading: Boolean,
+    homeVisible: () -> Boolean,
+): State<Boolean>? {
     if (!active) return null
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
     val ready = remember(pane, index, loading) {
         if (manager?.isTouchExplorationEnabled == true) mutableStateOf(false) else null
     } ?: return null
-    LaunchedEffect(ready) {
+    LaunchedEffect(ready, homeVisible) {
+        // During a cold start the whole composition still fades in behind the window.
+        // Android ignores focus events for nodes that are not visible to the user yet.
+        snapshotFlow(homeVisible).first { it }
         repeat(2) { withFrameNanos { } }
         ready.value = true
     }
@@ -108,6 +121,13 @@ internal fun Modifier.tvTile(
     }
     val state = if (onHome == true) stringResource(R.string.tv_a11y_on_home) else null
     return tvAction(name, focused, { action(false) }, if (item.item != null) ({ action(true) }) else null, state)
+}
+
+/** Start reading at the apps, as on the remote. A fixed group preserves row order when the
+ * selection moves, unlike promoting each newly selected button to the start of the list. */
+internal fun Modifier.tvAppGroup(): Modifier = semantics {
+    isTraversalGroup = true
+    traversalIndex = -1f
 }
 
 internal fun Modifier.tvLayer(visible: Boolean): Modifier = if (visible) this else clearAndSetSemantics {}

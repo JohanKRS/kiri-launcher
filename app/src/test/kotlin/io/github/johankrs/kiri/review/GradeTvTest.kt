@@ -42,6 +42,7 @@ import org.robolectric.annotation.LooperMode
 class GradeTvTest {
     @get:Rule val regra = createAndroidComposeRule<ComponentActivity>()
     private val pasta = File(checkNotNull(System.getProperty("kiri.capturas"))).apply { mkdirs() }
+    private val visivel = mutableStateOf(true)
     private val lista = mutableStateOf(emptyList<AppEntry>())
     private val tela = mutableStateOf(TvSettings(home = TvHomeItems.EMPTY, widgets = TvWidgets.NONE,
         look = TvLook(wallpaper = TvWallpaper.AURORA)))
@@ -70,7 +71,8 @@ class GradeTvTest {
         regra.setContent {
             KiriTheme(dark = true) {
                 TvHome(apps = lista.value, inputs = entradas, tvAppKeys = emptySet(), tv = tela.value,
-                    repository = null, active = true, homeTick = 0, actions = acoes, marketRows = { null }, undo = desfazer.value)
+                    repository = null, active = true, homeVisible = { visivel.value },
+                    homeTick = 0, actions = acoes, marketRows = { null }, undo = desfazer.value)
             }
         }
         regra.waitForIdle()
@@ -87,6 +89,25 @@ class GradeTvTest {
         regra.waitForIdle()
         File(pasta, "$nome.txt").writeText(regra.onRoot(useUnmergedTree = true).printToString(maxDepth = 20))
         regra.runOnIdle { regra.activity.salvarQuadro(pasta,nome) }
+    }
+
+    @Test fun leitorEsperaATelaVisivelEAnunciaASelecaoAtual() {
+        val manager = regra.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(manager).setTouchExplorationEnabled(true)
+        visivel.value = false
+        carregar(12, casa = true)
+        val grupoPrincipal = hasAnyAncestor(SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.TraversalIndex, -1f,
+        ))
+        regra.onNodeWithContentDescription("Configurações").assert(!grupoPrincipal)
+        regra.onNodeWithContentDescription("Canal 001, App").assert(grupoPrincipal).assertIsSelected().assert(!isFocused())
+        tecla(KEYCODE_DPAD_RIGHT)
+        regra.onNodeWithContentDescription("Canal 002, App").assertIsSelected().assert(!isFocused())
+        regra.runOnIdle { visivel.value = true }
+        regra.waitForIdle()
+        regra.onAllNodes(isFocused() and hasClickAction()).assertCountEquals(1)
+        regra.onNodeWithContentDescription("Canal 002, App").assertIsSelected().assertIsFocused()
+        assertTrue(abertos.isEmpty())
     }
 
     @Test fun leitorAcompanhaOCartaoDoControleEMenu() {

@@ -254,6 +254,7 @@ fun TvHome(
     marketRows: @Composable () -> List<MarketRow>?,
     modifier: Modifier = Modifier,
     undo: TvUndo? = null,
+    homeVisible: () -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -756,7 +757,7 @@ fun TvHome(
             LocalTvInk provides tvInk(look),
             LocalBannerRound provides look.corners.round,
             LocalFocusRing provides look.ringWidth,
-            LocalTvFocusReady provides rememberTvFocusReady(active, menu ?: layer, jumping != null, apps.isEmpty()),
+            LocalTvFocusReady provides rememberTvFocusReady(active, menu ?: layer, jumping != null, apps.isEmpty(), homeVisible),
             // Panels are solid, and "All apps" lies on its own sheet: no glass there shows the wallpaper.
             LocalBackdrop provides null,
         ) {
@@ -781,6 +782,7 @@ fun TvHome(
                         val gridTop = if (look.arrangement == TvArrangement.GRID) widgetBoxes.firstOrNull()?.bottom else null
                         Box(
                             Modifier.fillMaxSize()
+                                .tvAppGroup()
                                 .graphicsLayer { alpha = rest.opacity.value }
                                 .drawWithContent {
                                     if (gridTop == null) drawContent()
@@ -1638,6 +1640,7 @@ private fun TvAllApps(
             Modifier
                 .fillMaxSize()
                 .tvLayer(jumping == null)
+                .tvAppGroup()
                 .padding(top = units.dp(ALL_TOP))
                 .graphicsLayer { clip = true },
         ) {

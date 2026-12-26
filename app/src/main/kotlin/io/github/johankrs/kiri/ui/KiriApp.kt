@@ -579,16 +579,9 @@ fun KiriApp(
     }
     val backups = remember { Backups.of(context) }
     val autoBackups = remember { AutoBackups.of(context) }
-    val systemBlur = rememberSystemBlurEnabled()
+    val systemBlur = root == Screen.HOME && rememberSystemBlurEnabled()
     val blurRadiusPx = with(density) { drawerLook.blurDp.dp.toPx() }
     val deepBlurPx = with(density) { DEEP_BLUR.toPx() }
-    // Split into two effects so adjusting the drawer blur slider never re-blurs the deep settings image.
-    LaunchedEffect(wallpaper, backdrop.screenSize, blurRadiusPx, refreshTick, wallpaper.changes) {
-        backdrop.image = wallpaper.blurred(backdrop.screenSize, blurRadiusPx)
-    }
-    LaunchedEffect(wallpaper, backdrop.screenSize, deepBlurPx, refreshTick, wallpaper.changes) {
-        backdrop.deepImage = wallpaper.blurred(backdrop.screenSize, deepBlurPx)
-    }
     val askWallpaperPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         scope.launch {
             backdrop.image = wallpaper.blurred(backdrop.screenSize, blurRadiusPx)
@@ -836,6 +829,19 @@ fun KiriApp(
     }
     val latestRefresh = rememberUpdatedState(refreshTick)
     val appAwayNow: () -> Float = remember { { if (arrivedTick.intValue == latestRefresh.value) appAway.value else 1f } }
+    val homeVisible: () -> Boolean = remember { { appAwayNow() <= 0f } }
+    // A Kiri live scene supplies its own glass colour on TV. The system wallpaper
+    // copies are for settings only. Let the TV finish entering before preparing them.
+    val deferBlur = root == Screen.TV_HOME && loaded.tv.look.wallpaper.live != null
+    // Split into two effects so adjusting the drawer blur slider never re-blurs the deep settings image.
+    LaunchedEffect(wallpaper, backdrop.screenSize, blurRadiusPx, refreshTick, wallpaper.changes, deferBlur) {
+        if (deferBlur) snapshotFlow(homeVisible).first { it }
+        backdrop.image = wallpaper.blurred(backdrop.screenSize, blurRadiusPx)
+    }
+    LaunchedEffect(wallpaper, backdrop.screenSize, deepBlurPx, refreshTick, wallpaper.changes, deferBlur) {
+        if (deferBlur) snapshotFlow(homeVisible).first { it }
+        backdrop.deepImage = wallpaper.blurred(backdrop.screenSize, deepBlurPx)
+    }
     // Whether the drawer is all the way open, so that an app opened from it and closed again
     // takes only the drawer's apps away and back: the sheet itself stays (see [DrawerSurface]).
     val drawerHeld: () -> Boolean = { drawerMotion.progress >= 1f }
@@ -1203,7 +1209,9 @@ fun KiriApp(
         (widgets.byId(MarketWidgetSpec.SPEC.id) as? MarketWidget)?.liveRows()
     }
     val glassTile = remember(iconLook) { GlassBevel.Tile.of(iconLook) }
-    LaunchedEffect(glassTile, density.density) {
+    // TV panels draw their own gradients. Phone menu bevels and shadows would occupy
+    // the same workers the launcher needs for the first banners, without a consumer.
+    if (root == Screen.HOME) LaunchedEffect(glassTile, density.density) {
         GlassPanes.prewarm(density.density, glassTile)
     }
 
@@ -1280,7 +1288,7 @@ fun KiriApp(
         // of the wallpaper, the sheet of the drawer carries it (further down). When it has none,
         // as with a live wallpaper, the device is asked to blur, where it can: in steps, so
         // that the window is not asked for a new blur at every single frame.
-        WallpaperBlur {
+        if (root == Screen.HOME) WallpaperBlur {
             val step = (drawerMotion.progress * BLUR_STEPS).roundToInt() / BLUR_STEPS
             if (covered || !systemBlur || backdrop.image != null) 0 else (blurRadiusPx * step).roundToInt()
         }
@@ -1461,6 +1469,7 @@ fun KiriApp(
                             tv = loaded.tv,
                             repository = repository,
                             active = current == Screen.TV_HOME,
+                            homeVisible = homeVisible,
                             homeTick = homeTick,
                             actions = tvActions,
                             marketRows = tvMarketRows,
