@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -131,9 +133,9 @@ private fun WidgetSlot(
 ) {
     val units = LocalTvUnits.current
     val glide = spring<Float>(dampingRatio = 0.82f, stiffness = 240f)
-    val x by animateFloatAsState(box.left, glide, label = "widgetX")
+    val x = animateFloatAsState(box.left, glide, label = "widgetX")
     val width by animateFloatAsState(box.width, spring(dampingRatio = 0.9f, stiffness = 260f), label = "widgetWidth")
-    val lift by animateFloatAsState(
+    val lift = animateFloatAsState(
         if (moving) 1.06f else if (focused) 1.04f else 1f,
         spring(dampingRatio = 0.55f, stiffness = 420f),
         label = "widgetLift",
@@ -147,12 +149,12 @@ private fun WidgetSlot(
     val pane = remember(finish) { widgetGlass(finish) }
     Box(
         Modifier
-            .offset(units.dp(x), units.dp(box.top))
+            .offset { IntOffset(units.px(x.value).roundToInt(), units.px(box.top).roundToInt()) }
             .size(units.dp(width), units.dp(box.height))
             .zIndex(if (focused || moving) 3f else 1f)
             .graphicsLayer {
-                scaleX = lift
-                scaleY = lift
+                scaleX = lift.value
+                scaleY = lift.value
                 translationY = if (moving) -units.px(4f) else 0f
             }
             // The wallpaper behind it, blurred, where there is one to show (see TvBackdrop):
@@ -203,12 +205,12 @@ private fun WidgetSlot(
     if (ring > 0f && ringWidth > 0f) {
         Box(
             Modifier
-                .offset(units.dp(x), units.dp(box.top))
+                .offset { IntOffset(units.px(x.value).roundToInt(), units.px(box.top).roundToInt()) }
                 .size(units.dp(width), units.dp(box.height))
                 .zIndex(if (focused || moving) 3.1f else 1.1f)
                 .graphicsLayer {
-                    scaleX = lift
-                    scaleY = lift
+                    scaleX = lift.value
+                    scaleY = lift.value
                     translationY = if (moving) -units.px(4f) else 0f
                 }
                 .drawBehind {
@@ -228,7 +230,7 @@ private fun WidgetSlot(
                 textAlign = TextAlign.Center,
             ),
             modifier = Modifier
-                .offset(units.dp(x), units.dp(box.bottom + 10f))
+                .offset { IntOffset(units.px(x.value).roundToInt(), units.px(box.bottom + 10f).roundToInt()) }
                 .width(units.dp(width))
                 .zIndex(3.2f),
         )

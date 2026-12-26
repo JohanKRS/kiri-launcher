@@ -134,6 +134,22 @@ class BannersTest {
         assertEquals(listOf("Canal 049"),abertos)
     }
 
+    @Test fun carrosselCom120FavoritosMontaApenasOsProximos() {
+        carregar(120, true)
+        val faixa = 170..173
+        regra.waitUntil(timeoutMillis = 25000) { entradas(faixa).size >= 4 }
+        regra.waitForIdle()
+        assertTrue(entradas(faixa).size in 4..12)
+        repeat(14) { tecla(KEYCODE_DPAD_RIGHT) }
+        regra.mainClock.advanceTimeBy(1000)
+        val destino = lista.value[14]
+        regra.waitUntil(timeoutMillis = 25000) { faixa.any { repositorio.cachedBanner(destino, it) != null } }
+        assertTrue(entradas(faixa).size < 32)
+        capturar("carrossel-120")
+        tecla(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Canal 015"), abertos)
+    }
+
     @Test fun atualizarSomenteArteRecarregaCartaoVisivel() {
         carregar(1, true)
         val app = lista.value.first()

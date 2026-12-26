@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -628,6 +629,7 @@ fun TvHome(
                             TvBanners(
                                 shown = shown,
                                 placement = placement,
+                                screenH = screenH,
                                 look = look,
                                 focusIndex = if (homeFocus && widgetFocus == null) focusIndex else -1,
                                 moving = moving,
@@ -875,10 +877,21 @@ private fun TvBanners(
     focusIndex: Int,
     moving: String?,
     repository: AppRepository?,
+    screenH: Float = TvArrange.HEIGHT,
 ) {
     val carousel = look.arrangement == TvArrangement.CAROUSEL
-    shown.forEachIndexed { index, item ->
-        val box = placement.boxes.getOrNull(index) ?: return@forEachIndexed
+    // Share the spring across slots. Newly entering cards join the current motion instead of
+    // jumping to its final position. Only crossing a window edge invalidates composition.
+    val origin = placement.origin(carousel)
+    val animatedOrigin = androidx.compose.runtime.key(carousel) {
+        animateFloatAsState(origin, spring(dampingRatio = 0.82f, stiffness = 240f), label = "band")
+    }
+    val range by remember(placement, carousel, screenH, animatedOrigin) {
+        derivedStateOf { placement.window(carousel, screenH, animatedOrigin.value) }
+    }
+    for (index in range) {
+        val item = shown[index]
+        val box = placement.boxes[index]
         androidx.compose.runtime.key(item.key) {
             BannerSlot(
                 item = item,
@@ -889,7 +902,9 @@ private fun TvBanners(
                 focusScale = placement.focusScale,
                 names = look.names,
                 carousel = carousel,
-                outOfSight = box.top < placement.shownFrom,
+                origin = origin,
+                animatedOrigin = animatedOrigin,
+                shownFrom = placement.shownFrom,
                 repository = repository,
                 shadow = look.shadowAmount,
             )
@@ -907,18 +922,23 @@ private fun BannerSlot(
     focusScale: Float,
     names: TvNameShow,
     carousel: Boolean,
-    outOfSight: Boolean,
+    origin: Float,
+    animatedOrigin: State<Float>,
+    shownFrom: Float,
     repository: AppRepository?,
     /** How dark the shadow around the banner is, as a share of the usual one (see `TvLook.shadowAmount`). */
     shadow: Float,
 ) {
     val units = LocalTvUnits.current
     val glide = spring<Float>(dampingRatio = 0.82f, stiffness = 240f)
-    val x = animateFloatAsState(box.left, glide, label = "x")
-    val y = animateFloatAsState(box.top, glide, label = "y")
+    val x = animateFloatAsState(if (carousel) box.left - origin else box.left, glide, label = "x")
+    val y = animateFloatAsState(if (carousel) box.top else box.top - origin, glide, label = "y")
     val lift = if (moving) 1.16f else if (focused) focusScale else 1f
     val scale = animateFloatAsState(lift, spring(dampingRatio = 0.55f, stiffness = 420f), label = "scale")
     val ring = animateFloatAsState(if (focused || moving) 1f else 0f, tween(220), label = "ring")
+    val outOfSight by remember(y, animatedOrigin, shownFrom, carousel) {
+        derivedStateOf { !carousel && y.value + animatedOrigin.value < shownFrom }
+    }
     val seen = animateFloatAsState(if (outOfSight) 0f else 1f, tween(300), label = "seen")
     val nameSeen = animateFloatAsState(
         when (names) {
@@ -939,7 +959,11 @@ private fun BannerSlot(
     val round = LocalBannerRound.current
     Box(
         Modifier
-            .offset { IntOffset(units.px(x.value).roundToInt(), units.px(y.value).roundToInt()) }
+            .offset {
+                val left = x.value + if (carousel) animatedOrigin.value else 0f
+                val top = y.value + if (carousel) 0f else animatedOrigin.value
+                IntOffset(units.px(left).roundToInt(), units.px(top).roundToInt())
+            }
             .zIndex(if (focused || moving) 3f else 1f)
             .graphicsLayer {
                 alpha = seen.value
@@ -1454,7 +1478,7 @@ fun TvHomePreview(
         ) {
             // The TV's own wallpaper is not behind a preview: glass in it is only tinted then.
             TvBackdrop(tv.look, running = false, small = true, frost = frost)
-            TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository)
+            TvBanners(shown, placement, tv.look, focusIndex = 0, moving = null, repository = repository, screenH = screenH)
             TvWidgetsBand(widgets, widgetBoxes, focused = null, moving = null, marketRows = marketRows, shadow = tv.look.shadowAmount)
             TopBar(gearFocused = false, showClock = !tv.widgets.has(TvWidgetKind.CLOCK))
         }

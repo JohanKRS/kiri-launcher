@@ -33,7 +33,33 @@ class TvPlacement(
     val shownFrom: Float,
     /** How much larger the banner with the focus is: 1 when it does not grow. */
     val focusScale: Float,
-)
+) {
+    /** The first coordinate also tracks centred carousels, whose scroll field is always zero. */
+    fun origin(horizontal: Boolean): Float =
+        boxes.firstOrNull()?.let { if (horizontal) it.left else it.top } ?: 0f
+
+    /** A moving viewport plus room for another banner, its label, zoom and shadows at either end. */
+    fun window(horizontal: Boolean, height: Float, animatedOrigin: Float): IntRange {
+        if (boxes.isEmpty() || height <= 0f) return IntRange.EMPTY
+        val delta = animatedOrigin - origin(horizontal)
+        val extent = if (horizontal) bannerWidth else bannerHeight
+        val extra = extent + 64f
+        val from = -extra - delta - extent
+        val to = (if (horizontal) TvArrange.WIDTH else height) + extra - delta
+        // Carousel positions are monotone horizontally. In the grid all cards on a row share a top.
+        fun firstAfter(edge: Float): Int {
+            var start = 0
+            var end = boxes.size
+            while (start < end) {
+                val mid = (start + end) ushr 1
+                val position = if (horizontal) boxes[mid].left else boxes[mid].top
+                if (position <= edge) start = mid + 1 else end = mid
+            }
+            return start
+        }
+        return firstAfter(from) until firstAfter(to)
+    }
+}
 
 /** How the TV's home screen is laid out. Pure geometry: what draws it moves things where this says. */
 object TvArrange {
