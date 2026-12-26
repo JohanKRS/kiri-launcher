@@ -27,6 +27,8 @@
     <string name="pictures_row_summary">%1$s. Adicionar, apagar ou mostrar uma agora</string>
 
     <string name="pick_title">Escolher imagens</string>
+    <string name="pick_selected">Fotos permitidas</string>
+    <string name="pick_change">Alterar seleção</string>
     <string name="pick_all">Todas</string>
     <string name="pick_downloads">Downloads</string>
     <string name="pick_pictures">Imagens</string>

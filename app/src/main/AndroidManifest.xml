@@ -104,6 +104,7 @@
         does the same.
     -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <!-- Lets a picture chosen in Kiri become the wallpaper, and travel with the home pages. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />

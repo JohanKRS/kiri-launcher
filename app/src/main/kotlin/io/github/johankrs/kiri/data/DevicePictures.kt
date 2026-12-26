@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.util.Size
@@ -24,15 +23,16 @@ import kotlinx.coroutines.withContext
 @Immutable
 data class DevicePicture(val uri: Uri, val name: String, val modified: Long, val place: PicturePlace)
 
+enum class PictureAccess { NONE, SELECTED, ALL }
+
 /** Where pictures to choose from come from: the device's own, USB drives included. */
 interface TvPictureSource {
-    /** Whether Kiri may read the pictures; when not, [permission] asks for it. */
-    fun allowed(): Boolean
+    fun access(): PictureAccess
 
-    /** The permission that lets Kiri see the pictures. */
-    val permission: String
+    /** Android 14 can offer just the photos selected by the user. */
+    val permissions: Array<String>
 
-    /** Whether this build can ask for [permission] at all (Google Play's cannot, see [declares]). */
+    /** The Google Play build uses the picker or local transfer instead on Android 13+. */
     val canAsk: Boolean get() = true
 
     /** The pictures, newest first, at most [limit] of them. */
@@ -44,16 +44,28 @@ interface TvPictureSource {
 
 /** The pictures Android knows about on every drive of the device. */
 class MediaPictures(private val context: Context) : TvPictureSource {
-    override val permission: String =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+    override val permissions: Array<String>
+        get() = when {
+            Build.VERSION.SDK_INT >= 34 -> arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            )
+            Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
 
-    override fun allowed(): Boolean =
-        context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED || Environment.isExternalStorageManager()
+    override val canAsk: Boolean get() = context.declares(permissions.first())
 
-    override val canAsk: Boolean get() = context.declares(permission)
+    override fun access(): PictureAccess {
+        fun granted(name: String) = context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
+        return when {
+            granted(permissions.first()) || hasAllFilesAccess() -> PictureAccess.ALL
+            Build.VERSION.SDK_INT >= 34 && granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> PictureAccess.SELECTED
+            else -> PictureAccess.NONE
+        }
+    }
 
     override suspend fun list(limit: Int): List<DevicePicture> = withContext(Dispatchers.IO) {
-        if (!allowed()) return@withContext emptyList()
+        if (access() == PictureAccess.NONE) return@withContext emptyList()
         val drives = driveNames()
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         val found = ArrayList<DevicePicture>()

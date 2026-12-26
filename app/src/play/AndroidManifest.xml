@@ -10,8 +10,8 @@
     - photos: a TV gets its pictures from a phone, sent over the home network with nothing to
       install (TvSendScreen), or from another app where it has one; up to Android 12 it still
       lists them itself, with READ_EXTERNAL_STORAGE.
-    The accessibility service stays: Play takes it for locking the screen once it is declared in
-    the Play Console, with the disclosure Kiri shows before it (LockDisclosureScreen) and a video.
+    Declare both optional accessibility features in Play Console, including the TV Home button.
+    See docs/pre-publicacao.md before submitting a build.
     The APK of a release, from GitHub, keeps everything.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -27,5 +27,8 @@
         tools:node="remove" />
     <uses-permission
         android:name="android.permission.READ_MEDIA_IMAGES"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
         tools:node="remove" />
 </manifest>

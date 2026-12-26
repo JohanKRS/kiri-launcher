@@ -28,6 +28,8 @@
 
     <!-- Choosing pictures on the TV: the TV's own and those of a USB drive, by where they are. -->
     <string name="pick_title">Choose pictures</string>
+    <string name="pick_selected">Allowed photos</string>
+    <string name="pick_change">Change selection</string>
     <string name="pick_all">All</string>
     <string name="pick_downloads">Downloads</string>
     <string name="pick_pictures">Pictures</string>

@@ -2,6 +2,7 @@ package io.github.johankrs.kiri.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Environment
 
 // What this build asks Android for, read once: it cannot change while the app runs.
 @Volatile
@@ -19,4 +20,11 @@ fun Context.declares(permission: String): Boolean {
     }.getOrNull()?.also { requested = it }
     // Should Android not say, the permission is offered as before: asking costs nothing.
     return known?.contains(permission) ?: true
+}
+
+/** Android may not have a primary volume ready during startup. Retry on the next resume. */
+internal fun hasAllFilesAccess(): Boolean = try {
+    Environment.isExternalStorageManager()
+} catch (_: RuntimeException) {
+    false
 }

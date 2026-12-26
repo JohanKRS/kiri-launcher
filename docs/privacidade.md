@@ -28,7 +28,10 @@ As chaves dos serviços de cotações só entram nesse arquivo se você escolher
 - **Acesso a todos os arquivos** — é opcional. Serve para ler a imagem do papel de parede do
   Android, desfocar uma cópia atrás do vidro e localizar backups do Kiri salvos no aparelho.
 - **Fotos na TV** — o acesso é opcional. Permite escolher imagens do aparelho e de pendrives
-  para o fundo da tela inicial. O Kiri guarda uma cópia ajustada ao tamanho da tela.
+  para o fundo da tela inicial. Quando o Android permite compartilhar só algumas fotos, o
+  Kiri mostra as que você autorizou. Use “Alterar seleção” para rever esse acesso. Ao adicionar
+  uma foto ao álbum, o Kiri guarda uma cópia ajustada ao tamanho da tela. Para remover a cópia,
+  exclua a foto do álbum no Kiri.
 - **Papel de parede** — permite aplicar a imagem que você escolher.
 - **Barra de notificações e desinstalação** — o Kiri pode abrir a barra ou pedir ao Android
   para desinstalar um app quando você solicitar.

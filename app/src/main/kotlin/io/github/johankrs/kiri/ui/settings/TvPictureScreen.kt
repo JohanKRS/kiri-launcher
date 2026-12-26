@@ -29,11 +29,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,12 +48,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.johankrs.kiri.R
 import io.github.johankrs.kiri.core.look.PicturePlace
 import io.github.johankrs.kiri.core.look.PicturePlaceKind
 import io.github.johankrs.kiri.core.look.PicturePlaces
 import io.github.johankrs.kiri.data.DevicePicture
 import io.github.johankrs.kiri.data.MediaPictures
+import io.github.johankrs.kiri.data.PictureAccess
 import io.github.johankrs.kiri.data.PictureAlbum
 import io.github.johankrs.kiri.data.TvPictureSource
 import io.github.johankrs.kiri.data.pictureAppIntent
@@ -61,6 +66,8 @@ import io.github.johankrs.kiri.ui.theme.KiriTheme
 import io.github.johankrs.kiri.ui.theme.KiriType
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -104,27 +111,68 @@ fun TvPictureScreen(
     val fromApp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         keep(result.data.pictures())
     }
-    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked++ }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked++ }
+    val request: () -> Unit = {
+        runCatching { askPermission.launch(pictures.permissions) }.onFailure { failed = true }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        var paused = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) paused = true
+            if (paused && event == Lifecycle.Event.ON_RESUME) {
+                // Grants and the set of accessible photos can change outside the app.
+                paused = false
+                asked++
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
-    val allowed by produceState(pictures.allowed(), asked) { value = pictures.allowed() }
-    val found by produceState<List<DevicePicture>?>(null, allowed, asked) { value = pictures.list() }
-    val places = remember(found) { PicturePlaces.sorted(found.orEmpty().map { it.place }) }
+    val access = remember(pictures, asked) { pictures.access() }
+    val allowed = access != PictureAccess.NONE
+    val canAsk = remember(pictures) { pictures.canAsk }
+    var found by remember(pictures, asked) { mutableStateOf<List<DevicePicture>?>(null) }
     var place by remember { mutableStateOf<String?>(null) }
     val marked = remember { mutableStateListOf<Uri>() }
     var focused by remember { mutableStateOf<DevicePicture?>(null) }
-
-    val wide = settingsRoom().width >= 720.dp
+    LaunchedEffect(pictures, asked) {
+        val current = if (allowed) pictures.list() else emptyList()
+        currentCoroutineContext().ensureActive()
+        if (marked.isNotEmpty()) marked.retainAll(current.mapTo(HashSet()) { it.uri })
+        if (place != null && current.none { it.place.key == place }) place = null
+        focused = null
+        found = current
+    }
+    val byPlace = remember(found) { found.orEmpty().groupBy { it.place } }
+    val places = remember(byPlace) { PicturePlaces.sorted(byPlace.keys) }
+    val shown = remember(found, place) {
+        if (place == null) found.orEmpty() else byPlace.entries.firstOrNull { it.key.key == place }?.value.orEmpty()
+    }
+    val room = settingsRoom()
+    val wide = room.width >= 720.dp
 
     SettingsScaffold(title = stringResource(R.string.pick_title), onBack = onBack, focusFirst = true) {
         val rail: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (allowed) {
-                    RailItem(Glyph.GRID, stringResource(R.string.pick_all), found?.size, place == null) { place = null }
+                    val limited = access == PictureAccess.SELECTED
+                    RailItem(
+                        Glyph.GRID, stringResource(if (limited) R.string.pick_selected else R.string.pick_all),
+                        found?.size, place == null,
+                    ) { place = null }
+                    if (limited && canAsk) {
+                        RailItem(
+                            Glyph.EDIT, stringResource(R.string.pick_change), null,
+                            selected = false, selectOnFocus = false, onSelect = request,
+                        )
+                    }
                     for (one in places) {
                         RailItem(
                             glyph = placeGlyph(one.kind),
                             label = placeName(one),
-                            count = found.orEmpty().count { it.place == one },
+                            count = byPlace[one]?.size,
                             selected = place == one.key,
                         ) { place = one.key }
                     }
@@ -138,12 +186,11 @@ fun TvPictureScreen(
                 }
             }
         }
-        val shown = found.orEmpty().filter { place == null || it.place.key == place }
         val content: @Composable ColumnScope.() -> Unit = {
             if (!allowed) {
                 NotAllowed(
-                    canAsk = pictures.canAsk,
-                    onAsk = { runCatching { askPermission.launch(pictures.permission) } },
+                    canAsk = canAsk,
+                    onAsk = request,
                     onSend = onSend,
                 )
             } else {
@@ -172,7 +219,7 @@ fun TvPictureScreen(
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                rail(Modifier.fillMaxWidth())
+                rail(Modifier.fillMaxWidth().heightIn(max = room.height * 0.38f).verticalScroll(rememberScrollState()))
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.fillMaxWidth().weight(1f), content = content)
             }
@@ -207,7 +254,7 @@ private fun ColumnScope.Pictures(
                 marked.isEmpty() -> stringResource(R.string.pictures_add)
                 else -> pluralStringResource(R.plurals.pick_add, marked.size, marked.size)
             },
-            enabled = marked.isNotEmpty() && !adding,
+            enabled = found != null && marked.isNotEmpty() && !adding,
             onClick = onAdd,
         )
     }
@@ -231,7 +278,7 @@ private fun ColumnScope.Pictures(
         ) {
             items(shown, key = { it.uri.toString() }) { picture ->
                 PictureTile(
-                    key = picture.uri,
+                    key = picture,
                     load = { source.thumbnail(picture.uri, 320, 180) },
                     marked = picture.uri in marked,
                     description = picture.name,

@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -122,7 +121,7 @@ class WallpaperSource private constructor(private val appContext: Context) {
     }
 
     /** Whether the person has allowed Kiri to read the wallpaper. */
-    fun canRead(): Boolean = Environment.isExternalStorageManager() ||
+    fun canRead(): Boolean = hasAllFilesAccess() ||
         (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && appContext.checkSelfPermission(LEGACY_PERMISSION) == PackageManager.PERMISSION_GRANTED)
 
     /**
